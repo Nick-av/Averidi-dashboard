@@ -1,0 +1,5 @@
+Date,Campaign,Actual Spend,Budgeted Spend,Clicks,Impressions,Conversions,Revenue,Net Income,Status,Comment
+2026-07-01,"Alpha, Search","$120.00","$1,000.00",600,30000,30,"$480.00","$90.00",paid,"quoted comma in campaign"
+2026-07-02,Social,"$80.00","$800.00",400,20000,20,"$320.00","$70.00",paid,"actual values"
+2026-07-03,Zero Conversions,$0.00,$500.00,0,5000,0,$0.00,$0.00,paused,"zero denominator row"
+2026-07-04,Grand Total,$200.00,"$2,300.00",1000,55000,50,$800.00,$160.00,,"summary row"

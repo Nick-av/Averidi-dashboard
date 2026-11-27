@@ -1,0 +1,7 @@
+Order ID,Sale Date, Net Sales ,Net Income,Operating Expenses,Planned Revenue Budget,Currency,Customer,Comment
+"INV-001","03/04/2026","$1,200.00","$300.00","$100.00","$2,000.00","USD","North Shop","real sale"
+"INV-002","03/05/2026","$800.00","$150.00","$50.00","$2,000.00","USD","South Shop","real sale"
+"INV-003","03/04/2026","€600.00","€120.00","€80.00","€900.00","EUR","Euro Shop","real sale"
+"INV-004","03/05/2026","€400.00","€70.00","€30.00","€900.00","EUR","Euro Shop","real sale"
+,,"$2,000.00","$450.00","$150.00","$4,000.00","USD","Grand Total","roll-up, not a transaction"
+,,"€1,000.00","€190.00","€110.00","€1,800.00","EUR","Grand Total","roll-up, not a transaction"

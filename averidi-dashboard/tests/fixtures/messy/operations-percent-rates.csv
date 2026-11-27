@@ -1,0 +1,5 @@
+Production Date;Line;Order Quantity;Defect rate (%);Defects;Planned Volume;Comment
+2026-06-01;North;"1,000";1,0%;10;"2,000";bulk run
+2026-06-02;South;10;50,0%;5;"2,000";small bad batch
+2026-06-03;East;100;2,0%;2;"2,000";normal run
+;Grand Total;1,110;;17;6,000;summary only
