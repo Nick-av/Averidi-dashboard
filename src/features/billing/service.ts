@@ -18,8 +18,12 @@ export async function savePlan(input:unknown,actor:AdminActor){
   const previous=await tx.dashboardBillingPlan.findUnique({where:{code:value.code}});
   // Allow an unmapped catalog entry to receive its first complete provider price.
   // Once mapped, financial terms are immutable: retire the plan code to change them.
-  const previousHasPrice=!!previous?.externalPriceId||!!previous?.externalPaypalPlanId;
-  if(previousHasPrice&&[previous!.externalPriceId,previous!.externalPaypalPlanId,previous!.currency,previous!.amountMinor,previous!.billingInterval].some((v,i)=>v!==[value.externalPriceId,value.externalPaypalPlanId??null,value.currency,value.amountMinor,value.billingInterval][i]))throw Error('BILLING_PLAN_IMMUTABLE');
+  const previousHasProviderPrice=!!previous?.externalPriceId||!!previous?.externalPaypalPlanId;
+  if(previousHasProviderPrice&&(
+   previous!.currency!==value.currency||previous!.amountMinor!==value.amountMinor||previous!.billingInterval!==value.billingInterval||
+   (previous!.externalPriceId!==null&&previous!.externalPriceId!==value.externalPriceId)||
+   (previous!.externalPaypalPlanId!==null&&previous!.externalPaypalPlanId!==(value.externalPaypalPlanId??null))
+  ))throw Error('BILLING_PLAN_IMMUTABLE');
   const plan=await tx.dashboardBillingPlan.upsert({where:{code:value.code},create:value,update:value});
   await audit(tx,actor,'ADMIN_BILLING_PLAN',null,{previous,next:plan});return plan;
  });
