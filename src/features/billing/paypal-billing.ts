@@ -224,7 +224,18 @@ export async function processPaypalWebhook(raw:Buffer,headers:Headers,transport:
   const previous=await tx.dashboardBillingEvent.findUnique({where:{id:eventKey}});
   if(previous){if(previous.payloadDigest!==digest)throw Error('BILLING_EVENT_CONFLICT');return {outcome:previous.outcome,duplicate:true};}
   const resource=event.data.resource;
+  const refundEvent=event.data.event_type==='PAYMENT.SALE.REFUNDED'||event.data.event_type==='PAYMENT.SALE.REVERSED';
   const subId=subscriptionTypes.includes(event.data.event_type)?resource.id:saleTypes.includes(event.data.event_type)?resource.billing_agreement_id:null;
+  if((typeof subId!=='string'||!/^I-[A-Z0-9]+$/.test(subId))&&refundEvent){
+   const saleId=typeof resource.sale_id==='string'?resource.sale_id:typeof resource.id==='string'?resource.id:null;
+   const invoice=saleId?await tx.dashboardInvoice.findUnique({where:{provider_externalInvoiceId:{provider:'PAYPAL',externalInvoiceId:saleId}}}):null;
+   if(invoice){
+    await billingLock(tx,invoice.workspaceId);
+    await tx.dashboardInvoice.updateMany({where:{provider:'PAYPAL',externalInvoiceId:saleId!,workspaceId:invoice.workspaceId},data:{status:event.data.event_type==='PAYMENT.SALE.REFUNDED'?'REFUNDED':'REVERSED'}});
+    await tx.dashboardBillingEvent.create({data:{id:eventKey,type:event.data.event_type,payloadDigest:digest,workspaceId:invoice.workspaceId,outcome:'APPLIED'}});
+    return {outcome:'APPLIED',duplicate:false};
+   }
+  }
   if(typeof subId!=='string'||!/^I-[A-Z0-9]+$/.test(subId)){
    await tx.dashboardBillingEvent.create({data:{id:eventKey,type:event.data.event_type,payloadDigest:digest,outcome:'IGNORED'}});
    return {outcome:'IGNORED',duplicate:false};
@@ -249,27 +260,28 @@ export async function processPaypalWebhook(raw:Buffer,headers:Headers,transport:
    await reconcileSubscription(tx,workspaceId,attempt,remote,transport);
   }
   if(saleTypes.includes(event.data.event_type)){
-   const sale=saleSchema.safeParse(resource);
-   if(sale.success){
-    const record=await tx.dashboardBillingBinding.findUnique({where:{workspaceId},include:{customer:true}});
-    const subscription=await tx.dashboardSubscription.findUnique({where:{workspaceId}});
-    if(record?.customer.provider==='PAYPAL'&&subscription){
+   const sale=saleSchema.safeParse(resource);if(!sale.success)throw Error('INVALID_BILLING_EVENT');
+   const record=await tx.dashboardBillingBinding.findUnique({where:{workspaceId},include:{customer:true}});
+   const subscription=await tx.dashboardSubscription.findUnique({where:{workspaceId}});
+   if(record?.customer.provider==='PAYPAL'&&subscription){
+    if(event.data.event_type==='PAYMENT.SALE.COMPLETED'){
+     if(sale.data.billing_agreement_id!==subId)throw Error('BILLING_ACCOUNT_MISMATCH');
      const paidAt=sale.data.create_time?new Date(sale.data.create_time):new Date();
-     if(event.data.event_type==='PAYMENT.SALE.COMPLETED'){
-      const old=await tx.dashboardInvoice.findUnique({where:{provider_externalInvoiceId:{provider:'PAYPAL',externalInvoiceId:sale.data.id}}});
-      if(old&&(old.workspaceId!==workspaceId||old.customerId!==record.customerId||old.subscriptionId!==subscription.id))throw Error('BILLING_ACCOUNT_MISMATCH');
-      const previousInvoice=await tx.dashboardInvoice.findFirst({where:{workspaceId,provider:'PAYPAL'},orderBy:{periodEnd:'desc'}});
-      const req=requestData(attempt!);
-      if(sale.data.amount.currency!==req.currency||decimalMinor(sale.data.amount.total,sale.data.amount.currency)!==req.discountedAmountMinor)throw Error('BILLING_ACCOUNT_MISMATCH');
-      const invoicePlan=await tx.dashboardBillingPlan.findUnique({where:{id:attempt!.planId},select:{billingInterval:true}});
-      if(!invoicePlan?.billingInterval)throw Error('INVALID_BILLING_SNAPSHOT');
-      const periodStart=previousInvoice?.periodEnd??paidAt;
-      const periodEnd=remote.billing_info?.next_billing_time?new Date(remote.billing_info.next_billing_time):addPeriod(periodStart,invoicePlan.billingInterval);
-      const amount=new Prisma.Decimal(sale.data.amount.total);
-      await tx.dashboardInvoice.upsert({where:{provider_externalInvoiceId:{provider:'PAYPAL',externalInvoiceId:sale.data.id}},create:{workspaceId,provider:'PAYPAL',externalInvoiceId:sale.data.id,customerId:record.customerId,subscriptionId:subscription.id,currency:sale.data.amount.currency,amount,status:'PAID',periodStart,periodEnd,paidAt},update:{currency:sale.data.amount.currency,amount,status:'PAID',periodEnd,paidAt}});
-     }else{
-      await tx.dashboardInvoice.updateMany({where:{provider:'PAYPAL',externalInvoiceId:sale.data.id,workspaceId},data:{status:event.data.event_type==='PAYMENT.SALE.REFUNDED'?'REFUNDED':'REVERSED'}});
-     }
+     const old=await tx.dashboardInvoice.findUnique({where:{provider_externalInvoiceId:{provider:'PAYPAL',externalInvoiceId:sale.data.id}}});
+     if(old&&(old.workspaceId!==workspaceId||old.customerId!==record.customerId||old.subscriptionId!==subscription.id))throw Error('BILLING_ACCOUNT_MISMATCH');
+     const previousInvoice=await tx.dashboardInvoice.findFirst({where:{workspaceId,provider:'PAYPAL'},orderBy:{periodEnd:'desc'}});
+     const req=requestData(attempt!);
+     if(sale.data.amount.currency!==req.currency||decimalMinor(sale.data.amount.total,sale.data.amount.currency)!==req.discountedAmountMinor)throw Error('BILLING_ACCOUNT_MISMATCH');
+     const invoicePlan=await tx.dashboardBillingPlan.findUnique({where:{id:attempt!.planId},select:{billingInterval:true}});
+     if(!invoicePlan?.billingInterval)throw Error('INVALID_BILLING_SNAPSHOT');
+     const periodStart=previousInvoice?.periodEnd??paidAt;
+     const periodEnd=remote.billing_info?.next_billing_time?new Date(remote.billing_info.next_billing_time):addPeriod(periodStart,invoicePlan.billingInterval);
+     if(periodEnd<=periodStart)throw Error('INVALID_BILLING_SNAPSHOT');
+     const amount=new Prisma.Decimal(sale.data.amount.total);
+     await tx.dashboardInvoice.upsert({where:{provider_externalInvoiceId:{provider:'PAYPAL',externalInvoiceId:sale.data.id}},create:{workspaceId,provider:'PAYPAL',externalInvoiceId:sale.data.id,customerId:record.customerId,subscriptionId:subscription.id,currency:sale.data.amount.currency,amount,status:'PAID',periodStart,periodEnd,paidAt},update:{currency:sale.data.amount.currency,amount,status:'PAID',periodEnd,paidAt}});
+    }else{
+     const saleId=sale.data.sale_id??sale.data.id;
+     await tx.dashboardInvoice.updateMany({where:{provider:'PAYPAL',externalInvoiceId:saleId,workspaceId},data:{status:event.data.event_type==='PAYMENT.SALE.REFUNDED'?'REFUNDED':'REVERSED'}});
     }
    }
   }
