@@ -40,7 +40,7 @@ export async function createActorWorkspace(actor:VerifiedDashboardActor,input:un
         name:parsed.data.name,
         trialStartedAt:customer.createdAt,
         memberships:{create:{userId:actor.userId,role:"OWNER"}},
-        subscription:{create:{planCode:'TRIAL',status:'ACTIVE',currentPeriodEnd:trialExpiresAt,billingPlan:{connect:{id:trialPlan.id}}}},
+        subscription:{create:{planCode:'TRIAL',status:trialExpiresAt>new Date()?'ACTIVE':'INACTIVE',currentPeriodEnd:trialExpiresAt,billingPlan:{connect:{id:trialPlan.id}}}},
       },
       select:{id:true,name:true,createdAt:true},
     });
