@@ -2,7 +2,8 @@ import {createHash,randomUUID} from 'node:crypto';
 import {Prisma, type DashboardBillingPlan, type DashboardCheckoutAttempt} from '@prisma/client';
 import {z} from 'zod';
 import {dashboardDb as db} from '../../server/db';
-import {currencies} from './contracts';
+import {billingConfig,currencies} from './contracts';
+import {stripeTransport,subscriptionSchema} from './stripe';
 import {billingLock} from './service';
 import {paypalApprovalUrl,paypalConfig,paypalCreateSchema,paypalPlanSchema,paypalSubscriptionSchema,paypalTransport,verifyPaypalWebhook,type PayPalTransport} from './paypal';
 import type {VerifiedDashboardActor as Actor} from '../../server/workspace-access';
@@ -67,11 +68,10 @@ async function reconcileSubscription(tx:Tx,workspaceId:string,attempt:DashboardC
  else if(enabled&&sub.status==='SUSPENDED')status='PAST_DUE';
  else if(sub.status==='CANCELLED'||sub.status==='EXPIRED')status='CANCELED';
  const previousBinding=await tx.dashboardBillingBinding.findUnique({where:{workspaceId},include:{customer:true}});
- if(previousBinding&&previousBinding.externalSubscriptionId!==sub.id){const current=await tx.dashboardSubscription.findUnique({where:{workspaceId}});if(previousBinding.customer.provider!=='PAYPAL'||!['CANCELED','INACTIVE'].includes(current?.status??''))throw Error('BILLING_BINDING_CONFLICT');}
+ if(previousBinding&&previousBinding.externalSubscriptionId!==sub.id){const current=await tx.dashboardSubscription.findUnique({where:{workspaceId}});if(!['CANCELED','INACTIVE'].includes(current?.status??''))throw Error('BILLING_BINDING_CONFLICT');}
  if(sub.subscriber?.payer_id){
   const customer=await tx.dashboardBillingCustomer.upsert({where:{workspaceId_provider:{workspaceId,provider:'PAYPAL'}},create:{workspaceId,provider:'PAYPAL',externalCustomerId:sub.subscriber.payer_id},update:{}});
   if(customer.externalCustomerId!==sub.subscriber.payer_id)throw Error('BILLING_ACCOUNT_MISMATCH');
-  if(previousBinding&&previousBinding.customer.provider!=='PAYPAL')throw Error('BILLING_BINDING_CONFLICT');
   await tx.dashboardBillingBinding.upsert({where:{workspaceId},create:{workspaceId,customerId:customer.id,externalSubscriptionId:sub.id,providerStatus:sub.status},update:{customerId:customer.id,externalSubscriptionId:sub.id,providerStatus:sub.status,cancelAtPeriodEnd:false,reconciledAt:new Date()}});
   const data={planCode:plan.code,billingPlanId:plan.id,status,currentPeriodEnd:currentEnd};
   const record=await tx.dashboardSubscription.upsert({where:{workspaceId},create:{workspaceId,...data},update:data});
@@ -106,7 +106,16 @@ export async function startCustomerPaypalCheckout(actor:Actor,workspaceId:string
   const sub=await tx.dashboardSubscription.findUnique({where:{workspaceId}});
   if(sub?.accessSuspended)throw Error('BILLING_ACCESS_HELD');
   const binding=await tx.dashboardBillingBinding.findUnique({where:{workspaceId},include:{customer:true}});
-  if(binding&&(!['CANCELED','INACTIVE'].includes(sub?.status??'')||binding.customer.provider!=='PAYPAL'))throw Error('BILLING_SUBSCRIPTION_EXISTS');
+  if(binding){
+   if(!['CANCELED','INACTIVE'].includes(sub?.status??''))throw Error('BILLING_SUBSCRIPTION_EXISTS');
+   if(binding.customer.provider==='PAYPAL'){
+    const old=await retrieveSubscription(binding.externalSubscriptionId,transport);
+    if(old.subscriber?.payer_id!==binding.customer.externalCustomerId||!['CANCELLED','EXPIRED'].includes(old.status))throw Error('BILLING_SUBSCRIPTION_EXISTS');
+   }else if(binding.customer.provider==='STRIPE'){
+    const stripeConfig=billingConfig(),old=subscriptionSchema.safeParse(await stripeTransport('/subscriptions/'+binding.externalSubscriptionId));
+    if(!old.success||old.data.id!==binding.externalSubscriptionId||old.data.customer!==binding.customer.externalCustomerId||old.data.livemode!==stripeConfig.live||!['canceled','incomplete_expired'].includes(old.data.status))throw Error('BILLING_SUBSCRIPTION_EXISTS');
+   }else throw Error('BILLING_BINDING_CONFLICT');
+  }else if(sub?.status==='ACTIVE'&&sub.planCode!=='TRIAL'&&sub.currentPeriodEnd&&sub.currentPeriodEnd>new Date())throw Error('BILLING_SUBSCRIPTION_EXISTS');
   const plan=await tx.dashboardBillingPlan.findUnique({where:{code:planCode}});
   if(!paypalEligible(plan))throw Error('BILLING_PLAN_UNAVAILABLE');
   const cycle=await validatePaypalPlan(plan,transport);
