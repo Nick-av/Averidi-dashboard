@@ -75,7 +75,9 @@ export async function verifyPaypalWebhook(raw:Buffer,headers:Headers){
  if(certificateUrl.protocol!=='https:'||!expectedHosts.includes(certificateUrl.hostname)||certificateUrl.port||certificateUrl.username||certificateUrl.password||certificateUrl.search||certificateUrl.hash||!/^\/v1\/notifications\/certs\/[A-Za-z0-9-]+$/.test(certificateUrl.pathname))throw Error('INVALID_BILLING_SIGNATURE');
  let response:Response;try{response=await fetch(certificateUrl.toString(),{redirect:'error',signal:AbortSignal.timeout(5000),cache:'no-store'});}catch{throw Error('INVALID_BILLING_SIGNATURE');}
  if(!response.ok)throw Error('INVALID_BILLING_SIGNATURE');
- const certificate=await response.text();if(certificate.length>65536||!certificate.includes('-----BEGIN CERTIFICATE-----'))throw Error('INVALID_BILLING_SIGNATURE');
+ const reader=response.body?.getReader();if(!reader)throw Error('INVALID_BILLING_SIGNATURE');const chunks:Uint8Array[]=[];let size=0;
+ try{for(;;){const part=await reader.read();if(part.done)break;size+=part.value.length;if(size>65536){await reader.cancel();throw Error('INVALID_BILLING_SIGNATURE');}chunks.push(part.value);}}finally{reader.releaseLock();}
+ const certificate=Buffer.concat(chunks).toString('utf8');if(!certificate.includes('-----BEGIN CERTIFICATE-----'))throw Error('INVALID_BILLING_SIGNATURE');
  const message=transmissionId+'|'+transmissionTime+'|'+config.webhookId+'|'+String(crc32(raw));
  let valid=false;try{valid=createVerify('RSA-SHA256').update(message,'utf8').verify(certificate,Buffer.from(transmissionSig,'base64'));}catch{valid=false;}
  if(!valid)throw Error('INVALID_BILLING_SIGNATURE');
