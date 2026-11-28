@@ -20,7 +20,7 @@ export async function saveBillingDiscount(input:unknown,actor:{issuer:string;sub
   if(previous&&previous.percentageOff!==value.percentageOff)throw Error('BILLING_DISCOUNT_IMMUTABLE');
   if(previous&&previous.stripePromotionCodeId&&!previous.active&&value.active)throw Error('BILLING_DISCOUNT_IMMUTABLE');
   const discount=previous
-   ?!value.active&&previous.active?await tx.dashboardBillingDiscount.update({where:{id:previous.id},data:{active:false}}):previous
+   ?await tx.dashboardBillingDiscount.update({where:{id:previous.id},data:{active:previous.active&&value.active,updatedAt:new Date(Math.max(Date.now(),previous.updatedAt.getTime()+1))}})
    :await tx.dashboardBillingDiscount.create({data:{id:randomUUID(),code:value.code,percentageOff:value.percentageOff,active:false}});
   await tx.dashboardAdminAudit.create({data:{actorIssuer:actor.issuer,actorSubject:actor.subject,action:'ADMIN_BILLING_DISCOUNT_REQUESTED',details:JSON.stringify({code:value.code,percentageOff:value.percentageOff,active:value.active})}});
   return discount;
@@ -42,6 +42,8 @@ export async function saveBillingDiscount(input:unknown,actor:{issuer:string;sub
  }
  return db.$transaction(async tx=>{
   await setAuditActor(tx,actor,'APPLICATION');
+  const current=await tx.dashboardBillingDiscount.findUnique({where:{id:row.id}});
+  if(!current||current.updatedAt.getTime()!==row.updatedAt.getTime())throw Error('BILLING_DISCOUNT_CONFLICT');
   const saved=await tx.dashboardBillingDiscount.update({where:{id:row.id},data:{stripeCouponId:couponId,stripePromotionCodeId:promotionCodeId,active:value.active}});
   await tx.dashboardAdminAudit.create({data:{actorIssuer:actor.issuer,actorSubject:actor.subject,action:'ADMIN_BILLING_DISCOUNT_SAVED',details:JSON.stringify({id:saved.id,code:saved.code,percentageOff:saved.percentageOff,active:saved.active})}});
   return saved;
