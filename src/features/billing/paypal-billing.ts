@@ -103,6 +103,8 @@ export async function startCustomerPaypalCheckout(actor:Actor,workspaceId:string
   const pending=await tx.dashboardCheckoutAttempt.findUnique({where:{workspaceId_activeKey:{workspaceId,activeKey:'ACTIVE'}},include:{plan:true}});
   if(pending){
    if(pending.provider!=='PAYPAL'||pending.plan.code!==planCode||(discountCode&&requestData(pending).discountCode!==discountCode))throw Error('BILLING_CHECKOUT_IN_PROGRESS');
+   const pendingRequest=requestData(pending);
+   if(pendingRequest.discountCode){const currentDiscount=await tx.dashboardBillingDiscount.findUnique({where:{code:pendingRequest.discountCode}});if(!currentDiscount?.active||currentDiscount.percentageOff!==pendingRequest.discountPercentage)throw Error('BILLING_DISCOUNT_UNAVAILABLE');}
    return pending.id;
   }
   const sub=await tx.dashboardSubscription.findUnique({where:{workspaceId}});
