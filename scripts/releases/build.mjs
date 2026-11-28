@@ -4,6 +4,7 @@ import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {spawnSync} from 'node:child_process';
 import {sealRelease,within} from './artifact.mjs';
+import {verifyNextBuildOutput} from './verify-build-output.mjs';
 export async function buildRelease(output,version){
  if(!/^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$/.test(version??''))throw Error('RELEASE_INVALID_VERSION');
  if(process.versions.node.split('.')[0]!=='22')throw Error('RELEASE_REQUIRES_NODE_22');
@@ -21,6 +22,7 @@ export async function buildRelease(output,version){
   for(const [command,args] of [['npm',['ci','--include=dev','--no-audit','--no-fund']],[process.execPath,['scripts/security/audit.mjs']],[process.execPath,['scripts/check-isolation.mjs']],[process.execPath,['node_modules/prisma/build/index.js','generate','--schema','prisma/schema.prisma']],[process.execPath,['node_modules/next/dist/bin/next','build']]]){
    const r=spawnSync(command,args,{cwd:stage,env,stdio:'inherit'});if(r.error||r.status!==0)throw Error('RELEASE_BUILD_FAILED');
   }
+  await verifyNextBuildOutput(stage);
   await rm(path.join(stage,'.next','cache'),{recursive:true,force:true});
   const sealed=await sealRelease(stage,{version,revision});await cp(stage,destination,{recursive:true,dereference:false,verbatimSymlinks:true});return sealed;
  }finally{await rm(stage,{recursive:true,force:true});}
