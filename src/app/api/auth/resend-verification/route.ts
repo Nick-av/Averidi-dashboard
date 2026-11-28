@@ -12,7 +12,10 @@ export async function POST(request:Request){
  const user=await dashboardDb.dashboardUser.findUnique({where:{email},select:{id:true,emailVerifiedAt:true,passwordHash:true}});
  if(!user?.passwordHash||user.emailVerifiedAt)return response();
  const token=newToken();
- await dashboardDb.dashboardCredentialToken.create({data:{userId:user.id,kind:'VERIFY',tokenHash:tokenHash(token),expiresAt:new Date(Date.now()+86400000)}});
+ await dashboardDb.$transaction(async tx=>{
+  await tx.dashboardCredentialToken.updateMany({where:{userId:user.id,kind:'VERIFY',consumedAt:null},data:{consumedAt:new Date()}});
+  await tx.dashboardCredentialToken.create({data:{userId:user.id,kind:'VERIFY',tokenHash:tokenHash(token),expiresAt:new Date(Date.now()+86400000)}});
+ });
  try{await sendCredentialEmail(request,email,'verify',token);}catch{return NextResponse.json({error:'EMAIL_UNAVAILABLE'},{status:503,headers});}
  return response();
 }
