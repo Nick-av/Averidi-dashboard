@@ -171,7 +171,10 @@
     "connectors:production-check": "node scripts/check-connector-production.mjs",
     "test:sales-workflow": "node --import tsx --test --test-concurrency=4 tests/sales-interpretation.test.ts tests/sales-completion.test.ts tests/approved-sales-design.test.ts tests/source-imports.test.ts tests/source-isolation.test.ts tests/analysis-engine.test.ts tests/sales-advanced-calculations.test.ts tests/sales-concentration-leakage.test.ts tests/sales-cycle-price-volume.test.ts tests/sales-extended-metrics.test.ts tests/sales-forecast-cohort.test.ts tests/sales-mix-volatility-growth.test.ts tests/sales-opportunity-metrics.test.ts tests/sales-period-calculations.test.ts tests/sales-planning-metrics.test.ts tests/dashboard-generation.test.ts tests/dashboard-authenticated-fetch.test.ts tests/sales-engineering.test.ts tests/sales-demo.test.ts tests/sales-engine-regressions.test.ts",
     "test:sales-integration": "node --import tsx --test tests/sales-preparation-integration.test.ts tests/sales-engine-regression-integration.test.ts",
-    "test:sales-database": "node scripts/test-sales-database.mjs"
+    "test:sales-database": "node scripts/test-sales-database.mjs",
+    "test:tenant-isolation": "node scripts/test-auth-worker.mjs tests/tenant-isolation.test.ts",
+    "test:production-security": "node --import tsx --test tests/production-security.test.ts",
+    "verify:item5": "npm run check:isolation && npm run db:validate && npm run db:deploy && npm run db:generate && npm run test:tenant-isolation && npm run verify:storage && npm run verify:database:recovery && npm run test:production-security && npm run test:session-cookie && npm run test:auth-boundary && npm run test:workspace-origin && npm run test:request-limits && npm run test:admin-access && npm run test:release && npm run security:audit && npm run build"
   },
   "dependencies": {
     "@duckdb/node-api": "1.4.5-r.1",
