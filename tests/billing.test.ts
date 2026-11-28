@@ -24,6 +24,9 @@ test('billing catalog requires complete immutable price semantics and explicit e
  assert.equal(planSchema.safeParse({...v,externalPriceId:'price_fixture'}).success,false);
  assert.equal(planSchema.safeParse({...v,entitlements:{dashboardAccess:true,unapproved:true}}).success,false);
  assert.equal(planSchema.safeParse({...v,externalPriceId:'price_fixture',currency:'JPY',amountMinor:2000,billingInterval:'year'}).success,true);
+ assert.equal(planSchema.safeParse({...v,currency:'USD',amountMinor:1172,billingInterval:'month'}).success,true);
+ assert.equal(planSchema.safeParse({...v,externalPaypalPlanId:'P-'+'A'.repeat(24),currency:'USD',amountMinor:1172,billingInterval:'month'}).success,true);
+ assert.equal(planSchema.safeParse({...v,externalPaypalPlanId:'P-SHORT',currency:'USD',amountMinor:1172,billingInterval:'month'}).success,false);
 });
 test('billing remains disabled by default and never accepts connector credentials',async()=>{
  const old=process.env.DASHBOARD_BILLING_ENABLED;delete process.env.DASHBOARD_BILLING_ENABLED;
