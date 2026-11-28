@@ -540,12 +540,12 @@ export default function DashboardStudioPage() {
       <form onSubmit={uploadData} style={{display:"grid",gap:10,margin:"16px 0",padding:12,border:"1px solid #ccd4de",borderRadius:8}}>
         <h3 style={{margin:0}}>Add your business data</h3>
         <fieldset disabled={!canUpload||uploadBusy||!!processingUpload} style={{border:0,padding:0,margin:0,minWidth:0,display:"grid",gap:10}}><legend style={{fontWeight:600}}>Choose a file</legend>
-        <label>Where to save your data
+        <details><summary>Advanced: destination</summary><label>Where to save your data
           <select value={uploadDatasetId} onChange={event=>{setUploadDatasetId(event.target.value);setUploadMode("REPLACE");setRecordIdentityField("");}} disabled={uploadBusy} style={{display:"block",width:"100%",padding:8}}>
             <option value="">Upload new business data</option>
             {datasets.filter(d=>d.status!=="ARCHIVED").map(d=><option key={d.id} value={d.id}>Update {d.name}</option>)}
           </select>
-        </label>
+        </label></details>
         {!uploadDatasetId?<label>Name for this data
           <input required maxLength={120} value={uploadName} onChange={event=>setUploadName(event.target.value)} disabled={uploadBusy} placeholder="e.g. Monthly sales" style={{display:"block",width:"100%",padding:8}}/>
         </label>:null}
@@ -554,6 +554,7 @@ export default function DashboardStudioPage() {
           <input required={!uploadFile} type="file" accept=".csv,.json,.xlsx" disabled={uploadBusy||previewBusy} onChange={event=>{setUploadFile(event.target.files?.[0]??null);setUploadWorksheet('');setCsvDelimiter("auto");setUploadWorksheets([]);setUploadPreview(null);setPreserveTextFields([]);setUploadStage("IDLE");setUploadMessage('');}} style={{display:"block",marginTop:6}}/>
         </label>
         {uploadFile?<p role="status">Selected file: <strong>{uploadFile.name}</strong>. Your file stays selected while you use Studio.</p>:null}
+        <details><summary>Advanced: file format options</summary>
         {uploadFile?.name.toLowerCase().endsWith(".csv")?<label>CSV separator
           <select value={csvDelimiter} disabled={uploadBusy||previewBusy} onChange={event=>{setCsvDelimiter(event.target.value as "auto"|"comma"|"semicolon"|"tab");setUploadPreview(null);setPreserveTextFields([]);}} style={{display:"block",padding:8}}>
             <option value="auto">Detect automatically</option><option value="comma">Comma (,)</option><option value="semicolon">Semicolon (;)</option><option value="tab">Tab</option>
@@ -567,6 +568,7 @@ export default function DashboardStudioPage() {
         <details><summary>My Excel file contains multiple sheets</summary><label>Excel sheet name (optional)
           <input value={uploadWorksheet} maxLength={120} disabled={uploadBusy||previewBusy} onChange={event=>{setUploadWorksheet(event.target.value);setUploadPreview(null);setPreserveTextFields([]);}} placeholder="Optional" style={{display:"block",width:"100%",padding:8}}/>
         </label></details>
+        </details>
         <details><summary>Advanced: how to update existing data</summary><label>Import mode
           <select value={uploadMode} disabled={uploadBusy||!uploadDatasetId} onChange={event=>setUploadMode(event.target.value as "REPLACE"|"APPEND"|"SYNCHRONIZE")} style={{display:"block",padding:8,width:"100%"}}>
             <option value="REPLACE">Replace dataset after successful validation</option>
