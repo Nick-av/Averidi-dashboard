@@ -44,7 +44,7 @@ openssl rand -hex 32  # DASHBOARD_SESSION_SECRET
 openssl rand -hex 32  # DASHBOARD_STORAGE_BACKUP_KEY
 ```
 
-Configure a Dashboard-specific Resend API key and verified sender. The initial template keeps customer release `OFF`, billing, self-service checkout, external integrations, admin bridge and data connectors `false`. These flags remain disabled until their own production acceptance and explicit activation. Local email/password authentication is used; no customer OIDC provider is required.
+Configure a Dashboard-specific Resend API key and verified sender. The staging template keeps customer release `OFF`. The production template explicitly sets customer release to `GENERAL` rather than relying on a default. Billing, self-service checkout, external integrations, admin bridge and data connectors remain `false` until their own production acceptance and explicit activation. Do not install the production template until its real credentials, DNS, TLS ingress, database, persistent storage and email sender have been provisioned and verified. Local email/password authentication is used; no customer OIDC provider is required.
 
 After copying the templates and replacing secrets, run:
 
