@@ -35,11 +35,15 @@ These checks verify backup format and restore mechanics. They do not configure s
 - Production must supply an explicit HTTPS `DASHBOARD_PUBLIC_ORIGIN` containing only the origin (no path, query, fragment or credentials). Missing or malformed configuration fails closed for cookie-authenticated mutations.
 - Global response headers include `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, a strict referrer policy, a restrictive permissions policy and `X-Permitted-Cross-Domain-Policies: none`.
 - HSTS is enabled only for production responses. It intentionally omits `includeSubDomains` and `preload` so Dashboard configuration does not impose policy on other Averidi services.
-- The gate also checks secure host-only session-cookie settings, same-origin mutation protection, shared database-backed request limits, the default OFF release mode, signed admin separation, source isolation and dependency vulnerabilities. High and critical dependency findings block the audit.
-- The production build verifies that the Next.js security-header configuration compiles.
+- The gate also checks secure host-only session-cookie settings, same-origin mutation protection, shared database-backed request limits, the default OFF release mode, signed admin separation and dependency vulnerabilities. High and critical dependency findings block the audit.
 
 ## Production boundary
 
 The gate is a local/disposable acceptance command. A passing run does not establish that production secrets, TLS termination, proxy header overwrites, database/network ACLs, storage IAM, backup schedules, alerting or incident response are correctly configured. Before release, operators must provision those controls in the actual staging/production environment and perform a separate restore drill using production-equivalent resources.
 
 No production database, storage bucket, provider credential, deployment or other Averidi application is accessed or changed by this implementation.
+
+
+## Engine boundary
+
+This item deliberately does not run a full application build or repository-wide typecheck, because those operations traverse the protected engine area. No engine source, tests, configuration or artifacts are changed or invoked by the item 5 test sequence. CI remains deferred until the final verification stage.
