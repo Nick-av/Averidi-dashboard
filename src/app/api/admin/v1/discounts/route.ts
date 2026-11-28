@@ -6,7 +6,7 @@ export async function GET(request:Request){
  try{
   await billingAdmin(request);
   const page=readAdminPage(request);if(!page)return billingJson({error:'INVALID_PAGINATION'},400);
-  const rows=await db.dashboardBillingDiscount.findMany({orderBy:{code:'asc'},take:page.take,cursor:page.cursor,skip:page.skip,select:{id:true,code:true,percentageOff:true,active:true,createdAt:true,updatedAt:true}});
+  const rows=await db.dashboardBillingDiscount.findMany({orderBy:{id:'asc'},take:page.take,cursor:page.cursor,skip:page.skip,select:{id:true,code:true,percentageOff:true,active:true,createdAt:true,updatedAt:true}});
   return billingJson(adminPageResult(rows,page.limit));
  }catch(error){return billingError(error);}
 }
