@@ -41,5 +41,5 @@ test('entitlements immediately deny a suspended, retired or disabled catalog pla
 });
 test('signed billing ingress remains reachable while customer release is OFF',async()=>{
  const previous=process.env.DASHBOARD_RELEASE_MODE;process.env.DASHBOARD_RELEASE_MODE='OFF';
- try{assert.equal((await proxy(new NextRequest('https://dashboard.test/dashboard/app/api/billing/stripe/webhook',{method:'POST'}))).headers.get('x-middleware-next'),'1');assert.equal((await proxy(new NextRequest('https://dashboard.test/dashboard/app/api/workspaces'))).status,503);}finally{if(previous===undefined)delete process.env.DASHBOARD_RELEASE_MODE;else process.env.DASHBOARD_RELEASE_MODE=previous;}
+ try{assert.equal((await proxy(new NextRequest('https://dashboard.test/dashboard/app/api/billing/stripe/webhook',{method:'POST'}))).headers.get('x-middleware-next'),'1');assert.equal((await proxy(new NextRequest('https://dashboard.test/dashboard/app/api/billing/paypal/webhook',{method:'POST'}))).headers.get('x-middleware-next'),'1');assert.equal((await proxy(new NextRequest('https://dashboard.test/dashboard/app/api/workspaces'))).status,503);}finally{if(previous===undefined)delete process.env.DASHBOARD_RELEASE_MODE;else process.env.DASHBOARD_RELEASE_MODE=previous;}
 });
