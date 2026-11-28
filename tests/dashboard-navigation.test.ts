@@ -27,6 +27,13 @@ test('Sales dashboards do not suppress the shared workspace navigation shell',()
  assert.doesNotMatch(sales,/useSalesWorkspaceChrome|setSalesChrome/);
 });
 
+test('Sales dashboard hides its legacy in-dashboard navigation and uses the workspace shell',()=>{
+ const sales=read('../src/components/sales/sales-dashboard-dom.ts');
+ assert.match(sales,/\.dashboard\{display:block!important;min-height:0!important\}\.sidebar\{display:none!important\}/);
+ const layout=read('../src/app/workspaces/[workspaceId]/layout.tsx');
+ assert.match(layout,/<WorkspaceNavigation workspaceId=\{workspaceId\}/);
+});
+
 test('Studio identifies an existing dashboard as an edit task',()=>{
  const studio=read('../src/app/workspaces/[workspaceId]/studio/page.tsx');
  assert.match(studio,/<h1>\{!showSetup&&view\?'Edit dashboard':'Dashboard Studio'<\/h1>/);
