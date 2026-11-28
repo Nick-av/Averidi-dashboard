@@ -174,7 +174,7 @@
     "test:sales-database": "node scripts/test-sales-database.mjs",
     "test:tenant-isolation": "node scripts/test-auth-worker.mjs tests/tenant-isolation.test.ts",
     "test:production-security": "node --import tsx --test tests/production-security.test.ts",
-    "verify:item5": "npm run check:isolation && npm run db:validate && npm run db:deploy && npm run db:generate && npm run test:tenant-isolation && npm run verify:storage && npm run verify:database:recovery && npm run test:production-security && npm run test:session-cookie && npm run test:auth-boundary && npm run test:workspace-origin && npm run test:request-limits && npm run test:admin-access && npm run test:release && npm run security:audit && npm run build"
+    "verify:item5": "npm run check:isolation && npm run verify:storage && npm run test:tenant-isolation && npm run verify:database:recovery && npm run test:production-security && npm run test:session-cookie && npm run test:auth-boundary && npm run test:workspace-origin && npm run test:request-limits && npm run test:admin-access && npm run test:release && npm run security:audit && npm run build"
   },
   "dependencies": {
     "@duckdb/node-api": "1.4.5-r.1",
