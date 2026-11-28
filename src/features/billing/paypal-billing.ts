@@ -42,7 +42,7 @@ async function validatePaypalPlan(plan:DashboardBillingPlan,transport:PayPalTran
  if(!raw.success||raw.data.id!==plan.externalPaypalPlanId||raw.data.billing_cycles.length!==1||(requireActive&&raw.data.status!=='ACTIVE'))throw Error('BILLING_PLAN_UNAVAILABLE');
  const cycle=raw.data.billing_cycles.find(x=>x.tenure_type==='REGULAR');
  const interval=cycle?.frequency.interval_unit==='MONTH'&&cycle.frequency.interval_count===1?'month':cycle?.frequency.interval_unit==='YEAR'&&cycle.frequency.interval_count===1?'year':null;
- if(!cycle?.pricing_scheme||cycle.tenure_type!=='REGULAR'||cycle.total_cycles!==0||interval!==plan.billingInterval||cycle.pricing_scheme.fixed_price.currency_code!==plan.currency||decimalMinor(cycle.pricing_scheme.fixed_price.value,plan.currency!)!==plan.amountMinor)throw Error('BILLING_PLAN_UNAVAILABLE');
+ if(!cycle?.pricing_scheme||cycle.tenure_type!=='REGULAR'||(cycle.total_cycles??0)!==0||interval!==plan.billingInterval||cycle.pricing_scheme.fixed_price.currency_code!==plan.currency||decimalMinor(cycle.pricing_scheme.fixed_price.value,plan.currency!)!==plan.amountMinor)throw Error('BILLING_PLAN_UNAVAILABLE');
  return cycle;
 }
 function returnUrl(origin:string,workspaceId:string,kind:'returned'|'cancelled'){
