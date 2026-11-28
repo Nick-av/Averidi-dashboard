@@ -18,7 +18,7 @@ The runtime role must be a non-owner with no elevated PostgreSQL privileges. The
 
 ### Tenant isolation
 
-`tests/tenant-isolation.test.ts` creates two independent workspaces and authenticates a user who belongs only to the first. It calls the real dataset, view, job, report, storage-policy and storage-lifecycle GET handlers against the second workspace. Each request must be rejected with 403 and must not disclose the second workspace's dataset or view names.
+`tests/tenant-isolation.test.ts` creates two independent workspaces and authenticates a user who belongs only to the first. It verifies membership denial, rejects a cross-workspace dataset/view relational reference, rejects reading a private object from the second workspace, and calls the real job, storage-policy and storage-lifecycle GET handlers against that workspace. Each API request must be rejected with 403 and must not disclose the second workspace's dataset or view names.
 
 Dataset and view handlers now establish workspace membership before evaluating subscription entitlement. An unrelated user therefore receives an authorization denial, not a subscription-status response that obscures the tenant boundary. Existing database constraints, permission tests, collaboration tests and storage namespace tests remain part of the wider acceptance coverage.
 
