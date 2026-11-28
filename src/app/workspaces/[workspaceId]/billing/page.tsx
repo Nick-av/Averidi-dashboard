@@ -20,7 +20,7 @@ function PlanOverview(){return <section aria-labelledby="plans-heading" style={{
    <p style={{marginTop:'auto'}}>Your trial period and access status are shown above.</p>
   </article>
   <article style={{...card,borderColor:'#2563eb',borderWidth:2}} aria-labelledby="basic-plan-heading">
-   <div><h3 id="basic-plan-heading">Basic</h3><p style={{fontSize:32,fontWeight:700,margin:'8px 0 0'}}>$11.72 <span style={{fontSize:15,fontWeight:400}}>/ month</span></p><p style={{marginTop:4}}>Monthly billing · annual billing with a discount</p></div>
+   <div><h3 id="basic-plan-heading">Basic</h3><p style={{fontSize:32,fontWeight:700,margin:'8px 0 0'}}>$11.72 <span style={{fontSize:15,fontWeight:400}}>/ month</span></p><p style={{marginTop:4}}>Monthly: $11.72 · Annual: $140.64 before an admin-issued discount code</p></div>
    <p>Bring your team's business performance into one place.</p>
    <ul style={features}>
     <li>Up to 5 team members</li><li>Access to all 4 dashboards</li><li>Access to all available KPIs</li>
@@ -35,7 +35,7 @@ function PlanOverview(){return <section aria-labelledby="plans-heading" style={{
    </div>
   </article>
  </div>
- <p style={{fontSize:13,color:'#64748b'}}>Annual pricing and any applicable discount are confirmed before checkout. Dashboard access and KPI availability remain subject to each feature's data requirements and customer-confirmed source information.</p>
+ <p style={{fontSize:13,color:'#64748b'}}>Annual pricing is $140.64 before discounts. Enter an administrator-issued discount code in subscription checkout to apply the configured percentage. Dashboard access and KPI availability remain subject to each feature's data requirements and customer-confirmed source information.</p>
  </section>;}
 export default function BillingPage(){
  const presentation=useWorkspacePresentation();
