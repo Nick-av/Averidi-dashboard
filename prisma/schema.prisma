@@ -1398,3 +1398,15 @@ model DashboardCredentialToken {
  user DashboardUser @relation(fields:[userId],references:[id],onDelete:Cascade)
  @@index([userId,kind,expiresAt])
 }
+
+
+model DashboardBillingDiscount {
+  id                    String   @id @default(cuid())
+  code                  String   @unique
+  percentageOff         Int
+  active                Boolean  @default(false)
+  stripeCouponId        String?  @unique
+  stripePromotionCodeId String?  @unique
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+}
