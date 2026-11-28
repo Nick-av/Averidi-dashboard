@@ -22,3 +22,11 @@ test('Sales unavailable metrics identify the blocker type and show a correction 
  assert.match(insights,/salesRecoveryTarget\[availability\.action\]/);
  assert.match(insights,/remains unavailable rather than being estimated/);
 });
+
+test('custom metric inputs explain unavailable states and link to the relevant correction areas',()=>{
+ const page=read('../src/app/workspaces/[workspaceId]/metrics/page.tsx');
+ assert.match(page,/Confirm the required field meanings and business rules/);
+ assert.match(page,/Review the required source fields and correct invalid or incomplete data/);
+ assert.match(page,/Review in Studio/);
+ assert.match(page,/Check data quality/);
+});
