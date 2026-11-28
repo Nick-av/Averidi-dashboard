@@ -3,14 +3,27 @@
   "readyTimeoutSeconds": 60,
   "stopTimeoutSeconds": 45,
   "env": {
-    "DASHBOARD_DATABASE_URL": "postgresql://dashboard_runtime:REPLACE@127.0.0.1:5432/dashboard_stage?schema=public",
+    "DASHBOARD_DATABASE_URL": "postgresql://dashboard_runtime:REPLACE_WITH_RUNTIME_PASSWORD@127.0.0.1:5432/averidi_dashboard_prod?schema=public",
     "DASHBOARD_STORAGE_BACKEND": "local",
     "DASHBOARD_STORAGE_ROOT": "/var/lib/averidi-dashboard-data",
+    "DASHBOARD_PUBLIC_URL": "https://app.averidi.com",
+    "DASHBOARD_PUBLIC_ORIGIN": "https://app.averidi.com",
+    "DASHBOARD_SESSION_SECRET": "REPLACE_WITH_64_LOWERCASE_HEX_CHARACTERS",
+    "DASHBOARD_SESSION_VERSION": "1",
+    "DASHBOARD_EMAIL_API_KEY": "re_REPLACE_WITH_DASHBOARD_RESEND_KEY",
+    "DASHBOARD_EMAIL_FROM": "Averidi Dashboard <support@averidi.com>",
+    "DASHBOARD_STORAGE_BACKUP_KEY": "REPLACE_WITH_64_LOWERCASE_HEX_CHARACTERS",
     "DASHBOARD_RELEASE_MODE": "OFF",
     "DASHBOARD_EXTERNAL_INTEGRATIONS_ENABLED": "false",
     "DASHBOARD_ADMIN_BRIDGE_ENABLED": "false",
     "DASHBOARD_BILLING_ENABLED": "false",
     "DASHBOARD_BILLING_SELF_SERVICE_ENABLED": "false",
-    "DASHBOARD_DATA_CONNECTORS_ENABLED": "false"
+    "DASHBOARD_DATA_CONNECTORS_ENABLED": "false",
+    "DASHBOARD_RATE_LIMIT_TRUST_PROXY": "true",
+    "DASHBOARD_RATE_LIMIT_IP_HEADER": "x-dashboard-client-ip",
+    "DASHBOARD_RATE_LIMIT_API_PER_MINUTE": "600",
+    "DASHBOARD_RATE_LIMIT_AUTH_PER_MINUTE": "30",
+    "DASHBOARD_WORKER_POLL_MS": "1000",
+    "DASHBOARD_WORKER_JOB_TIMEOUT_MS": "600000"
   }
 }
