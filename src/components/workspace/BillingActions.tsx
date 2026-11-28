@@ -1,6 +1,6 @@
 'use client';
 import {useWorkspacePresentation} from './WorkspacePresentation';
-import {useState} from 'react';
+import {useEffect,useState} from 'react';
 import {dashboardRequest,displayDate,useDashboardResource,workspaceApi} from './client';
 import ResourceStatus from './ResourceStatus';
 type Provider='STRIPE'|'PAYPAL';
@@ -18,6 +18,17 @@ export default function BillingActions({workspaceId,onChange}:{workspaceId:strin
   finally{setBusy(false);}
  }
  function checkout(planCode:string,provider:Provider){const path=provider==='PAYPAL'?'/paypal/checkout':'/checkout';void action(path,'POST',{planCode,...(discountCode.trim()?{discountCode:discountCode.trim().toUpperCase()}: {})},true);}
+ useEffect(()=>{
+  const url=new URL(window.location.href),paypalReturn=url.searchParams.get('paypal');
+  if(!paypalReturn)return;
+  url.searchParams.delete('paypal');window.history.replaceState({},'',url.toString());
+  void (async()=>{
+   setBusy(true);setError('');
+   try{await dashboardRequest(base+'/refresh',{method:'POST',body:'{}'});setNotice('Returned from PayPal. Subscription status has been refreshed from the provider.');resource.reload();onChange();}
+   catch(e){setError(e instanceof Error?e.message:'Unable to verify the PayPal return.');}
+   finally{setBusy(false);}
+  })();
+ },[base,resource.reload,onChange]);
  const data=resource.data;
  return <section aria-labelledby="billing-actions-heading">
   <h2 id="billing-actions-heading">Manage your subscription</h2><ResourceStatus {...resource}/>
