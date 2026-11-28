@@ -58,7 +58,7 @@ export default function AdminBillingPage(){
  }
  return <main style={{maxWidth:1000,margin:'40px auto',padding:24,fontFamily:'system-ui,sans-serif'}}>
   <h1>Billing administration</h1>
-  <p>Configure provider plan mappings and manage discount codes. Customer checkout only offers active plans with a verified provider mapping.</p>
+  <p>Configure provider plan mappings and manage discount codes. Customer checkout only offers active plans with a configured provider mapping.</p>
   {error?<p role="alert">{error}</p>:null}{notice?<p role="status">{notice}</p>:null}
   <section style={{marginBlock:28}}>
    <h2>Basic plan pricing and provider mappings</h2>
