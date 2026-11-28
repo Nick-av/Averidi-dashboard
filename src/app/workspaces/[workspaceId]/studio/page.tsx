@@ -67,7 +67,7 @@ const readWorkspaceResource=dashboardAuthenticatedFetch;
 
 export default function DashboardStudioPage() {
   const presentation=useWorkspacePresentation();
-  const canUpload=useWorkspacePermission('datasets.write'),canAnalyze=useWorkspacePermission('analysis.manage');
+  const canUpload=useWorkspacePermission('datasets.write'),canAnalyze=useWorkspacePermission('analysis.manage'),canManageDashboard=useWorkspacePermission('views.manage');
   const [layoutResetKey,setLayoutResetKey]=useState(0);
   const [layoutDirty,setLayoutDirty]=useState(false);
   const updateLayoutDirty=useCallback((dirty:boolean)=>setLayoutDirty(dirty),[]);
@@ -139,7 +139,6 @@ export default function DashboardStudioPage() {
   const [message,setMessage]=useState("");
   const [loadError,setLoadError]=useState(false);
   const [saving,setSaving]=useState(false);
-  const [autosavePaused,setAutosavePaused]=useState(false);
   const saveInFlight=useRef(false),latestViews=useRef<View[]>([]);latestViews.current=views;
   const [dirtyIds,setDirtyIds]=useState<string[]>([]);
   const dirtyRef=useRef(dirtyIds);dirtyRef.current=dirtyIds;
@@ -441,7 +440,7 @@ export default function DashboardStudioPage() {
   function reloadDashboards(){
     if(saving)return;
     if((dirtyIds.length||layoutDirty)&&!window.confirm("Discard unsaved changes and reload dashboards?"))return;
-    dirtyRef.current=[];setAutosavePaused(false);setLayoutResetKey(n=>n+1);setDirtyIds([]);setLayoutDirty(false);setMessage("");setLoadError(false);setLoading(true);setReloadKey(key=>key+1);
+    dirtyRef.current=[];setLayoutResetKey(n=>n+1);setDirtyIds([]);setLayoutDirty(false);setMessage("");setLoadError(false);setLoading(true);setReloadKey(key=>key+1);
   }
   // Only navigate after the newly generated dashboard has actually loaded.
   // Prevent scrolling to stale content or interrupting ordinary dashboard changes.
@@ -458,16 +457,16 @@ export default function DashboardStudioPage() {
     if(saving)return;
     if(selected&&(dirtyIds.includes(selected)||layoutDirty)&&!window.confirm("Discard unsaved changes to this dashboard?"))return;
     setDirtyIds(ids=>ids.filter(id=>id!==selected));
-    setAutosavePaused(false);setMessage("");setLayoutDirty(false);setSelected(next);
+    setMessage("");setLayoutDirty(false);setSelected(next);
   }
   async function saveChanges() {
-    if(!view||view.canEdit===false||saveInFlight.current||saving||loading||loadError)return;
+    if(!view||!canManageDashboard||view.canEdit===false||saveInFlight.current||saving||loading||loadError)return;
     const hasDefinitionChanges=dirtyIds.includes(view.id),hasLayoutChanges=layoutDirty;
     if(!hasDefinitionChanges&&!hasLayoutChanges)return;
     if(hasDefinitionChanges&&(!view.definition.name.trim()||view.definition.widgets.some(widget=>!widget.title.trim()))){
       setMessage("Dashboard and widget names cannot be empty.");return;
     }
-    saveInFlight.current=true;setAutosavePaused(false);setSaving(true);setMessage("");
+    saveInFlight.current=true;setSaving(true);setMessage("");
     try{
       if(hasLayoutChanges){
         if(!layoutSaveRef.current)throw new Error("The layout editor is not ready. Reopen Edit mode and try again.");
@@ -492,7 +491,7 @@ export default function DashboardStudioPage() {
         }
       }
       setMessage("Changes saved.");
-    }catch(error){setAutosavePaused(true);setMessage(error instanceof Error?error.message:"Unable to save changes.");}
+    }catch(error){setMessage(error instanceof Error?error.message:"Unable to save changes.");}
     finally{saveInFlight.current=false;setSaving(false);}
   }
     function markDirty(){if(selected)setDirtyIds(ids=>ids.includes(selected)?ids:[...ids,selected]);}
@@ -526,11 +525,11 @@ export default function DashboardStudioPage() {
     }));
   }
   function switchDashboardMode(next:'view'|'edit'){
-    if(next==='edit'&&view?.canEdit===false)return;
+    if(next==='edit'&&(!canManageDashboard||view?.canEdit===false))return;
     if(next==='view'&&view&&(dirtyIds.includes(view.id)||layoutDirty)){
       if(!window.confirm("Discard unsaved dashboard changes and return to View mode?"))return;
       dirtyRef.current=dirtyRef.current.filter(id=>id!==view.id);setDirtyIds(dirtyRef.current);
-      setLayoutDirty(false);setLayoutResetKey(key=>key+1);setAutosavePaused(false);setReloadKey(key=>key+1);setMessage("Unsaved changes discarded.");
+      setLayoutDirty(false);setLayoutResetKey(key=>key+1);setReloadKey(key=>key+1);setMessage("Unsaved changes discarded.");
     }
     setDashboardMode(next);
   }
@@ -538,7 +537,7 @@ export default function DashboardStudioPage() {
     if(dashboardMode==='edit'&&view&&(dirtyIds.includes(view.id)||layoutDirty)){
       if(!window.confirm("Discard unsaved dashboard changes and leave Edit mode?"))return;
       dirtyRef.current=dirtyRef.current.filter(id=>id!==view.id);setDirtyIds(dirtyRef.current);
-      setLayoutDirty(false);setLayoutResetKey(key=>key+1);setAutosavePaused(false);setReloadKey(key=>key+1);
+      setLayoutDirty(false);setLayoutResetKey(key=>key+1);setReloadKey(key=>key+1);
     }
     setDashboardMode('view');openSection(section);
   }
@@ -552,8 +551,8 @@ export default function DashboardStudioPage() {
   return <DashboardSetupFrame title={!showSetup&&view?(dashboardMode==='edit'?'Edit dashboard':'View dashboard'):'Dashboard Studio'} description={!showSetup&&view?(dashboardMode==='edit'?'Customize the dashboard name, widgets and layout. Save your changes when finished.':'Explore your dashboard insights, filters and drilldowns. Switch to Edit mode to customize it.'):'Upload your data or use data you already added, then choose the dashboard you want.'} currentStep={showSetup?journeyStep:undefined} objective={journeyObjective} actions={!showSetup&&view?<div style={{display:'flex',gap:8,alignItems:'center',flexWrap:'wrap',width:'100%'}}>
     <span role="status" aria-live="polite">{saving?'Saving changes…':message||((dirtyIds.includes(view.id)||layoutDirty)?'Unsaved changes':dashboardMode==='edit'?'Edit mode':'View mode')}</span>
     <button type="button" aria-pressed={dashboardMode==='view'} onClick={()=>switchDashboardMode('view')}>View mode</button>
-    <button type="button" aria-pressed={dashboardMode==='edit'} disabled={view.canEdit===false} onClick={()=>switchDashboardMode('edit')}>Edit dashboard</button>
-    {dashboardMode==='edit'?<button type="button" disabled={view.canEdit===false||saving||loading||loadError||(!dirtyIds.includes(view.id)&&!layoutDirty)} onClick={()=>void saveChanges()}>{saving?'Saving…':'Save changes'}</button>:null}
+    <button type="button" aria-pressed={dashboardMode==='edit'} disabled={!canManageDashboard||view.canEdit===false} onClick={()=>switchDashboardMode('edit')}>Edit dashboard</button>
+    {dashboardMode==='edit'?<button type="button" disabled={!canManageDashboard||view.canEdit===false||saving||loading||loadError||(!dirtyIds.includes(view.id)&&!layoutDirty)} onClick={()=>void saveChanges()}>{saving?'Saving…':'Save changes'}</button>:null}
   </div>:null}>
     <nav className="av-studio-tabs" aria-label="Studio actions" style={{display:'flex',gap:8,flexWrap:'wrap'}}>
       {([['create','Choose objective'],['data','Add data'],['view','View dashboard']] as const).map(([section,label])=><button key={section} type="button" aria-pressed={studioSection===section} onClick={()=>navigateStudioSection(section)} style={{padding:'11px 18px',borderRadius:9,border:'1px solid #174f76',background:studioSection===section?'#174f76':'#fff',color:studioSection===section?'#fff':'#174f76',fontWeight:700}}>{label}</button>)}
@@ -743,15 +742,15 @@ export default function DashboardStudioPage() {
     {!showSetup&&view&&!loadError?<section id="finished-dashboard" tabIndex={-1} aria-label="Your finished dashboard"><div style={{display:'flex',alignItems:'center',justifyContent:'space-between',gap:12,flexWrap:'wrap'}}><h2>{view.definition.name}</h2><a href={'/dashboard/app/workspaces/'+encodeURIComponent(workspaceId)+'/views/'+encodeURIComponent(view.id)} style={{fontWeight:700,color:'#1675ef'}}>Open finished dashboard</a></div><DashboardCanvas readOnly={view.canEdit===false} editMode={dashboardMode==='edit'} layoutResetKey={layoutResetKey} onLayoutDirtyChange={updateLayoutDirty} onLayoutSaveReady={registerLayoutSave} key={view.id} workspaceId={workspaceId} viewId={view.id} updatedAt={view.updatedAt} reloadKey={reloadKey} sourceVersionId={datasets.find(d=>d.id===view.datasetId)?.latestVersionId??null} definition={view.definition} onRefreshed={updatedAt=>{if(updatedAt){const next=latestViews.current.map(row=>row.id===view.id?{...row,updatedAt}:row);latestViews.current=next;setViews(next);}setReloadKey(k=>k+1);}} onDefinitionChange={definition=>{markDirty();setViews(rows=>rows.map(row=>row.id===view.id?{...row,definition}:row));}}/></section>:null}
     {!showSetup&&view&&!loadError&&dashboardMode==='edit'?<section aria-label="Dashboard editor" style={{marginTop:22,padding:16,border:"1px solid var(--av-border,#ccd9e5)",borderRadius:12,background:"#fff"}}>
       <label>Dashboard name
-        <input value={view.definition.name} maxLength={120} disabled={saving||view.canEdit===false} onChange={e=>updateName(e.target.value)} style={{display:"block",padding:10,minWidth:280,margin:"8px 0 24px"}}/>
+        <input value={view.definition.name} maxLength={120} disabled={saving||!canManageDashboard||view.canEdit===false} onChange={e=>updateName(e.target.value)} style={{display:"block",padding:10,minWidth:280,margin:"8px 0 24px"}}/>
       </label>
       {view.definition.template==='SALES'?<p>Sales uses a dedicated performance dashboard. Its specialized visual arrangement is managed separately; this editor lets you rename the dashboard.</p>:<><h2>Widgets</h2>
       <p>Rename, show, hide and reorder widgets. Arrange pages and widget positions in the layout controls alongside the dashboard.</p>
       {view.definition.template!=='SALES'?<ul style={{padding:0,listStyle:"none",display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(240px,1fr))",gap:12}}>
         {[...view.definition.widgets].sort((a,b)=>a.order-b.order).map(widget=><li key={widget.id} style={{border:"1px solid #ccd4de",borderRadius:10,padding:18}}>
-          <label>Widget title <input style={{display:"block",width:"100%",margin:"8px 0"}} maxLength={80} disabled={saving||view.canEdit===false} value={widget.title} onChange={e=>renameWidget(widget.id,e.target.value)}/></label><p>{widget.metricKey} · {widget.kind}</p>
-          <label><input type="checkbox" checked={widget.visible} disabled={saving||view.canEdit===false} onChange={()=>toggleWidget(widget.id)}/> Visible</label>
-          <div style={{display:"flex",gap:8,marginTop:12}}><button type="button" aria-label={`Move ${widget.title} up`} disabled={saving||view.canEdit===false||widget.order===0} onClick={()=>moveWidget(widget.id,-1)}>Up</button><button type="button" aria-label={`Move ${widget.title} down`} disabled={saving||view.canEdit===false||widget.order===view.definition.widgets.length-1} onClick={()=>moveWidget(widget.id,1)}>Down</button></div>
+          <label>Widget title <input style={{display:"block",width:"100%",margin:"8px 0"}} maxLength={80} disabled={saving||!canManageDashboard||view.canEdit===false} value={widget.title} onChange={e=>renameWidget(widget.id,e.target.value)}/></label><p>{widget.metricKey} · {widget.kind}</p>
+          <label><input type="checkbox" checked={widget.visible} disabled={saving||!canManageDashboard||view.canEdit===false} onChange={()=>toggleWidget(widget.id)}/> Visible</label>
+          <div style={{display:"flex",gap:8,marginTop:12}}><button type="button" aria-label={`Move ${widget.title} up`} disabled={saving||!canManageDashboard||view.canEdit===false||widget.order===0} onClick={()=>moveWidget(widget.id,-1)}>Up</button><button type="button" aria-label={`Move ${widget.title} down`} disabled={saving||!canManageDashboard||view.canEdit===false||widget.order===view.definition.widgets.length-1} onClick={()=>moveWidget(widget.id,1)}>Down</button></div>
         </li>)}
       </ul>:null}</>}
     </section>:null}
