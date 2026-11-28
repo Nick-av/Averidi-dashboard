@@ -2,6 +2,7 @@ import {createHash,randomUUID} from 'node:crypto';
 import {Prisma, type DashboardBillingPlan, type DashboardCheckoutAttempt} from '@prisma/client';
 import {z} from 'zod';
 import {dashboardDb as db} from '../../server/db';
+import {setAuditActor} from '../audit/context';
 import {billingConfig,currencies} from './contracts';
 import {stripeTransport,subscriptionSchema} from './stripe';
 import {billingLock} from './service';
@@ -22,8 +23,9 @@ function settings(){
 async function owner(tx:Tx,actor:Actor,workspaceId:string){
  if((await tx.dashboardMembership.findUnique({where:{userId_workspaceId:{userId:actor.userId,workspaceId}}}))?.role!=='OWNER')throw Error('FORBIDDEN');
 }
-async function audit(tx:Tx,workspaceId:string,action:string,id:string){
- await tx.dashboardAuditEvent.create({data:{workspaceId,actorIssuer:'dashboard:billing:paypal',actorSubject:'verified-provider',action,resourceType:'BILLING',resourceId:id}});
+async function audit(tx:Tx,workspaceId:string,action:string,id:string,actor:Actor={userId:'paypal-webhook',issuer:'dashboard:billing:paypal',subject:'verified-provider'}){
+ await setAuditActor(tx,actor,'APPLICATION');
+ await tx.dashboardAuditEvent.create({data:{workspaceId,actorIssuer:actor.issuer,actorSubject:actor.subject,action,resourceType:'BILLING',resourceId:id}});
 }
 function decimalMinor(value:string,currency:string){
  const digits=currencies[currency as keyof typeof currencies];if(digits===undefined)throw Error('BILLING_PLAN_UNAVAILABLE');
@@ -124,7 +126,7 @@ export async function startCustomerPaypalCheckout(actor:Actor,workspaceId:string
   const id=randomUUID(),expiresAt=new Date(Date.now()+60*60*1000);
   const request={planCode:plan.code,paypalPlanId:plan.externalPaypalPlanId!,currency:plan.currency!,amountMinor:plan.amountMinor!,discountCode:discount?.code??null,discountPercentage:discount?.percentageOff??0,discountedAmountMinor};
   await tx.dashboardCheckoutAttempt.create({data:{id,workspaceId,planId:plan.id,provider:'PAYPAL',activeKey:'ACTIVE',request,expiresAt}});
-  await audit(tx,workspaceId,'BILLING_PAYPAL_CHECKOUT_REQUESTED',id);
+  await audit(tx,workspaceId,'BILLING_PAYPAL_CHECKOUT_REQUESTED',id,actor);
   return id;
  },txOptions);
  return db.$transaction(async tx=>{
@@ -219,7 +221,7 @@ export async function cancelPaypalSubscription(actor:Actor,workspaceId:string,tr
   const attempt=await tx.dashboardCheckoutAttempt.findFirst({where:{workspaceId,provider:'PAYPAL',externalSessionId:binding.externalSubscriptionId},include:{plan:true}});
   if(!attempt)throw Error('BILLING_BINDING_NOT_FOUND');
   await reconcileSubscription(tx,workspaceId,attempt,remote,transport);
-  await audit(tx,workspaceId,'BILLING_PAYPAL_CANCELLED',binding.externalSubscriptionId);
+  await audit(tx,workspaceId,'BILLING_PAYPAL_CANCELLED',binding.externalSubscriptionId,actor);
   return {status:'CANCELED'};
  },txOptions);
 }
