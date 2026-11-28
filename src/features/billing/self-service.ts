@@ -99,6 +99,7 @@ export async function startCustomerCheckout(actor:Actor,workspaceId:string,input
   const requestedPromotion=discount?.stripePromotionCodeId??undefined;
   const pending=await tx.dashboardCheckoutAttempt.findUnique({where:{workspaceId_activeKey:{workspaceId,activeKey:'ACTIVE'}},include:{plan:true}});
   if(pending){
+   if(pending.provider!=='STRIPE')throw Error('BILLING_CHECKOUT_IN_PROGRESS');
    const pendingPromotion=fields(pending)['discounts[0][promotion_code]'];
    if(pending.plan.code!==p.data.planCode||(p.data.discountCode&&pendingPromotion!==requestedPromotion))throw Error('BILLING_CHECKOUT_IN_PROGRESS');
    return pending.id;
