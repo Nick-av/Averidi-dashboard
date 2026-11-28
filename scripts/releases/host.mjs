@@ -63,7 +63,7 @@ function start(command,args,cwd,env,ipc=false){
 }
 const alive=child=>!!child&&child.exitCode===null&&child.signalCode===null&&child.pid!==undefined;
 async function stop(child,seconds){if(!alive(child))return;child.kill('SIGTERM');await Promise.race([new Promise(r=>child.once('exit',r)),delay(seconds*1000)]);if(alive(child)){child.kill('SIGKILL');await new Promise(r=>child.once('exit',r));}}
-async function run(args,cwd,env){const child=start(process.execPath,args,cwd,env);await new Promise((resolve,reject)=>{child.once('error',reject);child.once('exit',code=>code===0?resolve():reject(Error('RELEASE_PREFLIGHT_FAILED')));});}
+async function run(args,cwd,env,failureCode='RELEASE_PREFLIGHT_FAILED'){const child=start(process.execPath,args,cwd,env);await new Promise((resolve,reject)=>{child.once('error',reject);child.once('exit',code=>code===0?resolve():reject(Error(failureCode)));});}
 async function freePort(port){const server=net.createServer();await new Promise((resolve,reject)=>{server.once('error',()=>reject(Error('RELEASE_PORT_IN_USE')));server.listen(port,'127.0.0.1',resolve);});await new Promise(r=>server.close(r));}
 export async function releaseHost(folder,signal){
  const root=await hostRoot(folder);
@@ -77,8 +77,8 @@ export async function releaseHost(folder,signal){
  async function halt(){await stop(worker,config.stopTimeoutSeconds);await stop(web,config.stopTimeoutSeconds);worker=null;web=null;}
  async function launch(id){
   const release=path.join(root,'releases',id);await verifyRelease(release,id);
-  await run(['--import','tsx','scripts/releases/preflight.mjs'],release,config.env);
-  await run(['--import','tsx','scripts/check-database.mjs'],release,config.env);
+  await run(['--import','tsx','scripts/releases/preflight.mjs'],release,config.env,'RELEASE_DATABASE_PREFLIGHT_FAILED');
+  await run(['--import','tsx','scripts/check-database.mjs'],release,config.env,'RELEASE_DATABASE_SCHEMA_PREFLIGHT_FAILED');
   await run(['--import','tsx','scripts/check-storage.mjs'],release,{...config.env,DASHBOARD_STORAGE_WRITE_CHECK:'true'});
   if(signal.aborted)throw Error('RELEASE_STOPPING');await freePort(config.port);
   worker=start(process.execPath,['--import','tsx','scripts/releases/worker.mjs'],release,config.env,true);
