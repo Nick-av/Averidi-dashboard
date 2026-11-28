@@ -518,7 +518,7 @@ export default function DashboardStudioPage() {
       <h2>What would you like to understand about your business?</h2>
       <p>Choose an objective. You’ll use the same guided setup for every dashboard type.</p>
       <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(190px,1fr))',gap:12}}>
-        {OFFERED_TEMPLATES.map(template=><button key={template.key} type="button" aria-pressed={selectedTemplate===template.key} onClick={()=>{setSelectedTemplate(template.key);const url=new URL(window.location.href);if(template.key==='SALES')url.searchParams.set('sales','1');else url.searchParams.set('auto',template.key);window.history.replaceState(null,'',url);}} style={{padding:16,textAlign:'left',border:selectedTemplate===template.key?'2px solid #174f76':'1px solid #ccd4de',borderRadius:10,background:selectedTemplate===template.key?'#eef5fc':'transparent',color:'inherit',cursor:'pointer'}}>
+        {OFFERED_TEMPLATES.map(template=><button key={template.key} type="button" aria-pressed={selectedTemplate===template.key} onClick={()=>{setSelectedTemplate(template.key);const url=new URL(window.location.href);url.searchParams.delete('sales');url.searchParams.delete('auto');if(template.key==='SALES')url.searchParams.set('sales','1');else url.searchParams.set('auto',template.key);window.history.replaceState(null,'',url);}} style={{padding:16,textAlign:'left',border:selectedTemplate===template.key?'2px solid #174f76':'1px solid #ccd4de',borderRadius:10,background:selectedTemplate===template.key?'#eef5fc':'transparent',color:'inherit',cursor:'pointer'}}>
           <strong>{template.name}</strong><span style={{display:'block',marginTop:8}}>{template.description}</span>
         </button>)}
       </div>

@@ -11,6 +11,7 @@ test('all dashboard types share the same six-step creation journey',()=>{
  const sales=read('../src/components/sales/SalesSetup.tsx');
  assert.match(studio,/DashboardJourney currentStep=\{journeyStep\}/);
  assert.match(sales,/<DashboardJourney objective="Sales"/);
+ assert.match(sales,/<details open><summary>Review your file preview<\/summary>/);
 });
 
 test('Marketing, Finance and Operations use the shared Studio preparation and confirmation flow',()=>{
@@ -22,6 +23,7 @@ test('Marketing, Finance and Operations use the shared Studio preparation and co
  assert.match(studio,/studioSection==='data'&&selectedTemplate/);
  assert.match(studio,/preferredTemplate=\{selectedTemplate\}/);
  assert.match(studio,/Continue to add data/);
+ assert.match(studio,/url\.searchParams\.delete\('sales'\);url\.searchParams\.delete\('auto'\)/);
 });
 
 test('Studio opens at objective selection and presents the steps in customer order',()=>{
