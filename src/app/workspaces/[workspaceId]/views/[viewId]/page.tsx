@@ -34,7 +34,7 @@ export default function FinishedDashboardPage(){
  return <main className={view?.definition.template==='SALES'||view?.definition.auto?styles.salesPage:styles.page} aria-label="Finished business dashboard">
   {loading?<p role="status">Loading your dashboard…</p>:null}
   {error?<section role="alert" className={styles.message}><p>{error}</p><Link href={workspaceRoot}>Return to dashboards</Link><button type="button" onClick={()=>setRevision(value=>value+1)}>Retry</button></section>:null}
-  {!loading&&view&&!view.definition.auto?<div className={styles.actions}><Link href={workspaceRoot}>All dashboards</Link><span className={styles.mode}>View mode</span>{canEdit&&view.canEdit!==false?<Link href={workspaceRoot+'/studio?'+(view.definition.template==='SALES'?'sales=1&':'')+'view='+encodeURIComponent(view.id)}>Edit dashboard</Link>:null}</div>:null}
+  {!loading&&view&&!view.definition.auto?<div className={styles.actions}><Link href={workspaceRoot}>All dashboards</Link><span className={styles.mode}>View mode</span>{canEdit&&view.canEdit!==false?<Link href={workspaceRoot+'/studio?section=view&mode=edit&view='+encodeURIComponent(view.id)}>Edit dashboard</Link>:null}</div>:null}
   {!loading&&view&&view.definition.auto?<AutoDashboard workspaceId={workspaceId} viewId={view.id}/>:null}
   {!loading&&view&&!view.definition.auto?<>
    <DashboardCanvas key={view.id} workspaceId={workspaceId} viewId={view.id} updatedAt={view.updatedAt} reloadKey={revision} sourceVersionId={null} definition={view.definition} readOnly viewOnly hasUnsavedChanges={false} layoutResetKey={0} onLayoutDirtyChange={setLayoutDirty} onDefinitionChange={()=>{}} onRefreshed={()=>setRevision(value=>value+1)}/>

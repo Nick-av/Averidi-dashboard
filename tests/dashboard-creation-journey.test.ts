@@ -132,4 +132,6 @@ test('dashboard View and Edit modes separate exploration from customization and 
  assert.doesNotMatch(layout,/autoSave\.current\(\)/);
  assert.match(layout,/onSaved\(saved\.updatedAt\)/);
  assert.match(finished,/<span className=\{styles\.mode\}>View mode<\/span>/);
+ assert.match(finished,/studio\?section=view&mode=edit&view=/);
+ assert.match(studio,/query\.get\('mode'\)==='edit'/);
 });

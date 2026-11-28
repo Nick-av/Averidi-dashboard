@@ -112,12 +112,12 @@ export default function DashboardStudioPage() {
   function openSection(section:'data'|'create'|'view'){
     setStudioSection(section);
     const url=new URL(window.location.href);
-    url.searchParams.delete('create');url.searchParams.delete('view');
+    url.searchParams.delete('create');url.searchParams.delete('view');url.searchParams.delete('mode');
     url.searchParams.set('section',section);
     window.history.pushState(null,'',url);
   }
   useEffect(()=>{
-    const sync=()=>{const query=new URLSearchParams(window.location.search);const section=query.get('section');setStudioSection(section==='view'||section==='create'||section==='data'?section:query.has('create')?'create':query.has('view')?'view':'create');};
+    const sync=()=>{const query=new URLSearchParams(window.location.search);const section=query.get('section');setStudioSection(section==='view'||section==='create'||section==='data'?section:query.has('create')?'create':query.has('view')?'view':'create');setDashboardMode(query.get('mode')==='edit'?'edit':'view');};
     if(new URLSearchParams(window.location.search).has('sales'))setSelectedTemplate('SALES');
     {const auto=new URLSearchParams(window.location.search).get('auto');if(auto==='MARKETING'||auto==='FINANCIAL'||auto==='OPERATIONS')setSelectedTemplate(auto);}
     sync();window.addEventListener('popstate',sync);return()=>window.removeEventListener('popstate',sync);
@@ -142,7 +142,6 @@ export default function DashboardStudioPage() {
   const saveInFlight=useRef(false),latestViews=useRef<View[]>([]);latestViews.current=views;
   const [dirtyIds,setDirtyIds]=useState<string[]>([]);
   const dirtyRef=useRef(dirtyIds);dirtyRef.current=dirtyIds;
-  useEffect(()=>setDashboardMode('view'),[selected]);
   useEffect(()=>{const hasUnsaved=!!selected&&dirtyIds.includes(selected)||layoutDirty;if(!hasUnsaved)return;const warn=(event:BeforeUnloadEvent)=>{event.preventDefault();event.returnValue='';};window.addEventListener('beforeunload',warn);return()=>window.removeEventListener('beforeunload',warn);},[selected,dirtyIds,layoutDirty]);
   const [reloadKey,setReloadKey]=useState(0);
   const workspaceApi=`/dashboard/app/api/workspaces/${encodeURIComponent(workspaceId)}`;
@@ -461,7 +460,7 @@ export default function DashboardStudioPage() {
       dirtyRef.current=dirtyRef.current.filter(id=>id!==selected);setDirtyIds(dirtyRef.current);
       setLayoutResetKey(key=>key+1);setReloadKey(key=>key+1);
     }
-    setMessage("");setLayoutDirty(false);setDashboardMode('view');setSelected(next);
+    setMessage("");setLayoutDirty(false);setDashboardMode('view');const url=new URL(window.location.href);url.searchParams.delete('mode');window.history.replaceState(null,'',url);setSelected(next);
   }
   async function saveChanges() {
     if(!view||!canManageDashboard||view.canEdit===false||saveInFlight.current||saving||loading||loadError)return;
@@ -536,6 +535,7 @@ export default function DashboardStudioPage() {
       setLayoutDirty(false);setLayoutResetKey(key=>key+1);setReloadKey(key=>key+1);setMessage("Unsaved changes discarded.");
     }
     setDashboardMode(next);
+    const url=new URL(window.location.href);if(next==='edit')url.searchParams.set('mode','edit');else url.searchParams.delete('mode');window.history.replaceState(null,'',url);
   }
   function navigateStudioSection(section:'data'|'create'|'view'){
     if(dashboardMode==='edit'&&view&&(dirtyIds.includes(view.id)||layoutDirty)){
