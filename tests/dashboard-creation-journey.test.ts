@@ -45,3 +45,17 @@ test('Sales retains its specialized business questions while sharing the custome
  assert.match(sales,/requiredQuestions\.length>0\?3:4/);
  assert.match(sales,/A few details your file cannot tell us/);
 });
+
+test('Studio offers file upload and connected data as alternative entry paths',()=>{
+ const studio=read('../src/app/workspaces/[workspaceId]/studio/page.tsx');
+ const connections=read('../src/app/workspaces/[workspaceId]/connectors/page.tsx');
+ assert.match(studio,/Upload data/);
+ assert.match(studio,/Connect a data source/);
+ assert.match(studio,/dataEntryMethod==='upload'/);
+ assert.match(studio,/dataEntryMethod==='connect'/);
+ assert.match(studio,/\/connectors/);
+ assert.match(studio,/<summary>Advanced: destination<\/summary>/);
+ assert.match(studio,/<summary>Advanced: how to update existing data<\/summary>/);
+ assert.match(studio,/<summary>Advanced: change how a field is interpreted<\/summary>/);
+ assert.match(connections,/Back to Dashboard Studio/);
+});
