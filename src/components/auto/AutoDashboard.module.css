@@ -80,3 +80,5 @@
 .question{border:1px solid #e07b00;background:#fff7ec;border-radius:12px;padding:16px 20px;margin:0 0 16px}
 .question h2{margin:0 0 6px;font-size:1.05rem}
 .question p{margin:0 0 12px}
+
+.missingMetrics{margin:0 0 16px}.missingMetrics>p{color:var(--ink2);font-size:14px}.missingMetrics ul{list-style:none;margin:0 0 14px;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px}.missingMetrics li{border:1px solid var(--line);border-radius:8px;padding:12px;min-width:0}.missingMetrics li h3{font-size:14px;margin:0 0 6px}.missingMetrics li p{font-size:13px;line-height:1.45;margin:6px 0;color:var(--ink2)}.missingMetrics>a{font-weight:600;color:var(--accent)}

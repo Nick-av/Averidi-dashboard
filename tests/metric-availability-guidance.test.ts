@@ -1,0 +1,24 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+
+const read=(path:string)=>readFileSync(new URL(path,import.meta.url),'utf8');
+
+test('automatic dashboards explain missing metrics, invalid values and temporary processing failures with recovery routes',()=>{
+ const dashboard=read('../src/components/auto/AutoDashboard.tsx');
+ assert.match(dashboard,/>Metrics not shown</);
+ assert.match(dashboard,/<strong>Data needed:<\/strong>/);
+ assert.match(dashboard,/<strong>Why it matters:<\/strong>/);
+ assert.match(dashboard,/<strong>How to fix it:<\/strong>/);
+ assert.match(dashboard,/Review data and field meanings in Studio/);
+ assert.match(dashboard,/invalidValuesExcluded/);
+ assert.match(dashboard,/DATASET_UNAVAILABLE/);
+ assert.match(dashboard,/View processing status/);
+});
+
+test('Sales unavailable metrics identify the blocker type and show a correction route',()=>{
+ const insights=read('../src/components/sales/SalesInsights.tsx');
+ for(const label of ['Missing data','More than one possible column','Business details need confirmation','Source data needs correction','No matching records','Calculation not supported by the available data'])assert.ok(insights.includes(label),label);
+ assert.match(insights,/salesRecoveryTarget\[availability\.action\]/);
+ assert.match(insights,/remains unavailable rather than being estimated/);
+});

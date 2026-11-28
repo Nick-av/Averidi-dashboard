@@ -43,7 +43,7 @@ export default function AutoDashboard({workspaceId,viewId}:{workspaceId:string;v
  const root='/dashboard/app/workspaces/'+encodeURIComponent(workspaceId);
  const canEdit=useWorkspacePermission('views.manage');
  const [data,setData]=useState<Payload|null>(null);
- const [error,setError]=useState('');const [loading,setLoading]=useState(true);
+ const [error,setError]=useState('');const [temporaryFailure,setTemporaryFailure]=useState(false);const [loading,setLoading]=useState(true);
  const [preset,setPreset]=useState('ALL');const [custom,setCustom]=useState({start:'',end:''});
  const [filterField,setFilterField]=useState('');const [filterValue,setFilterValue]=useState('');
  const [breakdown,setBreakdown]=useState('');
@@ -53,7 +53,7 @@ export default function AutoDashboard({workspaceId,viewId}:{workspaceId:string;v
 
  const range=useMemo(()=>preset==='CUSTOM'?(custom.start||custom.end?{start:custom.start,end:custom.end}:null):presetRange(preset,latest.current),[preset,custom]);
  const load=useCallback(async()=>{
-  setLoading(true);setError('');
+  setLoading(true);setError('');setTemporaryFailure(false);
   const q=new URLSearchParams();
   if(range?.start)q.set('start',range.start);if(range?.end)q.set('end',range.end);
   if(filterField&&filterValue){q.set('filterField',filterField);q.set('filterValue',filterValue);}
@@ -63,7 +63,7 @@ export default function AutoDashboard({workspaceId,viewId}:{workspaceId:string;v
   try{
    const response=await dashboardAuthenticatedFetch(api+'/auto?'+q.toString(),{credentials:'same-origin',cache:'no-store'});
    const body=await response.json().catch(()=>({}));
-   if(!response.ok)throw Error(body.message??(response.status===404?'This dashboard is unavailable or you do not have access.':response.status===402?'An active subscription is required.':'Unable to load this dashboard. Try again.'));
+   if(!response.ok){setTemporaryFailure(body.error==='DATASET_UNAVAILABLE'||response.status===409);throw Error(body.message??(response.status===404?'This dashboard is unavailable or you do not have access.':response.status===402?'An active subscription is required.':'Unable to load this dashboard. Try again.'));}
    setData(body as Payload);latest.current=(body as Payload).result.dateRange?.end??null;
   }catch(e){setError(e instanceof Error?e.message:'Unable to load this dashboard.');}
   finally{setLoading(false);}
@@ -109,7 +109,7 @@ export default function AutoDashboard({workspaceId,viewId}:{workspaceId:string;v
  }
 
  if(loading&&!data)return <div className={styles.page}><p role="status" className={styles.status}>Loading your dashboard…</p></div>;
- if(error&&!data)return <div className={styles.page}><section role="alert" className={styles.alert}><p>{error}</p><button type="button" onClick={()=>void load()}>Try again</button> <Link href={root}>All dashboards</Link></section></div>;
+ if(error&&!data)return <div className={styles.page}><section role="alert" className={styles.alert}>{temporaryFailure?<><h2>Your data is still being prepared</h2><p>This dashboard could not be loaded because its data is not ready yet. No figures have been estimated. Check the processing job and try again when it finishes.</p><p><Link href={root+'/jobs'}>View processing status</Link></p></>:<p>{error}</p>}<button type="button" onClick={()=>void load()}>Try again</button> <Link href={root}>All dashboards</Link></section></div>;
  if(!data||!result)return null;
  const shareChart=(customising?draft?.shareChart:settings?.shareChart)??'DONUT';
  const dataWarnings=[
@@ -143,6 +143,22 @@ export default function AutoDashboard({workspaceId,viewId}:{workspaceId:string;v
   </section>
   {error?<p role="alert" className={styles.alert}>{error}</p>:null}
   {saved?<p role="status" className={styles.saved}>{saved}</p>:null}
+  {result.missing.length?<section className={styles.panel+' '+styles.missingMetrics} aria-label="Metrics needing data">
+   <h2>Metrics not shown</h2>
+   <p>These results are left out because the required source information could not be identified or calculated safely. Nothing is estimated to fill the gaps.</p>
+   <ul>{result.missing.map(metric=><li key={metric.key}>
+    <h3>{metric.label}</h3>
+    <p><strong>Data needed:</strong> {metric.needs}.</p>
+    <p><strong>Why it matters:</strong> This calculation depends on the listed input. Without usable inputs, showing a number could misrepresent your business.</p>
+    <p><strong>How to fix it:</strong> Add the missing information to your source, or review the column names and field meanings in Studio if the information is already present.</p>
+   </li>)}</ul>
+   <Link href={root+'/studio?section=data'}>Review data and field meanings in Studio</Link>
+  </section>:null}
+  {result.quality.invalidValuesExcluded>0?<section role="alert" className={styles.question} aria-label="Invalid source values">
+   <h2>Some source values could not be used</h2>
+   <p>{result.quality.invalidValuesExcluded.toLocaleString()} invalid value(s) were excluded during calculation. Review the source data and correct the affected values before relying on the results. This count applies to the dataset; it does not identify a particular metric or field.</p>
+   <Link href={root+'/data'}>Review data quality</Link>
+  </section>:null}
   {dataWarnings.length?<section role="alert" aria-label="KPI data warnings" className={styles.question}>
    <h2>Some figures need review</h2>
    {dataWarnings.map(note=><p key={note}>{note}</p>)}
