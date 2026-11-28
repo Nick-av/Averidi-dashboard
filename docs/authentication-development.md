@@ -22,7 +22,6 @@ Email is used only for verification and recovery. Customer identity records, pas
 - Session tokens are signed with a Dashboard-only secret of at least 32 bytes, have a 30-minute lifetime and are backed by revocable database records.
 - Refresh atomically consumes the old session before creating one successor; concurrent refreshes cannot fork a session.
 - Cookies are Secure, HttpOnly, SameSite=Lax, host-only and scoped to `/dashboard/app`.
-- Cookies are Secure, HttpOnly, SameSite=Lax, host-only and scoped to `/dashboard/app`.
 - Every unsafe request carrying the browser session cookie is checked against the Dashboard origin at the proxy boundary; authentication endpoints also enforce origin checks. Malformed or duplicate local session cookies fail closed.
 - Browser identity is derived only from a verified local session. Bearer tokens, external identity claims, request JSON and customer workspace roles cannot authenticate a browser user.
 - The admin API is a separate authority and does not accept customer sessions, cookies or workspace-owner roles.
