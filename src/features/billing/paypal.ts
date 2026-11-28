@@ -29,8 +29,8 @@ export const paypalSubscriptionSchema=z.object({
  status:z.enum(['APPROVAL_PENDING','APPROVED','ACTIVE','SUSPENDED','CANCELLED','EXPIRED']),
  plan_id:z.string().regex(new RegExp('^'+planId+'$')),
  custom_id:z.string().max(127).nullable().optional(),
- subscriber:z.object({payer_id:z.string().min(5).max(64).optional(),email_address:z.string().email().optional()}).optional(),
- billing_info:z.object({next_billing_time:z.string().datetime({offset:true}).optional(),last_payment:z.object({amount:z.object({currency_code:z.string().length(3),value:z.string().regex(/^\d+(?:\.\d{1,3})?$/)}),time:z.string().datetime({offset:true}).optional()}).optional()}).optional(),
+ subscriber:z.object({payer_id:z.string().min(5).max(64).optional(),email_address:z.string().email().optional()}).nullable().optional(),
+ billing_info:z.object({next_billing_time:z.string().datetime({offset:true}).optional(),last_payment:z.object({amount:z.object({currency_code:z.string().length(3),value:z.string().regex(/^\d+(?:\.\d{1,3})?$/)}),time:z.string().datetime({offset:true}).optional()}).optional()}).nullable().optional(),
  create_time:z.string().datetime({offset:true}).optional(),
  links:z.array(z.object({href:z.string().url(),rel:z.string(),method:z.string().optional()})).optional(),
 }).passthrough();
