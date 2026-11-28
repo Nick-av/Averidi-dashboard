@@ -35,9 +35,9 @@ function money(minor:number,currency:string){
 function paypalEligible(plan:DashboardBillingPlan|null):plan is DashboardBillingPlan{
  return !!plan&&plan.active&&(plan.entitlements as {dashboardAccess?:boolean})?.dashboardAccess===true&&!!plan.externalPaypalPlanId&&!!plan.currency&&plan.amountMinor!==null&&['month','year'].includes(plan.billingInterval??'');
 }
-async function validatePaypalPlan(plan:DashboardBillingPlan,transport:PayPalTransport){
+async function validatePaypalPlan(plan:DashboardBillingPlan,transport:PayPalTransport,requireActive=true){
  const raw=paypalPlanSchema.safeParse(await transport('GET','/v1/billing/plans/'+plan.externalPaypalPlanId));
- if(!raw.success||raw.data.id!==plan.externalPaypalPlanId||raw.data.status!=='ACTIVE')throw Error('BILLING_PLAN_UNAVAILABLE');
+ if(!raw.success||raw.data.id!==plan.externalPaypalPlanId||(requireActive&&raw.data.status!=='ACTIVE'))throw Error('BILLING_PLAN_UNAVAILABLE');
  const cycle=raw.data.billing_cycles.find(x=>x.tenure_type==='REGULAR');
  const interval=cycle?.frequency.interval_unit==='MONTH'&&cycle.frequency.interval_count===1?'month':cycle?.frequency.interval_unit==='YEAR'&&cycle.frequency.interval_count===1?'year':null;
  if(!cycle?.pricing_scheme||interval!==plan.billingInterval||cycle.pricing_scheme.fixed_price.currency_code!==plan.currency||decimalMinor(cycle.pricing_scheme.fixed_price.value,plan.currency!)!==plan.amountMinor)throw Error('BILLING_PLAN_UNAVAILABLE');
@@ -54,18 +54,19 @@ async function retrieveSubscription(id:string,transport:PayPalTransport){
 async function reconcileSubscription(tx:Tx,workspaceId:string,attempt:DashboardCheckoutAttempt,remote:unknown,transport:PayPalTransport){
  const parsed=paypalSubscriptionSchema.safeParse(remote);if(!parsed.success)throw Error('INVALID_BILLING_SNAPSHOT');
  const sub=parsed.data,req=requestData(attempt),plan=await tx.dashboardBillingPlan.findUnique({where:{id:attempt.planId}});
- if(attempt.provider!=='PAYPAL'||sub.id!==attempt.externalSessionId||sub.custom_id!==attempt.id||sub.plan_id!==req.paypalPlanId||!plan||plan.code!==req.planCode||!paypalEligible(plan)||plan.currency!==req.currency||plan.amountMinor!==req.amountMinor||plan.externalPaypalPlanId!==req.paypalPlanId)throw Error('BILLING_ACCOUNT_MISMATCH');
- await validatePaypalPlan(plan,transport);
+ if(attempt.provider!=='PAYPAL'||sub.id!==attempt.externalSessionId||sub.custom_id!==attempt.id||sub.plan_id!==req.paypalPlanId||!plan||plan.code!==req.planCode||!plan.externalPaypalPlanId||(plan.entitlements as {dashboardAccess?:boolean})?.dashboardAccess!==true||plan.currency!==req.currency||plan.amountMinor!==req.amountMinor||plan.externalPaypalPlanId!==req.paypalPlanId)throw Error('BILLING_ACCOUNT_MISMATCH');
+ await validatePaypalPlan(plan,transport,false);
  const expectedDiscount=Math.round(req.amountMinor*(100-req.discountPercentage)/100);
  if(expectedDiscount!==req.discountedAmountMinor||req.discountedAmountMinor<=0)throw Error('INVALID_BILLING_SNAPSHOT');
  const currentEnd=sub.billing_info?.next_billing_time?new Date(sub.billing_info.next_billing_time):null;
  if(sub.status==='ACTIVE'&&(!sub.subscriber?.payer_id||!currentEnd||!Number.isFinite(currentEnd.getTime())))throw Error('INVALID_BILLING_SNAPSHOT');
+ const enabled=plan.active&&(plan.entitlements as {dashboardAccess?:boolean})?.dashboardAccess===true;
  let status='INACTIVE';
- if(sub.status==='ACTIVE')status='ACTIVE';
- else if(sub.status==='SUSPENDED')status='PAST_DUE';
+ if(enabled&&sub.status==='ACTIVE')status='ACTIVE';
+ else if(enabled&&sub.status==='SUSPENDED')status='PAST_DUE';
  else if(sub.status==='CANCELLED'||sub.status==='EXPIRED')status='CANCELED';
  const previousBinding=await tx.dashboardBillingBinding.findUnique({where:{workspaceId},include:{customer:true}});
- if(previousBinding&&previousBinding.externalSubscriptionId!==sub.id)throw Error('BILLING_BINDING_CONFLICT');
+ if(previousBinding&&previousBinding.externalSubscriptionId!==sub.id){const current=await tx.dashboardSubscription.findUnique({where:{workspaceId}});if(previousBinding.customer.provider!=='PAYPAL'||!['CANCELED','INACTIVE'].includes(current?.status??''))throw Error('BILLING_BINDING_CONFLICT');}
  if(sub.subscriber?.payer_id){
   const customer=await tx.dashboardBillingCustomer.upsert({where:{workspaceId_provider:{workspaceId,provider:'PAYPAL'}},create:{workspaceId,provider:'PAYPAL',externalCustomerId:sub.subscriber.payer_id},update:{}});
   if(customer.externalCustomerId!==sub.subscriber.payer_id)throw Error('BILLING_ACCOUNT_MISMATCH');
@@ -78,7 +79,7 @@ async function reconcileSubscription(tx:Tx,workspaceId:string,attempt:DashboardC
   return {binding:true,subscription:record,customerId:customer.id,subscriptionId:sub.id,periodEnd:currentEnd,plan};
  }
  if(status==='CANCELED'){
-  await tx.dashboardSubscription.updateMany({where:{workspaceId},data:{status:'CANCELED',currentPeriodEnd:currentEnd,billingPlanId:plan.id,planCode:plan.code}});
+  await tx.dashboardSubscription.upsert({where:{workspaceId},create:{workspaceId,status:'CANCELED',currentPeriodEnd:currentEnd,billingPlanId:plan.id,planCode:plan.code},update:{status:'CANCELED',currentPeriodEnd:currentEnd,billingPlanId:plan.id,planCode:plan.code}});
   await tx.dashboardCheckoutAttempt.updateMany({where:{id:attempt.id},data:{status:'EXPIRED',activeKey:null}});
  }
  return {binding:false,subscription:null,customerId:null,subscriptionId:sub.id,periodEnd:currentEnd,plan};
@@ -121,7 +122,7 @@ export async function startCustomerPaypalCheckout(actor:Actor,workspaceId:string
   const cycle=await validatePaypalPlan(attempt.plan,transport);
   const amount=money(req.discountedAmountMinor,req.currency);
   const body={plan_id:req.paypalPlanId,custom_id:attempt.id,quantity:'1',plan_override:{billing_cycles:[{sequence:cycle.sequence,pricing_scheme:{fixed_price:{value:amount,currency_code:req.currency}}}]},application_context:{brand_name:'Averidi',user_action:'SUBSCRIBE_NOW',shipping_preference:'NO_SHIPPING',return_url:returnUrl(config.origin,workspaceId,'returned'),cancel_url:returnUrl(config.origin,workspaceId,'cancelled')}};
-  const raw=attempt.externalSessionId?await retrieveSubscription(attempt.externalSessionId,transport):await transport('POST','/v1/billing/subscriptions',body,'dashboard-paypal-subscription-'+attempt.id);
+  const raw=attempt.externalSessionId?await retrieveSubscription(attempt.externalSessionId,transport):await transport('POST','/v1/billing/subscriptions',body,attempt.id);
   const sub=attempt.externalSessionId?paypalSubscriptionSchema.safeParse(raw):paypalCreateSchema.safeParse(raw);
   if(!sub.success||sub.data.plan_id!==req.paypalPlanId||sub.data.custom_id!==attempt.id)throw Error('INVALID_BILLING_SNAPSHOT');
   const attached={...attempt,externalSessionId:sub.data.id};
@@ -179,7 +180,7 @@ export async function cancelCustomerPaypalCheckout(actor:Actor,workspaceId:strin
   }
   let remote=await retrieveSubscription(attempt.externalSessionId,transport);
   if(!['CANCELLED','EXPIRED'].includes(remote.status)){
-   await transport('POST','/v1/billing/subscriptions/'+attempt.externalSessionId+'/cancel',{reason:'Customer cancelled pending checkout'},'dashboard-paypal-cancel-pending-'+attempt.id);
+   await transport('POST','/v1/billing/subscriptions/'+attempt.externalSessionId+'/cancel',{reason:'Customer cancelled pending checkout'},createHash('sha256').update('paypal-cancel-pending:'+attempt.id).digest('hex').slice(0,36));
    remote=await retrieveSubscription(attempt.externalSessionId,transport);
   }
   await reconcileSubscription(tx,workspaceId,{...attempt,externalSessionId:attempt.externalSessionId},remote,transport);
@@ -193,7 +194,7 @@ export async function cancelPaypalSubscription(actor:Actor,workspaceId:string,tr
   await billingLock(tx,workspaceId);await owner(tx,actor,workspaceId);
   const binding=await tx.dashboardBillingBinding.findUnique({where:{workspaceId},include:{customer:true}});
   if(!binding||binding.customer.provider!=='PAYPAL')throw Error('BILLING_BINDING_NOT_FOUND');
-  const result=await transport('POST','/v1/billing/subscriptions/'+binding.externalSubscriptionId+'/cancel',{reason:'Customer requested cancellation'},'dashboard-paypal-cancel-'+binding.externalSubscriptionId);
+  const result=await transport('POST','/v1/billing/subscriptions/'+binding.externalSubscriptionId+'/cancel',{reason:'Customer requested cancellation'},createHash('sha256').update('paypal-cancel:'+binding.externalSubscriptionId).digest('hex').slice(0,36));
   if(!result||typeof result!=='object')throw Error('BILLING_PROVIDER_UNAVAILABLE');
   const remote=await retrieveSubscription(binding.externalSubscriptionId,transport);
   const attempt=await tx.dashboardCheckoutAttempt.findFirst({where:{workspaceId,provider:'PAYPAL',externalSessionId:binding.externalSubscriptionId},include:{plan:true}});
