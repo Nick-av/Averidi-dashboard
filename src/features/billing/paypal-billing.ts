@@ -202,6 +202,7 @@ export async function cancelCustomerPaypalCheckout(actor:Actor,workspaceId:strin
   if(!['CANCELLED','EXPIRED'].includes(remote.status))throw Error('BILLING_PROVIDER_UNAVAILABLE');
   await reconcileSubscription(tx,workspaceId,{...attempt,externalSessionId:attempt.externalSessionId},remote,transport);
   await tx.dashboardCheckoutAttempt.updateMany({where:{id:attempt.id},data:{status:'EXPIRED',activeKey:null}});
+  await audit(tx,workspaceId,'BILLING_PAYPAL_PENDING_CHECKOUT_CANCELLED',attempt.id,actor);
   return {status:'EXPIRED',url:null};
  },txOptions);
 }
