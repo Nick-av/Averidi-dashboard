@@ -22,7 +22,7 @@ function releaseResponse(request:NextRequest) {
   // Discovery has no customer data; resource handlers independently deny while inactive.
   if(pathname.startsWith("/api/integrations/v1/"))return NextResponse.next();
   // Provider verification and its separate OFF-by-default flag remain mandatory.
-  if(pathname==="/api/billing/stripe/webhook"&&request.method==="POST")return NextResponse.next();
+  if((pathname==="/api/billing/stripe/webhook"||pathname==="/api/billing/paypal/webhook")&&request.method==="POST")return NextResponse.next();
   if((pathname==="/account-erasure"||/^\/api\/account-erasure\/[a-f0-9-]{36}$/.test(pathname))&&["GET","POST"].includes(request.method))return NextResponse.next();
   if(pathname==="/signed-out" && request.method==="GET")return NextResponse.next();
   // Logout must remain possible even while the feature is disabled.
