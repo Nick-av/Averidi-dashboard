@@ -27,6 +27,39 @@ The control endpoint binds only to loopback and authenticates each bounded reque
 
 Runtime configuration accepts Dashboard settings only. Generic app variables, Node preload hooks, migration-owner settings and development/test settings are refused. Runtime processes receive no inherited application environment or owner credential. Cross-product bridges/integration remain forced OFF. Customer release defaults to OFF; a healthy process is not customer authorization. Config changes require a supervisor restart. Existing authentication, billing, connector, release and tenant policies still apply.
 
+## Production configuration (independent Dashboard)
+
+The production template is `infrastructure/releases/runtime.example.json`; the separate migration-owner template is `infrastructure/releases/migration.example.json`. Copy them to the private host root as `runtime.json` and `migration.json` (both owned by the deployment user, mode 0600; host root mode 0700). Replace every `REPLACE_` value with credentials generated for this Dashboard only. Never commit the completed files or paste credentials into chat.
+
+The initial production target is the separate `app.averidi.com` hostname. DNS must point to the approved ingress host before Caddy can issue/renew TLS. The supplied Caddy file routes only `/dashboard/app` and returns 404 for other paths; it does not alter the main website. The app and worker run as the dedicated `dashboard` OS user, the app binds to loopback port 3000, and Caddy overwrites `X-Dashboard-Client-IP`. Only with this exclusive ingress boundary should the runtime enable trusted-proxy rate limiting.
+
+The database is a dedicated `averidi_dashboard_prod` PostgreSQL database. Create separate `dashboard_runtime` and `dashboard_migrations` roles; the runtime role must not own tables or have elevated privileges. The migration owner URL is held only in private `migration.json` and is never passed to the web or worker. Apply migrations through the release supervisor's explicit `--migrate` path after a verified backup.
+
+The initial storage target is a persistent, Dashboard-only local directory at `/var/lib/averidi-dashboard-data`, outside release directories and mode 0700. If an independently provisioned S3-compatible service is selected instead, use its Dashboard-only credentials and set all five object-storage values; do not reuse website/Analyst buckets or credentials. The backup encryption key is independent of the session key and must be stored in the operator's secret manager as well as the private runtime configuration.
+
+Generate secrets without sending them to ChatGPT or committing them:
+
+```bash
+openssl rand -hex 32  # DASHBOARD_SESSION_SECRET
+openssl rand -hex 32  # DASHBOARD_STORAGE_BACKUP_KEY
+```
+
+Configure a Dashboard-specific Resend API key and verified sender. The initial template keeps customer release `OFF`, billing, self-service checkout, external integrations, admin bridge and data connectors `false`. These flags remain disabled until their own production acceptance and explicit activation. Local email/password authentication is used; no customer OIDC provider is required.
+
+After copying the templates and replacing secrets, run:
+
+```bash
+node scripts/dashboard-release.mjs init /var/lib/averidi-dashboard-host
+# Copy the completed private runtime.json and migration.json into this directory.
+chmod 0700 /var/lib/averidi-dashboard-host
+chmod 0600 /var/lib/averidi-dashboard-host/runtime.json /var/lib/averidi-dashboard-host/migration.json
+npm run release:config:check -- /var/lib/averidi-dashboard-host
+```
+
+The checker validates both private files, exact HTTPS public URL/origin agreement, strong independent keys, email sender format, database identity, distinct runtime/migration principals, storage configuration and disabled-by-default feature flags without printing secrets or connecting to the database. A successful check is configuration validation only; it does not prove DNS, TLS issuance, database provisioning, sender verification, object-store access or a live release. Those are checked by the release supervisor and operator acceptance on the actual host.
+
+Monitoring uses `infrastructure/monitoring/monitor.env.example`; set the production readiness URL, same dedicated read-only runtime DB role and storage location, plus an authenticated alert webhook. Install the provided systemd monitor timer only after validating the monitoring environment and alert receiver. Keep the watchdog on a separate host if that failure domain is required.
+
 ## Activation, rollback and recovery
 
 ```bash
