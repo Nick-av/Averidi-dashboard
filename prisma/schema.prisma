@@ -966,6 +966,7 @@ model DashboardBillingPlan {
   createdAt     DateTime                @default(now())
   subscriptions DashboardSubscription[]
   externalPriceId String? @unique
+  externalPaypalPlanId String? @unique
   currency String? @db.Char(3)
   amountMinor Int?
   billingInterval String?
@@ -1272,6 +1273,7 @@ model DashboardCheckoutAttempt {
   activeKey         String?
   status            String   @default("CREATING")
   externalSessionId String?  @unique
+  provider          String   @default("STRIPE")
   request           Json
   createdAt         DateTime @default(now())
   updatedAt         DateTime @updatedAt
