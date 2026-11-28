@@ -16,13 +16,34 @@ export async function listActorWorkspaces(actor:VerifiedDashboardActor) {
     orderBy:{workspace:{createdAt:"desc"}},take:100,
   });
 }
+function calendarMonthAfter(start:Date){
+  const end=new Date(start);
+  const day=end.getUTCDate();
+  end.setUTCDate(1);
+  end.setUTCMonth(end.getUTCMonth()+1);
+  const lastDay=new Date(Date.UTC(end.getUTCFullYear(),end.getUTCMonth()+1,0)).getUTCDate();
+  end.setUTCDate(Math.min(day,lastDay));
+  return end;
+}
 export async function createActorWorkspace(actor:VerifiedDashboardActor,input:unknown) {
   const parsed=z.object({name:workspaceNameSchema}).strict().safeParse(input);
   if(!parsed.success)return {ok:false as const,error:"INVALID_WORKSPACE" as const};
-  const created=await dashboardDb.$transaction(async tx=>{await setAuditActor(tx,actor,'APPLICATION');await assertDashboardAdmission(tx,'WORKSPACE_CREATION_ENABLED');const customer=await tx.dashboardUser.findUniqueOrThrow({where:{id:actor.userId},select:{createdAt:true}});return tx.dashboardWorkspace.create({
-    data:{name:parsed.data.name,trialStartedAt:customer.createdAt,memberships:{create:{userId:actor.userId,role:"OWNER"}}},
-    select:{id:true,name:true,createdAt:true},
-  });
+  const created=await dashboardDb.$transaction(async tx=>{
+    await setAuditActor(tx,actor,'APPLICATION');
+    await assertDashboardAdmission(tx,'WORKSPACE_CREATION_ENABLED');
+    const customer=await tx.dashboardUser.findUniqueOrThrow({where:{id:actor.userId},select:{createdAt:true}});
+    const trialPlan=await tx.dashboardBillingPlan.findUniqueOrThrow({where:{code:'TRIAL'},select:{id:true,active:true}});
+    if(!trialPlan.active)throw Error('TRIAL_PLAN_UNAVAILABLE');
+    const trialExpiresAt=calendarMonthAfter(customer.createdAt);
+    return tx.dashboardWorkspace.create({
+      data:{
+        name:parsed.data.name,
+        trialStartedAt:customer.createdAt,
+        memberships:{create:{userId:actor.userId,role:"OWNER"}},
+        subscription:{create:{planCode:'TRIAL',status:'ACTIVE',currentPeriodEnd:trialExpiresAt,billingPlan:{connect:{id:trialPlan.id}}}},
+      },
+      select:{id:true,name:true,createdAt:true},
+    });
   });
   return {ok:true as const,workspace:created};
 }
