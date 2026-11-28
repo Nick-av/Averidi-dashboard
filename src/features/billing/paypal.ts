@@ -1,3 +1,4 @@
+import {createVerify} from 'node:crypto';
 import {z} from 'zod';
 
 export type PayPalTransport=(method:'GET'|'POST',path:string,body?:Record<string,unknown>,requestId?:string)=>Promise<unknown>;
@@ -50,7 +51,7 @@ export const paypalCreateSchema=z.object({
 });
 function allowed(method:string,path:string){
  if(method==='GET')return new RegExp('^/v1/billing/(?:subscriptions/'+subId+'|plans/'+planId+')$').test(path);
- if(method==='POST')return path==='/v1/billing/subscriptions'||new RegExp('^/v1/billing/subscriptions/'+subId+'/cancel$').test(path)||path==='/v1/notifications/verify-webhook-signature';
+ if(method==='POST')return path==='/v1/billing/subscriptions'||new RegExp('^/v1/billing/subscriptions/'+subId+'/cancel$').test(path);
  return false;
 }
 export const paypalTransport:PayPalTransport=async(method,path,body,requestId)=>{
@@ -60,12 +61,24 @@ export const paypalTransport:PayPalTransport=async(method,path,body,requestId)=>
  try{response=await fetch(config.base+path,{method,headers:{Authorization:'Bearer '+token,Accept:'application/json',...(method==='POST'?{'Content-Type':'application/json','Prefer':'return=representation',...(requestId?{'PayPal-Request-Id':requestId}:{})}:{})},...(method==='POST'?{body:JSON.stringify(body)}:{}),redirect:'error',signal:AbortSignal.timeout(8000),cache:'no-store'});}catch{throw Error('BILLING_PROVIDER_UNAVAILABLE');}
  return readJson(response);
 };
-export async function verifyPaypalWebhook(event:unknown,headers:Headers,transport:PayPalTransport=paypalTransport){
+function crc32(value:Buffer){
+ let crc=0xffffffff;
+ for(const byte of value){crc^=byte;for(let i=0;i<8;i++)crc=(crc>>>1)^((crc&1)?0xedb88320:0);}
+ return (crc^0xffffffff)>>>0;
+}
+export async function verifyPaypalWebhook(raw:Buffer,headers:Headers){
  const config=paypalConfig();
  const authAlgo=headers.get('paypal-auth-algo')??'',certUrl=headers.get('paypal-cert-url')??'',transmissionId=headers.get('paypal-transmission-id')??'',transmissionSig=headers.get('paypal-transmission-sig')??'',transmissionTime=headers.get('paypal-transmission-time')??'';
- if(!/^SHA256withRSA$/.test(authAlgo)||!/^https:\/\/(?:api-m|api)\.(?:sandbox\.)?paypal\.com\/v1\/notifications\/certs\/[A-Za-z0-9-]+$/.test(certUrl)||!/^[A-Za-z0-9-]{8,128}$/.test(transmissionId)||transmissionSig.length<20||transmissionSig.length>4096||!/^\d{4}-\d\d-\d\dT/.test(transmissionTime))throw Error('INVALID_BILLING_SIGNATURE');
- const result=await transport('POST','/v1/notifications/verify-webhook-signature',{auth_algo:authAlgo,cert_url:certUrl,transmission_id:transmissionId,transmission_sig:transmissionSig,transmission_time:transmissionTime,webhook_id:config.webhookId,webhook_event:event});
- if(!result||typeof result!=='object'||(result as {verification_status?:unknown}).verification_status!=='SUCCESS')throw Error('INVALID_BILLING_SIGNATURE');
+ if(!/^SHA256withRSA$/.test(authAlgo)||!/^[A-Za-z0-9-]{8,128}$/.test(transmissionId)||! /^[A-Za-z0-9+/]{80,4096}={0,2}$/.test(transmissionSig)||!/^\\d{4}-\\d\\d-\\d\\dT/.test(transmissionTime))throw Error('INVALID_BILLING_SIGNATURE');
+ let certificateUrl:URL;try{certificateUrl=new URL(certUrl);}catch{throw Error('INVALID_BILLING_SIGNATURE');}
+ const expectedHosts=config.live?['api.paypal.com','api-m.paypal.com']:['api.sandbox.paypal.com','api-m.sandbox.paypal.com'];
+ if(certificateUrl.protocol!=='https:'||!expectedHosts.includes(certificateUrl.hostname)||certificateUrl.port||certificateUrl.username||certificateUrl.password||certificateUrl.search||certificateUrl.hash||!/^\\/v1\\/notifications\\/certs\\/[A-Za-z0-9-]+$/.test(certificateUrl.pathname))throw Error('INVALID_BILLING_SIGNATURE');
+ let response:Response;try{response=await fetch(certificateUrl.toString(),{redirect:'error',signal:AbortSignal.timeout(5000),cache:'no-store'});}catch{throw Error('INVALID_BILLING_SIGNATURE');}
+ if(!response.ok)throw Error('INVALID_BILLING_SIGNATURE');
+ const certificate=await response.text();if(certificate.length>65536||!certificate.includes('-----BEGIN CERTIFICATE-----'))throw Error('INVALID_BILLING_SIGNATURE');
+ const message=transmissionId+'|'+transmissionTime+'|'+config.webhookId+'|'+String(crc32(raw));
+ let valid=false;try{valid=createVerify('RSA-SHA256').update(message,'utf8').verify(certificate,Buffer.from(transmissionSig,'base64'));}catch{valid=false;}
+ if(!valid)throw Error('INVALID_BILLING_SIGNATURE');
  return config;
 }
 export function paypalApprovalUrl(value:string,live:boolean){
