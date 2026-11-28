@@ -12,7 +12,8 @@ import SalesSetup from '../../../../components/sales/SalesSetup';
 import DatasetAnalysis from '../../../../components/studio/DatasetAnalysis';
 import DashboardCanvas from '../../../../components/studio/DashboardCanvas';
 import {DASHBOARD_TEMPLATES,type DashboardTemplateKey,type DashboardConfig,type DashboardWidget} from '../../../../engines/generation/dashboard-templates';
-import DashboardJourney from '../../../../components/studio/DashboardJourney';
+import DashboardSetupFrame from '../../../../components/studio/DashboardSetupFrame';
+import DashboardDataPreview from '../../../../components/studio/DashboardDataPreview';
 const OFFERED_TEMPLATES:{key:DashboardTemplateKey;name:string;description:string}[]=[
  {key:'SALES',name:'Sales',description:'Revenue, orders, average order value, profit and top products, customers and regions.'},
  {key:'MARKETING',name:'Marketing',description:'Spend, impressions, clicks, conversions and return on ad spend by channel and campaign.'},
@@ -517,15 +518,10 @@ export default function DashboardStudioPage() {
   const missingMeanings=!!journeyDataset&&(journeyDataset.suggestedMappings??[]).some(mapping=>!journeyDataset.confirmedMappings.some(confirmed=>confirmed.sourceField===mapping.sourceField));
   const journeyStep=!showSetup?5:studioSection==='create'||!selectedTemplate?0:uploadBusy||!!processingUpload||!!uploadFile?2:!selectedDataset?1:journeyDataset?.status!=='READY'?2:journeyDataset?.metricConfirmationRequired||missingMeanings?3:journeyDataset?.analysisStatus==='READY'?4:3;
   const journeyObjective=DASHBOARD_TEMPLATES.find(template=>template.key===selectedTemplate)?.name;
-  return <main style={{maxWidth:1080,margin:"0 auto",padding:"32px 20px",fontFamily:"system-ui,sans-serif"}}>
-    <header className="av-studio-header" style={{gap:16}}>
-      <div><h1>{!showSetup&&view?'Edit dashboard':'Dashboard Studio'}</h1><p>{!showSetup&&view?'Make changes to this dashboard. Changes are saved automatically.':'Upload your data or use data you already added, then choose the dashboard you want.'}</p></div>
-      {!showSetup?<><p role="status" style={{flexBasis:"100%",order:3}}>{autosavePaused?"Autosave paused. Your edits are retained. Review the error, then retry Save changes or reload after a conflict.":saving?"Saving dashboard automatically…":view&&dirtyIds.includes(view.id)?"Changes will save automatically after you pause editing.":"Dashboard changes save automatically."}</p><button type="button" disabled={!view||view.canEdit===false||saving||loading||loadError||!dirtyIds.includes(view.id)} onClick={()=>void saveChanges()}>{saving?"Saving…":"Save changes"}</button></>:null}
-    </header>
+  return <DashboardSetupFrame title={!showSetup&&view?'Edit dashboard':'Dashboard Studio'} description={!showSetup&&view?'Make changes to this dashboard. Changes are saved automatically.':'Upload your data or use data you already added, then choose the dashboard you want.'} currentStep={showSetup?journeyStep:undefined} objective={journeyObjective} actions={!showSetup?<><p role="status" style={{flexBasis:"100%",order:3}}>{autosavePaused?"Autosave paused. Your edits are retained. Review the error, then retry Save changes or reload after a conflict.":saving?"Saving dashboard automatically…":view&&dirtyIds.includes(view.id)?"Changes will save automatically after you pause editing.":"Dashboard changes save automatically."}</p><button type="button" disabled={!view||view.canEdit===false||saving||loading||loadError||!dirtyIds.includes(view.id)} onClick={()=>void saveChanges()}>{saving?"Saving…":"Save changes"}</button></>:null}>
     <nav className="av-studio-tabs" aria-label="Studio actions" style={{display:'flex',gap:8,flexWrap:'wrap'}}>
       {([['create','Choose objective'],['data','Add data'],['view','View dashboard']] as const).map(([section,label])=><button key={section} type="button" aria-pressed={studioSection===section} onClick={()=>openSection(section)} style={{padding:'11px 18px',borderRadius:9,border:'1px solid #174f76',background:studioSection===section?'#174f76':'#fff',color:studioSection===section?'#fff':'#174f76',fontWeight:700}}>{label}</button>)}
     </nav>
-    {showSetup?<DashboardJourney currentStep={journeyStep} objective={journeyObjective}/>:null}
     {showSetup?<section className="av-studio-setup" aria-label={studioSection==='data'?'Upload and review data':'Dashboard setup'} style={{padding:20,border:'1px solid #d6e1eb',borderRadius:14,background:'#fafcff',marginTop:12}}><h2>{studioSection==='data'?'Add your business data':'Choose your business objective'}</h2>
     <p>{studioSection==='data'?'Add a file or choose data you already uploaded. We’ll review it before using it in a dashboard.':'Choose what you want to understand. Next, add your data, review it and confirm its meaning before generating your dashboard.'}</p>
     {(studioSection==='create'||studioSection==='data'&&!selectedTemplate)?<>
@@ -611,8 +607,7 @@ export default function DashboardStudioPage() {
           </fieldset></details>
           {uploadPreview.profile?.uncertainDateFields?.length?<p role="note">Date formats could not be determined confidently for: {uploadPreview.profile.uncertainDateFields.join(", ")}. Original values were preserved as text. Review the source format before calculating date-based metrics.</p>:null}
           {uploadPreview.profile?.fields&&Object.entries(uploadPreview.profile.fields).some(([,field])=>(field.missingRate??0)>0)?<p role="note">Some columns contain empty or missing values. Inspect the sample before confirming data fields.</p>:null}
-          <div role="region" aria-label="File preview table" tabIndex={0} style={{overflowX:"auto"}}><table><thead><tr>{uploadPreview.columns.slice(0,10).map(column=><th key={column.name} style={{textAlign:"left",padding:6}}>{column.name} <small>({column.dataType})</small></th>)}</tr></thead>
-          <tbody>{uploadPreview.preview.slice(0,5).map((row,i)=><tr key={i}>{uploadPreview.columns.slice(0,10).map(column=><td key={column.name} style={{padding:6}}>{previewCell(row[column.name],column.dataType)}</td>)}</tr>)}</tbody></table></div>
+          <DashboardDataPreview columns={uploadPreview.columns} rows={uploadPreview.preview} maxColumns={10} maxRows={5} ariaLabel="File preview table" formatCell={(value,column)=>previewCell(value,column.dataType??"")}/>
           <small>Preview only; no dataset data has been saved yet.</small>
         </section>:null}
         {uploadStage==="TRANSFERRING"&&uploadPercent!==null?<div aria-label="File upload progress"><progress value={uploadPercent} max={100} style={{width:"100%"}}/>{uploadPercent}% uploaded</div>:null}
@@ -724,6 +719,6 @@ export default function DashboardStudioPage() {
         </li>)}
       </ul>
     </section></details>:null}
-  </main>;
+  </DashboardSetupFrame>;
 }
 

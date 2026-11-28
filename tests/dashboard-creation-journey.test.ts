@@ -9,9 +9,11 @@ test('all dashboard types share the same six-step creation journey',()=>{
  for(const step of ['Choose business objective','Add data','Review data','Confirm data meaning','Generate dashboard','View dashboard'])assert.ok(journey.includes(step),step);
  const studio=read('../src/app/workspaces/[workspaceId]/studio/page.tsx');
  const sales=read('../src/components/sales/SalesSetup.tsx');
- assert.match(studio,/DashboardJourney currentStep=\{journeyStep\}/);
- assert.match(sales,/<DashboardJourney objective="Sales"/);
- assert.match(sales,/<details open><summary>Review your file preview<\/summary>/);
+ assert.match(studio,/<DashboardSetupFrame/);
+ assert.match(sales,/<DashboardSetupFrame[^>]*objective="Sales"/);
+ assert.match(sales,/<DashboardPreparationProgress/);
+ assert.match(sales,/<DashboardDataPreview/);
+ assert.match(sales,/<DashboardDataPreview/);
 });
 
 test('Marketing, Finance and Operations use the shared Studio preparation and confirmation flow',()=>{
@@ -67,7 +69,8 @@ test('dashboard preparation uses one primary action for confirmation, validation
  const analysis=read('../src/components/studio/DatasetAnalysis.tsx');
  const studio=read('../src/app/workspaces/[workspaceId]/studio/page.tsx');
  assert.match(analysis,/Prepare my dashboard/);
- assert.match(analysis,/Dashboard preparation stages/);
+ const progress=read('../src/components/studio/DashboardPreparationProgress.tsx');
+ assert.match(progress,/Dashboard preparation stages/);
  assert.match(analysis,/Validate your data/);
  assert.match(analysis,/Generate your dashboard/);
  assert.match(analysis,/await onPrepare\(\)/);
@@ -80,4 +83,31 @@ test('dashboard preparation uses one primary action for confirmation, validation
  assert.doesNotMatch(studio,/Save calculation choices|Save confirmed field meanings/);
  assert.match(studio,/<details id="business-rules" open=\{datasetForReview\.metricConfirmationRequired\}/);
  assert.match(studio,/<details id="field-meanings" open=\{missingMeanings\}/);
+});
+
+test('Sales and general Studio share the same setup frame, file preview and preparation stages',()=>{
+ const frame=read('../src/components/studio/DashboardSetupFrame.tsx');
+ const progress=read('../src/components/studio/DashboardPreparationProgress.tsx');
+ const sales=read('../src/components/sales/SalesSetup.tsx');
+ const studio=read('../src/app/workspaces/[workspaceId]/studio/page.tsx');
+ const analysis=read('../src/components/studio/DatasetAnalysis.tsx');
+ assert.match(frame,/<DashboardJourney/);
+ assert.match(sales,/<DashboardSetupFrame/);
+ assert.match(studio,/<DashboardSetupFrame/);
+ assert.match(sales,/<DashboardDataPreview/);
+ assert.match(studio,/<DashboardDataPreview/);
+ assert.match(sales,/<DashboardPreparationProgress/);
+ assert.match(analysis,/<DashboardPreparationProgress/);
+ for(const step of ['Confirm business details','Validate your data','Generate your dashboard'])assert.ok(progress.includes(step),step);
+});
+
+test('Sales follows the shared prepare-confirm-validate-generate flow and supports connected sources',()=>{
+ const sales=read('../src/components/sales/SalesSetup.tsx');
+ assert.match(sales,/aria-label="Choose how to add Sales data"/);
+ assert.match(sales,/Connect a data source/);
+ assert.match(sales,/setStage\('ready'\)/);
+ assert.match(sales,/Prepare my dashboard/);
+ assert.match(sales,/autoPublishFor/);
+ assert.match(sales,/requiredQuestions\.length>0/);
+ assert.match(sales,/Confirm your business details/);
 });
