@@ -2,6 +2,7 @@ import {createHash,randomUUID} from 'node:crypto';
 import {createReadStream,constants} from 'node:fs';
 import {readdir,readFile,writeFile,lstat,readlink,realpath,cp,mkdir,rename,rm,open} from 'node:fs/promises';
 import path from 'node:path';
+import {verifyNextBuildOutput} from './verify-build-output.mjs';
 import {z} from 'zod';
 export const digestPattern=/^[a-f0-9]{64}$/;
 const hash=value=>createHash('sha256').update(value).digest('hex');
@@ -42,6 +43,7 @@ export async function verifyRelease(folder,expected){
  const digest=hash(raw),manifest=schema.parse(JSON.parse(raw));
  if(expected!==undefined&&(!digestPattern.test(expected)||digest!==expected))throw Error('RELEASE_DIGEST_MISMATCH');
  if(manifest.platform!==process.platform||manifest.arch!==process.arch||Number(process.versions.node.split('.')[0])!==manifest.node)throw Error('RELEASE_PLATFORM_MISMATCH');
+ await verifyNextBuildOutput(folder);
  const files=await inventory(folder);if(JSON.stringify(files)!==JSON.stringify(manifest.files))throw Error('RELEASE_INTEGRITY_FAILURE');
  for(const p of ['package.json','package-lock.json','next.config.ts','.next/BUILD_ID','node_modules/next/dist/bin/next','scripts/releases/worker.mjs','scripts/check-database.mjs','scripts/check-storage.mjs','prisma/schema.prisma'])if(!files.some(f=>f.path===p&&f.type==='file'))throw Error('RELEASE_INCOMPLETE');
  if(JSON.parse(await readFile(path.join(folder,'package.json'),'utf8')).name!=='averidi-dashboard')throw Error('FOREIGN_RELEASE');
