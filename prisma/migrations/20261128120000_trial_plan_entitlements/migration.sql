@@ -15,7 +15,8 @@ SET "name" = EXCLUDED."name",
 -- Link legacy Trial subscriptions to the quota-bearing catalog row.
 UPDATE "DashboardSubscription" s
 SET "billingPlanId" = p."id",
-    "currentPeriodEnd" = COALESCE(s."currentPeriodEnd", COALESCE(w."trialStartedAt", w."createdAt") + INTERVAL '1 month')
+    "currentPeriodEnd" = COALESCE(s."currentPeriodEnd", COALESCE(w."trialStartedAt", w."createdAt") + INTERVAL '1 month'),
+    "status" = CASE WHEN COALESCE(s."currentPeriodEnd", COALESCE(w."trialStartedAt", w."createdAt") + INTERVAL '1 month') <= CURRENT_TIMESTAMP THEN 'INACTIVE' ELSE s."status" END
 FROM "DashboardBillingPlan" p, "DashboardWorkspace" w
 WHERE p."code" = 'TRIAL'
   AND s."workspaceId" = w."id"
@@ -27,7 +28,8 @@ WHERE p."code" = 'TRIAL'
 INSERT INTO "DashboardSubscription"
   ("id", "workspaceId", "planCode", "status", "currentPeriodEnd", "updatedAt", "billingPlanId")
 SELECT
-  'trial-' || w."id", w."id", 'TRIAL', 'ACTIVE',
+  'trial-' || w."id", w."id", 'TRIAL',
+  CASE WHEN w."trialStartedAt" + INTERVAL '1 month' > CURRENT_TIMESTAMP THEN 'ACTIVE' ELSE 'INACTIVE' END,
   w."trialStartedAt" + INTERVAL '1 month', CURRENT_TIMESTAMP, p."id"
 FROM "DashboardWorkspace" w
 CROSS JOIN "DashboardBillingPlan" p
