@@ -9,8 +9,8 @@ export const planSchema=z.object({
  currency:z.enum(Object.keys(currencies) as [keyof typeof currencies,...(keyof typeof currencies)[]]).nullable(),
  amountMinor:z.number().int().min(0).max(2147483647).nullable(),billingInterval:z.enum(['month','year']).nullable(),
 }).strict().superRefine((v,c)=>{
- const values=[v.externalPriceId,v.externalPaypalPlanId??null,v.currency,v.amountMinor,v.billingInterval];
- if(values.some(x=>x!==null)&&values.some(x=>x===null))c.addIssue({code:'custom',message:'Price mapping must be complete'});
+ const financial=[v.currency,v.amountMinor,v.billingInterval];
+ if(financial.some(x=>x!==null)&&financial.some(x=>x===null))c.addIssue({code:'custom',message:'Financial price fields must be complete'});
 });
 export const bindingSchema=z.object({externalCustomerId:z.string().regex(/^cus_[a-zA-Z0-9]{1,100}$/),externalSubscriptionId:z.string().regex(/^sub_[a-zA-Z0-9]{1,100}$/),reason:z.string().trim().min(8).max(500)}).strict();
 export const holdSchema=z.object({accessSuspended:z.boolean(),reason:z.string().trim().min(8).max(500)}).strict();
