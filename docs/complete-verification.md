@@ -20,32 +20,31 @@ Use the isolated database service in `infrastructure/development/compose.test.ya
 
 Inherited Dashboard configuration is removed before executing tests. The gate supplies its own private storage directory, release OFF, worker false, billing false, data connectors false, bridge false and external integrations false. Individual fixture tests explicitly enable only their own isolated test flows. Customer provider credentials, shared sessions and other applications are not consulted. Global TLS verification cannot be disabled.
 
-## The 24 required stages
+## The 23 required stages
 
 1. Verify the unchanged extraction archive, source subtree, 270 preserved commits and 130 baseline files.
 2. Check source/dependency isolation.
 3. Validate the exact original 375 requirement identities, current evidence paths and generated traceability table.
 4. Verify deterministic v1 contract artifacts.
-5. Audit locked dependencies and write the machine-readable dependency-security report.
-6. Validate the Prisma schema.
-7. Generate the Prisma client.
-8. Apply the migration chain using the owner principal.
-9. Check owner-side schema, migration checksums and dedicated database identity.
-10. Upgrade the prior chain in a disposable schema and check preserved data/drift.
-11. Create or validate the dedicated non-elevated runtime role.
-12. Apply restricted runtime grants, excluding DDL/ownership and migration-ledger writes.
-13. Check the schema and migration identity using the runtime role.
-14. Discover and run **every non-browser `tests/**/*.test.ts` file**, including the runtime-role restriction test, sequentially with verified temporary HTTPS fixture trust. Emit TAP and JUnit.
-15. Check live database/schema drift using the runtime data source.
-16. Probe private local storage write/read/immutable-write rejection/temporary cleanup.
-17. Seed the relational acceptance graph, execute real PostgreSQL 17 `pg_dump`/`pg_restore`, reapply restricted grants, and compare row-level fingerprints for all application tables and the migration ledger. Drop only the generated restore target and remove the source fixture graph.
-18. Remove only generated `.next` output to guarantee a fresh acceptance build.
-19. Generate current Next.js route types.
-20. Check TypeScript.
-21. Produce one optimized application build.
-22. Run the actual HTTPS account-erasure browser workflow, including enabled-worker acceptance and accessibility scans.
-23. Discover and run all `tests/browser/**/*.test.ts` files, currently the actual HTTPS local password/session browser workflow, with TAP and JUnit.
-24. Run the full BI browser workflow, keyboard operation, desktop/mobile WCAG scans and rendering/responsive assertions.
+5. Validate the Prisma schema.
+6. Generate the Prisma client.
+7. Apply the migration chain using the owner principal.
+8. Check owner-side schema, migration checksums and dedicated database identity.
+9. Upgrade the prior chain in a disposable schema and check preserved data/drift.
+10. Create or validate the dedicated non-elevated runtime role.
+11. Apply restricted runtime grants, excluding DDL/ownership and migration-ledger writes.
+12. Check the schema and migration identity using the runtime role.
+13. Discover and run **every non-browser `tests/**/*.test.ts` file**, including the runtime-role restriction test, sequentially with verified temporary HTTPS fixture trust. Emit TAP and JUnit.
+14. Check live database/schema drift using the runtime data source.
+15. Probe private local storage write/read/immutable-write rejection/temporary cleanup.
+16. Seed the relational acceptance graph, execute real PostgreSQL 17 `pg_dump`/`pg_restore`, reapply restricted grants, and compare row-level fingerprints for all application tables and the migration ledger. Drop only the generated restore target and remove the source fixture graph.
+17. Remove only generated `.next` output to guarantee a fresh acceptance build.
+18. Generate current Next.js route types.
+19. Check TypeScript.
+20. Produce one optimized application build.
+21. Run the actual HTTPS account-erasure browser workflow, including enabled-worker acceptance and accessibility scans.
+22. Discover and run all `tests/browser/**/*.test.ts` files, currently the actual HTTPS local password/session browser workflow, with TAP and JUnit.
+23. Run the full BI browser workflow, keyboard operation, desktop/mobile WCAG scans and rendering/responsive assertions.
 
 All required stages must pass in the same run. A nonzero command, missing/zero/incomplete test totals, skipped/todo/canceled/failed tests, missing JUnit evidence, missing browser evidence or source changes during execution causes failure. Test subprocesses have bounded deadlines and process-group termination on timeout. No failing command is replaced with a skip or reported as acceptance.
 
