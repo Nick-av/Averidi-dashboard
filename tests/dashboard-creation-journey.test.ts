@@ -61,3 +61,18 @@ test('Studio offers file upload and connected data as alternative entry paths',(
  assert.match(studio,/<summary>Advanced: change how a field is interpreted<\/summary>/);
  assert.match(connections,/Back to Dashboard Studio/);
 });
+
+
+test('dashboard preparation uses one primary action for confirmation, validation and generation',()=>{
+ const analysis=read('../src/components/studio/DatasetAnalysis.tsx');
+ const studio=read('../src/app/workspaces/[workspaceId]/studio/page.tsx');
+ assert.match(analysis,/Prepare my dashboard/);
+ assert.match(analysis,/await onPrepare\(\)/);
+ assert.match(analysis,/template:preferredTemplate/);
+ assert.doesNotMatch(analysis,/Check my data|Create my dashboard|Create \{t\.name\.toLowerCase\(\)\}/);
+ assert.match(studio,/async function prepareDashboard\(\):Promise<boolean>/);
+ assert.match(studio,/onPrepare=\{prepareDashboard\}/);
+ assert.doesNotMatch(studio,/Save calculation choices|Save confirmed field meanings/);
+ assert.match(studio,/<details id="business-rules" open=\{datasetForReview\.metricConfirmationRequired\}/);
+ assert.match(studio,/<details id="field-meanings" open=\{missingMeanings\}/);
+});

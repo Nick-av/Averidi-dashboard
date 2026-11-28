@@ -372,13 +372,13 @@ export default function DashboardStudioPage() {
   const applicableRuleFields=ruleFields.filter(field=>essentialRuleKeys.has(field.key)||selectedTemplate==="SALES"&&field.key.startsWith("sales")||selectedTemplate==="CUSTOMER"&&field.key==="customerHistoryConfirmed"||selectedTemplate==="MARKETING"&&field.key.startsWith("marketing")||selectedTemplate==="INVENTORY"&&field.key.startsWith("inventory")||selectedTemplate==="OPERATIONS"&&field.key.startsWith("operations"));
   const optionalRuleFields=applicableRuleFields.filter(field=>!essentialRuleKeys.has(field.key));
     function savedRuleValue(key:string){const value=datasetForReview?.metricRules?.[key];return value===null?"unknown":value===undefined?"":String(value);}
-  async function saveMetricRules(){
-    if(!canAnalyze||!datasetForReview?.latestVersionId||savingRules)return;
+  async function saveMetricRules():Promise<boolean>{
+    if(!canAnalyze||!datasetForReview?.latestVersionId||savingRules)return false;
     const chosen=Object.fromEntries(ruleFields.map(field=>[field.key,ruleChoices[field.key]||(savedRuleValue(field.key)||(field.key==="marketingAttribution"?"UNCONFIRMED":["customerHistoryConfirmed","rowAmountsConfirmed","salesPlanningBasisConfirmed","salesRepresentativeAttributionConfirmed","salesOpportunityCohortConfirmed","salesCycleBasisConfirmed","salesPriceVolumeBasisConfirmed","salesForecastBasisConfirmed","salesVolatilityPeriodConfirmed","salesGrowthContributionBasisConfirmed","salesPipelineSnapshotConfirmed","salesDiscountBasisConfirmed","salesRefundBasisConfirmed","salesReturnBasisConfirmed","marketingAcquisitionsConfirmed","marketingSpendDeduplicated","inventorySnapshotConfirmed","inventorySnapshotUniqueProducts","inventoryTurnoverPeriodConfirmed","operationsPeriodConfirmed","operationsHoursBasisConfirmed","operationsCycleTimeBasisConfirmed","operationsErrorsAreDefectiveUnits"].includes(field.key)?"false":""))]));
-    if(["grain","currencyMode","revenueBasis","costBasis","refundsIncluded","discountsIncluded","taxIncluded","shippingIncluded","cancellationTreatment","returnTreatment"].some(key=>!chosen[key])){setRulesMessage("Review the core calculation details before saving.");return;}
+    if(["grain","currencyMode","revenueBasis","costBasis","refundsIncluded","discountsIncluded","taxIncluded","shippingIncluded","cancellationTreatment","returnTreatment"].some(key=>!chosen[key])){setRulesMessage("Review the required calculation details before preparing your dashboard.");document.getElementById("business-rules")?.setAttribute("open","");return false;}
     const currencyMode=chosen.currencyMode;
     const currency=currencyMode==="SINGLE"?(ruleChoices.currency??String(datasetForReview.metricRules?.currency??presentation?.currency??"")).trim().toUpperCase():null;
-    if(currencyMode==="SINGLE"&&!/^[A-Z]{3}$/.test(currency??"")){setRulesMessage("Enter the three-letter currency code.");return;}
+    if(currencyMode==="SINGLE"&&!/^[A-Z]{3}$/.test(currency??"")){setRulesMessage("Enter the three-letter currency code.");document.getElementById("business-rules")?.setAttribute("open","");return false;}
     const booleanChoice=(value:string)=>value==="unknown"?null:value==="true";
     const input={units:unitChoices??datasetForReview.metricRules?.units??{},customerHistoryConfirmed:chosen.customerHistoryConfirmed==="true",salesDiscountBasisConfirmed:chosen.salesDiscountBasisConfirmed==="true",salesRefundBasisConfirmed:chosen.salesRefundBasisConfirmed==="true",salesReturnBasisConfirmed:chosen.salesReturnBasisConfirmed==="true",salesPlanningBasisConfirmed:chosen.salesPlanningBasisConfirmed==="true",salesRepresentativeAttributionConfirmed:chosen.salesRepresentativeAttributionConfirmed==="true",salesOpportunityCohortConfirmed:chosen.salesOpportunityCohortConfirmed==="true",salesPipelineSnapshotConfirmed:chosen.salesPipelineSnapshotConfirmed==="true",salesCycleBasisConfirmed:chosen.salesCycleBasisConfirmed==="true",salesPriceVolumeBasisConfirmed:chosen.salesPriceVolumeBasisConfirmed==="true",salesVolatilityPeriodConfirmed:chosen.salesVolatilityPeriodConfirmed==="true",salesGrowthContributionBasisConfirmed:chosen.salesGrowthContributionBasisConfirmed==="true",salesForecastBasisConfirmed:chosen.salesForecastBasisConfirmed==="true",salesForecastSeasonDays:(ruleChoices.salesForecastSeasonDays??savedRuleValue("salesForecastSeasonDays"))?Number(ruleChoices.salesForecastSeasonDays??savedRuleValue("salesForecastSeasonDays")):undefined,salesForecastHorizonDays:(ruleChoices.salesForecastHorizonDays??savedRuleValue("salesForecastHorizonDays"))?Number(ruleChoices.salesForecastHorizonDays??savedRuleValue("salesForecastHorizonDays")):undefined,salesCohortMonth:(ruleChoices.salesCohortMonth??savedRuleValue("salesCohortMonth"))||undefined,salesTargetAmount:(ruleChoices.salesTargetAmount??savedRuleValue("salesTargetAmount"))!==""?Number(ruleChoices.salesTargetAmount??savedRuleValue("salesTargetAmount")):undefined,salesBudgetAmount:(ruleChoices.salesBudgetAmount??savedRuleValue("salesBudgetAmount"))!==""?Number(ruleChoices.salesBudgetAmount??savedRuleValue("salesBudgetAmount")):undefined,salesEligibleSellingDays:(ruleChoices.salesEligibleSellingDays??savedRuleValue("salesEligibleSellingDays"))!==""?Number(ruleChoices.salesEligibleSellingDays??savedRuleValue("salesEligibleSellingDays")):undefined,salesPlanningPeriodStart:(ruleChoices.salesPlanningPeriodStart??savedRuleValue("salesPlanningPeriodStart"))||undefined,salesPlanningPeriodEnd:(ruleChoices.salesPlanningPeriodEnd??savedRuleValue("salesPlanningPeriodEnd"))||undefined,salesConcentrationConcept:chosen.salesConcentrationConcept||undefined,salesTopN:(ruleChoices.salesTopN??savedRuleValue("salesTopN"))?Number(ruleChoices.salesTopN??savedRuleValue("salesTopN")):undefined,versionId:datasetForReview.latestVersionId,grain:chosen.grain,currency,currencyMode,
       revenueBasis:chosen.revenueBasis,costBasis:chosen.costBasis,
@@ -398,25 +398,32 @@ export default function DashboardStudioPage() {
     try{
       const response=await dashboardAuthenticatedFetch(`${workspaceApi}/datasets/${encodeURIComponent(datasetForReview.id)}/confirm-metric-rules`,{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify(input)});
       if(!response.ok)throw new Error(response.status===409?"The dataset version changed. Reload and review the rules again.":response.status===403?"Workspace edit permission required.":response.status===402?"An active Dashboard subscription is required.":"The business rules could not be saved.");
-      setRuleChoices({});setRulesMessage("Calculation details saved. Analyze your data below to validate these decisions.");setReloadKey(key=>key+1);
-    }catch(error){setRulesMessage(error instanceof Error?error.message:"Unable to save business rules.");}
+      setRuleChoices({});setRulesMessage("Calculation details saved. They will be checked as part of dashboard preparation.");setReloadKey(key=>key+1);return true;
+    }catch(error){setRulesMessage(error instanceof Error?error.message:"Unable to save business rules.");return false;}
     finally{setSavingRules(false);}
   }
-  async function saveFieldConfirmations(){
-    if(!canAnalyze||!datasetForReview?.latestVersionId||confirmingFields||!datasetForReview.suggestedMappings.length)return;
+  async function saveFieldConfirmations():Promise<boolean>{
+    if(!canAnalyze||!datasetForReview?.latestVersionId||confirmingFields)return false;
+    if(!datasetForReview.suggestedMappings.length)return true;
     const mappings=datasetForReview.suggestedMappings.flatMap(field=>{
-      const concept=fieldChoices[field.sourceField]??datasetForReview.confirmedMappings.find(item=>item.sourceField===field.sourceField)?.canonicalConcept??(fieldConcepts.includes(field.proposedConcept as typeof fieldConcepts[number])?field.proposedConcept:undefined);
+      const concept=fieldChoices[field.sourceField]??datasetForReview.confirmedMappings.find(item=>item.sourceField===field.sourceField)?.canonicalConcept;
       return concept?[{sourceField:field.sourceField,canonicalConcept:concept}]:[];
     });
-    if(!mappings.length){setConfirmationMessage("Select at least one field meaning before saving.");return;}
+    if(!mappings.length)return true;
     setConfirmingFields(true);setConfirmationMessage("");
     try{
       const response=await dashboardAuthenticatedFetch(`${workspaceApi}/datasets/${encodeURIComponent(datasetForReview.id)}/confirm-fields`,{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({versionId:datasetForReview.latestVersionId,mappings})});
       if(!response.ok)throw new Error(response.status===409?"A newer dataset version exists. Reload before confirming fields.":response.status===403?"You need workspace edit permissions.":response.status===402?"An active Dashboard subscription is required.":"Field choices could not be saved.");
-      setConfirmationMessage("Field meanings confirmed. Review any calculation details needed for your data, then analyze it below.");
-      setReloadKey(key=>key+1);
-    }catch(error){setConfirmationMessage(error instanceof Error?error.message:"Field confirmation failed.");}
+      setConfirmationMessage("Column choices saved. The data check will identify anything else that needs confirmation.");
+      setReloadKey(key=>key+1);return true;
+    }catch(error){setConfirmationMessage(error instanceof Error?error.message:"Field confirmation failed.");return false;}
     finally{setConfirmingFields(false);}
+  }
+  async function prepareDashboard():Promise<boolean>{
+    if(!datasetForReview?.latestVersionId)return false;
+    const fieldsSaved=await saveFieldConfirmations();
+    if(!fieldsSaved)return false;
+    return saveMetricRules();
   }
   function reloadDashboards(){
     if(saving)return;
@@ -640,7 +647,7 @@ export default function DashboardStudioPage() {
       </label>:null}
       {!datasetsLoading&&!datasetError&&datasets.length>0&&!datasets.some(dataset=>dataset.status==="READY")?<p>No validated datasets are ready for dashboard creation.</p>:null}
       {!datasetsLoading&&!datasetError&&datasets.length===0?<p>You have not uploaded any business data yet.</p>:null}
-      {datasetForReview?.latestVersionId?<details id="business-rules" tabIndex={-1} style={{marginTop:16}}>
+      {datasetForReview?.latestVersionId?<details id="business-rules" open={datasetForReview.metricConfirmationRequired} tabIndex={-1} style={{marginTop:16}}>
         <summary>Review calculation details</summary>
         <p>Confirm the essentials below so your Sales totals are trustworthy. Other calculations can be configured later if needed.</p>
         {datasetForReview?.grainSuggestion?<section aria-label="Suggested row meaning"><h3>Suggested row meaning: {datasetForReview.grainSuggestion.kind.replaceAll("_"," ")}</h3><p>Advisory only. Review {datasetForReview.grainSuggestion.rowCount} rows; confirm the actual meaning below. Saved business rules are not changed by this suggestion.</p><ul>{datasetForReview.grainSuggestion.evidence.map((e,i)=><li key={i}>{e}</li>)}</ul></section>:<p>Row meaning has not been assessed for this version. Review and confirm it below.</p>}
@@ -670,18 +677,18 @@ export default function DashboardStudioPage() {
               style={{display:"block",maxWidth:240,width:"100%",padding:8}}/>
           </label>)}
         </fieldset>:null}
-        <UnitRulesEditor disabled={!canAnalyze||savingRules} fields={datasetForReview?.confirmedMappings??[]} value={unitChoices??(datasetForReview?.metricRules?.units as UnitRules)??{}} onChange={setUnitChoices}/></details><button type="button" disabled={!canAnalyze||savingRules} onClick={saveMetricRules} style={{marginTop:12}}>{savingRules?"Saving rules…":"Save calculation choices"}</button>
+        <UnitRulesEditor disabled={!canAnalyze||savingRules} fields={datasetForReview?.confirmedMappings??[]} value={unitChoices??(datasetForReview?.metricRules?.units as UnitRules)??{}} onChange={setUnitChoices}/></details><p role="note">Your required choices are saved together when you select <strong>Prepare my dashboard</strong>. Optional settings can be left unchanged.</p>
         {rulesMessage?<p role="status">{rulesMessage}</p>:null}
       </details>:null}
       {datasets.length>0?<ul>{datasets.map(dataset=><li key={dataset.id}>{dataset.name} — {dataset.status==="FAILED"?"Validation failed":dataset.status!=="READY"?"Not ready":dataset.analysisStatus==="READY"?"Metrics calculated":dataset.analysisStatus==="BLOCKED"?"Data quality requires attention":"Data checked; review the column meanings and calculation choices"}</li>)}</ul>:null}
-      {selectedDataset&&datasets.find(dataset=>dataset.id===selectedDataset)?.suggestedMappings?.length?<details id="field-meanings" tabIndex={-1} style={{marginTop:16}}>
+      {selectedDataset&&datasets.find(dataset=>dataset.id===selectedDataset)?.suggestedMappings?.length?<details id="field-meanings" open={missingMeanings} tabIndex={-1} style={{marginTop:16}}>
         <summary>Review column meanings</summary>
         <p>Averidi automatically saves clearly recognized identifiers, dates, and quantities for newly processed files. Other suggestions are optional until needed for a calculation. Change only fields that need correction; saving an override does not establish currency, accounting treatment, or row grain.</p>
-        <ul style={{listStyle:"none",padding:0}}>{datasetForReview?.suggestedMappings.map((mapping,index)=><li key={`${mapping.sourceField}-${index}`} style={{marginBottom:12}}><label><strong>{mapping.sourceField}</strong> — Suggested: {mapping.proposedConcept}<select aria-label={`Meaning of ${mapping.sourceField}`} value={fieldChoices[mapping.sourceField]??datasetForReview.confirmedMappings.find(item=>item.sourceField===mapping.sourceField)?.canonicalConcept??(fieldConcepts.includes(mapping.proposedConcept as typeof fieldConcepts[number])?mapping.proposedConcept:"")} disabled={!canAnalyze||confirmingFields} onChange={event=>setFieldChoices(current=>({...current,[mapping.sourceField]:event.target.value}))} style={{display:"block",padding:8,marginTop:4}}><option value="">Choose a meaning</option>{fieldConcepts.map(concept=><option key={concept} value={concept}>{concept==="IGNORE"?"Do not use for business metrics":concept}</option>)}</select></label></li>)}</ul>
-        <button type="button" disabled={!canAnalyze||confirmingFields||!datasetForReview?.latestVersionId} onClick={saveFieldConfirmations}>{confirmingFields?"Saving field choices…":"Save confirmed field meanings"}</button>
+        <ul style={{listStyle:"none",padding:0}}>{datasetForReview?.suggestedMappings.map((mapping,index)=><li key={`${mapping.sourceField}-${index}`} style={{marginBottom:12}}><label><strong>{mapping.sourceField}</strong> — Suggested: {mapping.proposedConcept}<select aria-label={`Meaning of ${mapping.sourceField}`} value={fieldChoices[mapping.sourceField]??datasetForReview.confirmedMappings.find(item=>item.sourceField===mapping.sourceField)?.canonicalConcept??""} disabled={!canAnalyze||confirmingFields} onChange={event=>setFieldChoices(current=>({...current,[mapping.sourceField]:event.target.value}))} style={{display:"block",padding:8,marginTop:4}}><option value="">Choose a meaning</option>{fieldConcepts.map(concept=><option key={concept} value={concept}>{concept==="IGNORE"?"Do not use for business metrics":concept}</option>)}</select></label></li>)}</ul>
+        <p role="note">Choose only the column meanings you can confirm. Your selections are saved when you prepare the dashboard; uncertain meanings are left unconfirmed.</p>
         {confirmationMessage?<p role="status">{confirmationMessage}</p>:null}
       </details>:null}
-      {datasetForReview?.latestVersionId?<DatasetAnalysis preferredTemplate={selectedTemplate} onChooseTemplate={()=>openSection('create')} onProgress={updateOnboarding} key={datasetForReview.id+datasetForReview.latestVersionId} workspaceId={workspaceId} datasetId={datasetForReview.id} versionId={datasetForReview.latestVersionId} reloadKey={reloadKey} onCreated={id=>{setDashboardReadyMessage("");setNewDashboardId(id);setSelected(id);openSection('view');setReloadKey(k=>k+1);}}/>:null}
+      {datasetForReview?.latestVersionId?<DatasetAnalysis preferredTemplate={selectedTemplate} onPrepare={prepareDashboard} onChooseTemplate={()=>openSection('create')} onProgress={updateOnboarding} key={datasetForReview.id+datasetForReview.latestVersionId} workspaceId={workspaceId} datasetId={datasetForReview.id} versionId={datasetForReview.latestVersionId} reloadKey={reloadKey} onCreated={id=>{setDashboardReadyMessage("");setNewDashboardId(id);setSelected(id);openSection('view');setReloadKey(k=>k+1);}}/>:null}
     </section>
     </>:<p role="status">Choose a dashboard type above so we can prepare your file correctly.</p>}
     </section>:null}
