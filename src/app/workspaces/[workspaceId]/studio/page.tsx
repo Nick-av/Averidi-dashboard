@@ -375,7 +375,7 @@ export default function DashboardStudioPage() {
   async function saveMetricRules():Promise<boolean>{
     if(!canAnalyze||!datasetForReview?.latestVersionId||savingRules)return false;
     const chosen=Object.fromEntries(ruleFields.map(field=>[field.key,ruleChoices[field.key]||(savedRuleValue(field.key)||(field.key==="marketingAttribution"?"UNCONFIRMED":["customerHistoryConfirmed","rowAmountsConfirmed","salesPlanningBasisConfirmed","salesRepresentativeAttributionConfirmed","salesOpportunityCohortConfirmed","salesCycleBasisConfirmed","salesPriceVolumeBasisConfirmed","salesForecastBasisConfirmed","salesVolatilityPeriodConfirmed","salesGrowthContributionBasisConfirmed","salesPipelineSnapshotConfirmed","salesDiscountBasisConfirmed","salesRefundBasisConfirmed","salesReturnBasisConfirmed","marketingAcquisitionsConfirmed","marketingSpendDeduplicated","inventorySnapshotConfirmed","inventorySnapshotUniqueProducts","inventoryTurnoverPeriodConfirmed","operationsPeriodConfirmed","operationsHoursBasisConfirmed","operationsCycleTimeBasisConfirmed","operationsErrorsAreDefectiveUnits"].includes(field.key)?"false":""))]));
-    const existingCurrency=String(datasetForReview.metricRules?.currency??presentation?.currency??"").trim().toUpperCase();
+    const existingCurrency=String(datasetForReview.metricRules?.currency??"").trim().toUpperCase();
     const existingRulesReady=datasetForReview.metricRules?.versionId===datasetForReview.latestVersionId
       &&[...essentialRuleKeys].every(key=>savedRuleValue(key)!=="")
       &&(savedRuleValue("currencyMode")!=="SINGLE"||/^[A-Z]{3}$/.test(existingCurrency));
