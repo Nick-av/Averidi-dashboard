@@ -15,5 +15,9 @@ ALTER TABLE "DashboardBillingBinding" DROP CONSTRAINT "DashboardBillingBinding_r
 ALTER TABLE "DashboardBillingBinding" ADD CONSTRAINT "DashboardBillingBinding_resource_check"
   CHECK ("externalSubscriptionId" ~ '^(sub_[A-Za-z0-9]{1,100}|I-[A-Z0-9]+)$');
 
+DROP INDEX "DashboardBillingCustomer_provider_externalCustomerId_key";
+CREATE UNIQUE INDEX "DashboardBillingCustomer_provider_customer_workspace_key"
+  ON "DashboardBillingCustomer"("provider", "externalCustomerId", "workspaceId");
+
 ALTER TABLE "DashboardBillingCustomer" ADD CONSTRAINT "DashboardBillingCustomer_provider_check"
   CHECK ("provider" IN ('STRIPE','PAYPAL'));
