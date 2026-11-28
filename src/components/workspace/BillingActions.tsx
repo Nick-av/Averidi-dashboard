@@ -34,7 +34,7 @@ export default function BillingActions({workspaceId,onChange}:{workspaceId:strin
   <h2 id="billing-actions-heading">Manage your subscription</h2><ResourceStatus {...resource}/>
   {error?<p role="alert">{error}</p>:null}{notice?<p role="status">{notice}</p>:null}
   {data?data.enabled?<>
-   <p>Choose a payment provider for your subscription. Payment and access are confirmed only after the provider's verified notification is received.</p>
+   <p>Choose a payment provider for your subscription. Payment and access are confirmed only after a server-verified response or notification from the provider.</p>
    <button disabled={busy} onClick={()=>action('/refresh')}>Refresh billing status</button>
    {data.canManage?<button disabled={busy} onClick={()=>action('/portal','POST',{},true)}>Manage plan, cancellation and payment methods with Stripe</button>:null}
    {data.canCancelPaypal?<button disabled={busy} onClick={()=>{if(window.confirm('Cancel this PayPal subscription immediately? Dashboard access will stop when PayPal confirms cancellation.'))void action('/paypal/cancel');}}>Cancel PayPal subscription immediately</button>:null}
