@@ -4,7 +4,7 @@ This item adds an executable acceptance gate for the Phase 1 release blocker. It
 
 ## Run the gate
 
-Use Node 22, npm dependencies, PostgreSQL 17 and its `pg_dump`, `pg_restore`, `createdb` and `dropdb` tools. Configure a disposable loopback database named `dashboard_test`, the public schema, and distinct owner/runtime credentials for that same database:
+Use Node 22, `npm ci` dependencies, OpenSSL, PostgreSQL 17 and its `pg_dump`, `pg_restore`, `createdb` and `dropdb` tools. Configure a disposable loopback database named `dashboard_test`, the public schema, and distinct owner/runtime credentials for that same database:
 
 ```sh
 DASHBOARD_DATABASE_URL=postgresql://dashboard_ci_runtime:runtime-only@127.0.0.1:5434/dashboard_test?schema=public
