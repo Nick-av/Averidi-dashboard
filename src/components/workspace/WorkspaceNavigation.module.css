@@ -1,4 +1,4 @@
-/* Averidi workspace navigation: logo, five plain sections, a clear "New dashboard" action, and one Settings menu. */
+/* Averidi workspace navigation: logo, four primary customer sections, a clear "New dashboard" action, and one Settings menu. */
 .navigation{display:flex;align-items:center;gap:20px;padding:10px clamp(16px,3vw,40px);background:#fff;border-bottom:1px solid #e0e6ef;font-family:Arial,"Helvetica Neue",sans-serif;position:relative;z-index:20}
 .brand{display:flex;align-items:center;padding:4px 0}
 .brand img{display:block;height:21px;width:auto}

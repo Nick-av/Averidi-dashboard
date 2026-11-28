@@ -8,6 +8,7 @@ test('workspace navigation remains visible on finished dashboards and keeps prim
  const navigation=read('../src/components/workspace/WorkspaceNavigation.tsx');
  assert.doesNotMatch(navigation,/if\(isFinishedView\)return null/);
  assert.match(navigation,/item\('','Dashboards'\)/);
+ assert.match(navigation,/pathname\?\.includes\(root\+'\/views\/'\)/);
  assert.match(navigation,/item\('\/monitoring','Monitoring'/);
  assert.doesNotMatch(navigation,/item\('\/connectors','Connections'/);
  assert.match(navigation,/href=\{root\+'\/connectors'\}\>Connections/);

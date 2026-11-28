@@ -17,7 +17,7 @@ export default function WorkspaceNavigation({workspaceId,role,permissions}:{work
  },[workspaceId,canReadMonitoring]);
  const root='/workspaces/'+encodeURIComponent(workspaceId);
  const advanced=has('analysis.read')||has('datasets.read')||has('connectors.read')||has('jobs.read')||role==='OWNER';
- const here=(path:string)=>pathname?.endsWith(root+path)||(path===''&&/\/workspaces\/[^/]+\/?$/.test(pathname??''));
+ const here=(path:string)=>path===''?(pathname?.endsWith(root)||pathname?.includes(root+'/views/')):pathname?.endsWith(root+path)||pathname?.includes(root+path+'/');
  const item=(path:string,label:string,extra?:React.ReactNode)=><Link className={here(path)?styles.active:undefined} aria-current={here(path)?'page':undefined} href={root+path}>{label}{extra}</Link>;
  return <nav aria-label="Workspace navigation" className={styles.navigation}>
    <Link href={root} className={styles.brand} aria-label="Averidi home"><img src="/dashboard/app/brand/averidi-logo.png" alt="Averidi" width={110} height={21}/></Link>
