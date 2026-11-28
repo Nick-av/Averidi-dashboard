@@ -13,7 +13,6 @@ test('all dashboard types share the same six-step creation journey',()=>{
  assert.match(sales,/<DashboardSetupFrame[^>]*objective="Sales"/);
  assert.match(sales,/<DashboardPreparationProgress/);
  assert.match(sales,/<DashboardDataPreview/);
- assert.match(sales,/<DashboardDataPreview/);
 });
 
 test('Marketing, Finance and Operations use the shared Studio preparation and confirmation flow',()=>{
@@ -43,9 +42,9 @@ test('workspace home offers one entry point into dashboard creation instead of s
 
 test('Sales retains its specialized business questions while sharing the customer journey',()=>{
  const sales=read('../src/components/sales/SalesSetup.tsx');
- assert.match(sales,/<DashboardJourney objective="Sales"/);
+ assert.match(sales,/<DashboardSetupFrame[^>]*objective="Sales"/);
  assert.match(sales,/requiredQuestions\.length>0\?3:4/);
- assert.match(sales,/A few details your file cannot tell us/);
+ assert.match(sales,/Confirm your business details/);
 });
 
 test('Studio offers file upload and connected data as alternative entry paths',()=>{
