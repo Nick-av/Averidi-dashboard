@@ -22,7 +22,7 @@ type View={id:string;name:string;datasetId:string;definition?:{template?:string}
 type Stage='file'|'preview'|'uploading'|'processing'|'ready'|'calculating'|'results'|'preparation-failed';
 const messages:Record<string,string>={UNAUTHORIZED:'Your session expired. Retry, or sign in again if it continues.',FORBIDDEN:'Your workspace role does not allow this action.',SUBSCRIPTION_REQUIRED:'Your workspace needs an active Dashboard subscription.',VERSION_CONFLICT:'The source changed while you were working. Select the latest data and prepare it again.',STALE_ANALYSIS:'These results no longer match the current data. Prepare the current version again.',IMPORT_IN_PROGRESS:'This dataset is already processing an upload. Wait for it to finish before retrying.',INVALID_SALES_ANSWERS:'Check the currency, timezone, or field correction and try again.',DATASET_UNAVAILABLE:'This data is not ready. Check its processing status and try again.',SALES_SOURCE_SHARED:'This data is also used by another dashboard type. Upload it as new Sales data to keep those dashboards unchanged.'};
 async function jsonRequest(url:string,init:RequestInit={}){const response=await dashboardAuthenticatedFetch(url,init);const body=await response.json().catch(()=>({}));if(!response.ok)throw Error(messages[body.error]??body.message??`This action could not finish (${response.status}). Your file and answers have been retained. Check the connection and retry.`);return body;}
-export default function SalesSetup({workspaceId,onExit}:{workspaceId:string;onExit:()=>void}){
+export default function SalesSetup({workspaceId,onExit,onCreated}:{workspaceId:string;onExit:()=>void;onCreated:(viewId:string)=>void}){
  const prefs=useWorkspacePresentation(),locale=prefs?.locale??(typeof navigator!=='undefined'?navigator.language:'en');
  const canUpload=useWorkspacePermission('datasets.write'),canAnalyze=useWorkspacePermission('analysis.manage'),canCreate=useWorkspacePermission('views.manage'),canRead=useWorkspacePermission('datasets.read'),canView=useWorkspacePermission('views.read');
  const api='/dashboard/app/api/workspaces/'+encodeURIComponent(workspaceId),root='/dashboard/app/workspaces/'+encodeURIComponent(workspaceId);
@@ -92,10 +92,13 @@ export default function SalesSetup({workspaceId,onExit}:{workspaceId:string;onEx
   if(active)timer=setTimeout(poll,2500);}
   void poll();return()=>{active=false;clearTimeout(timer);};
  },[uploadingVersion,api,pollRetry]);
- async function publish(){if(!result||!canCreate||busy)return;setBusy(true);setError('');try{
-  if(updateViewId){const view=views.find(v=>v.id===updateViewId);if(!view||view.datasetId!==result.source.datasetId)throw Error('Choose the dashboard linked to this data before updating.');await jsonRequest(api+'/views/'+encodeURIComponent(view.id)+'/refresh',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({expectedUpdatedAt:view.updatedAt})});setViewId(view.id);}
-  else{const body=await jsonRequest(api+'/views/generate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({datasetId:result.source.datasetId,analysisId:result.analysisId,template:'SALES',name:name.trim()||result.source.datasetName})});setViewId(body.view.id);}
- }catch(e){setError(e instanceof Error?e.message:'Unable to open dashboard.');}finally{setBusy(false);}}
+ async function publish(){if(!result||!canCreate||busy)return;setBusy(true);setError('');let createdId='';
+  try{
+  if(updateViewId){const view=views.find(v=>v.id===updateViewId);if(!view||view.datasetId!==result.source.datasetId)throw Error('Choose the dashboard linked to this data before updating.');await jsonRequest(api+'/views/'+encodeURIComponent(view.id)+'/refresh',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({expectedUpdatedAt:view.updatedAt})});createdId=view.id;setViewId(view.id);}
+  else{const body=await jsonRequest(api+'/views/generate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({datasetId:result.source.datasetId,analysisId:result.analysisId,template:'SALES',name:name.trim()||result.source.datasetName})});createdId=body.view.id;setViewId(body.view.id);}
+ }catch(e){setError(e instanceof Error?e.message:'Unable to open dashboard.');}finally{setBusy(false);}
+ if(createdId)onCreated(createdId);
+}
  const core=['REVENUE','COST','PROFIT','GROSS_MARGIN','ORDERS','CUSTOMERS','UNITS','AVERAGE_ORDER_VALUE'];
  const available=result?.analysis.outcomes.filter(m=>isSalesMetric(m.key)&&m.status==='READY')??[];
  const missing=result?.analysis.outcomes.filter(m=>core.includes(m.key)&&m.status!=='READY')??[];
@@ -114,6 +117,7 @@ export default function SalesSetup({workspaceId,onExit}:{workspaceId:string;onEx
  // eslint-disable-next-line react-hooks/exhaustive-deps
  },[result,busy,stage]);
  const readiness=result?salesReadiness(result.analysis):null;
+ const primaryReady=available.some(m=>m.key==='REVENUE'||m.key==='ORDERS');
  useEffect(()=>{
   if(!result||busy||stage!=='results'||!canCreate||viewId||!primaryReady||result.analysis.quality.status!=='PASS'||requiredQuestions.length>0)return;
   const key=result.source.datasetId+':'+result.source.versionId+':'+result.analysisId;
@@ -121,8 +125,6 @@ export default function SalesSetup({workspaceId,onExit}:{workspaceId:string;onEx
   autoPublishFor.current=key;
   void publish();
  },[result,busy,stage,canCreate,viewId,primaryReady,requiredQuestions.length]);
-
- const primaryReady=available.some(m=>m.key==='REVENUE'||m.key==='ORDERS');
  function reason(metric:NonNullable<Result>['analysis']['outcomes'][number]){
   return result?adviceFor(metric).message:metric.reason;
  }

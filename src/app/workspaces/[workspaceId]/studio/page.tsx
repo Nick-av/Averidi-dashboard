@@ -513,7 +513,7 @@ export default function DashboardStudioPage() {
     }));
   }
 
-  if((selectedTemplate as string|null)==='SALES')return <SalesSetup workspaceId={workspaceId} onExit={()=>{setSelectedTemplate(null);const url=new URL(window.location.href);url.searchParams.delete('sales');window.history.replaceState(null,'',url);openSection('create');}}/>;
+  if((selectedTemplate as string|null)==='SALES')return <SalesSetup workspaceId={workspaceId} onExit={()=>{setSelectedTemplate(null);const url=new URL(window.location.href);url.searchParams.delete('sales');window.history.replaceState(null,'',url);openSection('create');}} onCreated={id=>{setSelectedTemplate(null);const url=new URL(window.location.href);url.searchParams.delete('sales');url.searchParams.delete('auto');window.history.replaceState(null,'',url);setDashboardReadyMessage('');setNewDashboardId(id);setSelected(id);openSection('view');setReloadKey(key=>key+1);}}/>;
   const journeyDataset=datasets.find(dataset=>dataset.id===selectedDataset);
   const missingMeanings=!!journeyDataset&&(journeyDataset.suggestedMappings??[]).some(mapping=>!journeyDataset.confirmedMappings.some(confirmed=>confirmed.sourceField===mapping.sourceField));
   const journeyStep=!showSetup?5:studioSection==='create'||!selectedTemplate?0:uploadBusy||!!processingUpload||!!uploadFile?2:!selectedDataset?1:journeyDataset?.status!=='READY'?2:journeyDataset?.metricConfirmationRequired||missingMeanings?3:journeyDataset?.analysisStatus==='READY'?4:3;

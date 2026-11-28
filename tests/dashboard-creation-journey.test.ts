@@ -71,8 +71,8 @@ test('dashboard preparation uses one primary action for confirmation, validation
  assert.match(analysis,/Prepare my dashboard/);
  const progress=read('../src/components/studio/DashboardPreparationProgress.tsx');
  assert.match(progress,/Dashboard preparation stages/);
- assert.match(analysis,/Validate your data/);
- assert.match(analysis,/Generate your dashboard/);
+ assert.match(progress,/Validate your data/);
+ assert.match(progress,/Generate your dashboard/);
  assert.match(analysis,/await onPrepare\(\)/);
  assert.match(analysis,/template:preferredTemplate/);
  assert.doesNotMatch(analysis,/Check my data|Create my dashboard|Create \{t\.name\.toLowerCase\(\)\}/);
@@ -110,4 +110,6 @@ test('Sales follows the shared prepare-confirm-validate-generate flow and suppor
  assert.match(sales,/autoPublishFor/);
  assert.match(sales,/requiredQuestions\.length>0/);
  assert.match(sales,/Confirm your business details/);
+ assert.match(sales,/onCreated\(createdId\)/);
+ assert.match(studio,/<SalesSetup[^>]*onCreated=\{/);
 });
