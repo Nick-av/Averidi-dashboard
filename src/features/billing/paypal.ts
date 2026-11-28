@@ -11,6 +11,7 @@ export function paypalConfig(env:NodeJS.ProcessEnv=process.env){
  return {mode,clientId,clientSecret,webhookId,live:mode==='live',base:mode==='live'?'https://api-m.paypal.com':'https://api-m.sandbox.paypal.com'};
 }
 async function readJson(response:Response){
+ if(response.status===204)return {};
  if(!response.ok)throw Error('BILLING_PROVIDER_UNAVAILABLE');
  const reader=response.body?.getReader();if(!reader)throw Error('BILLING_PROVIDER_UNAVAILABLE');
  const chunks:Uint8Array[]=[];let size=0;
