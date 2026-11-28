@@ -7,7 +7,7 @@ The full Dashboard feature migration remains incomplete. Existing features still
 - Independent Next.js package with isolated routing at `/dashboard/app` (for future canonical-domain reverse proxy).
 - Dashboard-only Prisma schema via `DASHBOARD_DATABASE_URL`, with no foreign keys to other applications.
 - Dashboard-owned local and S3-compatible storage adapters with independent configuration.
-- OIDC and browser-session code, administrative APIs, subscription entitlements and independent background-worker infrastructure.
+- Local email/password authentication and browser-session code, administrative APIs, subscription entitlements and independent background-worker infrastructure.
 - External Averidi integrations remain inactive; no website or Analyst source or runtime is required by this repository.
 
 This extraction does not certify application release readiness. Complete the remaining feature migration, schema consistency, independent billing, integration and browser acceptance before release. The original extraction preserved its source baseline. Subsequent development infrastructure fixes align worker lease fields with the existing migration.
@@ -33,7 +33,7 @@ npm run db:generate
 
 The standalone app database defaults to `dashboard_dev` at `127.0.0.1:5434`. The Compose database password defaults to a local-development value only; override `DASHBOARD_DEV_DB_PASSWORD` and match the connection string in `.env.local` for any shared development environment. Do **not** use the website or Analyst credentials, databases or volumes.
 
-This creates an isolated development database container, not a deployed Dashboard or a production-ready migration. Dashboard-owned migrations and database acceptance are implemented; see `docs/item4-database-acceptance.md`. Identity-provider acceptance and the remaining product workflows have their own completion gates.
+This creates an isolated development database container, not a deployed Dashboard or a production-ready migration. Dashboard-owned migrations and database acceptance are implemented; see `docs/item4-database-acceptance.md`. Local authentication and the remaining product workflows have their own completion gates.
 
 ## Item 2: independent PostgreSQL verification
 
@@ -74,7 +74,7 @@ This creates fresh Dashboard-only PostgreSQL 17 and local storage resources, run
 
 ## Development authentication and worker
 
-See `docs/authentication-development.md` for the isolated HTTPS OIDC fixture, session lifecycle and discovery check. See `docs/independent-worker.md` for `worker:start`, `worker:health`, the durable queue, schedules and cancellation. Both remain independent from other Averidi applications. `npm run verify:auth-worker` exercises their infrastructure against a disposable Dashboard test database.
+See `docs/authentication-development.md` for local registration, verification, password login, recovery and session lifecycle. See `docs/independent-worker.md` for `worker:start`, `worker:health`, the durable queue, schedules and cancellation. Both remain independent from other Averidi applications. `npm run verify:auth-worker` exercises their infrastructure against a disposable Dashboard test database.
 
 
 ## Governed BI workflow

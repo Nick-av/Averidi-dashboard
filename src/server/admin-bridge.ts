@@ -1,14 +1,14 @@
 import {createRemoteJWKSet,jwtVerify} from "jose";
 import {adminBridgeClaimsSchema,EXTERNAL_AVERIDI_INTEGRATION_ENABLED} from "../contracts/integration";
-import {validateDashboardOidcConfig,type DashboardOidcConfig} from "./oidc-config";
+import {validateDashboardJwtIssuerConfig,type DashboardJwtIssuerConfig} from "./jwt-issuer-config";
 import {allowsDashboardAdminPermission,type DashboardAdminPermission} from "./admin-permissions";
 
 /** Verify short-lived access tokens issued by a future independent website bridge.
  * This module never accepts the website session cookie or shares its session database.
  */
 /** Explicitly constructed only by offline conformance fixtures until the integration is authorized. */
-export function createDashboardAdminBridgeVerifier(input:DashboardOidcConfig){
- const config=validateDashboardOidcConfig(input),keys=createRemoteJWKSet(new URL(config.jwksUrl));
+export function createDashboardAdminBridgeVerifier(input:DashboardJwtIssuerConfig){
+ const config=validateDashboardJwtIssuerConfig(input),keys=createRemoteJWKSet(new URL(config.jwksUrl));
  return async(token:string,required:DashboardAdminPermission)=>{
   if(token.length>16384)return null;
   try{

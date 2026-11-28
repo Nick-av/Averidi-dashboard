@@ -1,8 +1,8 @@
 import {createRemoteJWKSet,jwtVerify} from 'jose';
 import {ecosystemClaimsSchema,type EcosystemClaims} from '../../contracts/integration';
-import {validateDashboardOidcConfig,type DashboardOidcConfig} from '../../server/oidc-config';
-export function createEcosystemTokenVerifier(input:DashboardOidcConfig){
- const config=validateDashboardOidcConfig(input),keys=createRemoteJWKSet(new URL(config.jwksUrl));
+import {validateDashboardJwtIssuerConfig,type DashboardJwtIssuerConfig} from '../../server/jwt-issuer-config';
+export function createEcosystemTokenVerifier(input:DashboardJwtIssuerConfig){
+ const config=validateDashboardJwtIssuerConfig(input),keys=createRemoteJWKSet(new URL(config.jwksUrl));
  return async(request:Request):Promise<EcosystemClaims|null>=>{
   const match=/^Bearer ([A-Za-z0-9._~-]{1,16384})$/.exec(request.headers.get('authorization')??'');if(!match)return null;
   try{

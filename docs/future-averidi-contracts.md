@@ -35,9 +35,9 @@ dashboard_permissions: ["dashboard:subscription:read", "dashboard:navigation:rea
 workspace_ids: ["explicit-dashboard-workspace-id"]
 ```
 
-An optional `nbf` is permitted. Tokens require a single exclusive audience, nonblank stable subject, unique token ID, supported RS256/ES256/PS256 signature, required expiry and a maximum five-minute lifetime/issuance age. JWKS must use HTTPS on the issuer origin. Permission arrays and workspace lists are bounded and unique. Configure only the future independent `DASHBOARD_ECOSYSTEM_OIDC_ISSUER`, `_AUDIENCE`, `_JWKS_URL` values; they are not populated here.
+An optional `nbf` is permitted. Tokens require a single exclusive audience, nonblank stable subject, unique token ID, supported RS256/ES256/PS256 signature, required expiry and a maximum five-minute lifetime/issuance age. JWKS must use HTTPS on the issuer origin. Permission arrays and workspace lists are bounded and unique. Configure only the future independent `DASHBOARD_ECOSYSTEM_TOKEN_ISSUER`, `_AUDIENCE`, `_JWKS_URL` values; they are not populated here.
 
-`issuer + subject` resolves an existing Dashboard user; email and client-supplied actor objects are never identity joins. There is no auto-provisioning or support impersonation. An explicit workspace claim **and current Dashboard membership** are required for every read; signed claims cannot replace membership. Customer tokens cannot access administration, and administrative bridge tokens cannot access customer integration resources. Existing standalone OIDC PKCE/session creation, secure scoped cookies and logout remain the implementation for browser sign-in; no website cookie is forwarded or shared.
+`issuer + subject` resolves an existing Dashboard user; email and client-supplied actor objects are never identity joins. There is no auto-provisioning or support impersonation. An explicit workspace claim **and current Dashboard membership** are required for every read; signed claims cannot replace membership. Customer tokens cannot access administration, and administrative bridge tokens cannot access customer integration resources. Customer browser sign-in uses Averidi Dashboard's local email/password authentication and Dashboard-owned sessions; no website cookie is forwarded or shared.
 
 Prepared routes:
 
@@ -48,13 +48,13 @@ Prepared routes:
 
 They remain read-only, reject unexpected query inputs, use no-store, and respect the existing BETA/GENERAL workspace release gate after authorization. Subscription summary reads do not require an active paid entitlement, so an otherwise authorized expired customer can see status. Active access still comes from Dashboard's database and catalog/period/hold rules; another product cannot grant it.
 
-Navigation paths are generated only from validated IDs and existing routes. Validators bind every link to the response workspace and reject foreign origins, path traversal, protocol-relative URLs, unexpected destinations and mismatched tenant IDs. Login starts Dashboard's existing independent identity flow.
+Navigation paths are generated only from validated IDs and existing routes. Validators bind every link to the response workspace and reject foreign origins, path traversal, protocol-relative URLs, unexpected destinations and mismatched tenant IDs. Login opens Dashboard's local sign-in page.
 
 ## Administrative contract
 
 The machine-readable inventory covers each implemented administrative route and HTTP method, exact request schema where applicable, path parameters, list limits/cursors, and required read/manage grant. The conformance test compares the inventory with the actual route exports to prevent undocumented additions or method drift. Existing response resource details and operational workflows are documented in `docs/central-administration.md` and `docs/subscriptions.md`.
 
-The future website bridge requires an independently signed, maximum-five-minute token with required `iss/sub/aud/iat/exp/jti`, `token_use=access`, `integration=averidi-dashboard-admin-v1` and explicit supported `dashboard_permissions`. A missing expiry, excessive lifetime, dual audience, customer purpose, unsigned role or ordinary cookie is denied. The bridge stays locked. Its offline verifier is exercised against a temporary HTTPS JWKS server without weakening the separate standalone admin OIDC path.
+The future website bridge requires an independently signed, maximum-five-minute token with required `iss/sub/aud/iat/exp/jti`, `token_use=access`, `integration=averidi-dashboard-admin-v1` and explicit supported `dashboard_permissions`. A missing expiry, excessive lifetime, dual audience, customer purpose, unsigned role or ordinary cookie is denied. The bridge stays locked. Its offline verifier is exercised against a temporary HTTPS JWKS server.
 
 ## Billing and events
 

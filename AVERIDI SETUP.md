@@ -125,7 +125,7 @@ Shopify only shares the last 60 days of orders unless the app is later approved 
 - **Averidi branding and a simpler menu:** Dashboards, Data, Connections, Reports, Alerts, + New dashboard, and one Settings menu (expert tools under Advanced).
 - **One-command start** (`npm run averidi:start`) for Codespaces and local review, with Resend email or links in the terminal.
 
-Not included in this delivery: other connectors, linking to averidi.com accounts, going live on the averidi.com domain, AI analyst.
+Not included in this delivery: linking to averidi.com accounts, going live on the averidi.com domain, AI analyst.
 
 ## What changed in the number-accuracy fixes (Marketing, Finance, Operations)
 

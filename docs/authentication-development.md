@@ -1,80 +1,57 @@
-# Review item 6 — independent authentication and sessions
+# Local Dashboard authentication
 
-Dashboard uses a standards-based external OIDC provider with its own local identity mapping and session records. The production identity-provider decision is unchanged. The optional Keycloak realm below is a disposable development fixture, not a new Averidi customer identity service or an active website integration.
+Averidi Dashboard owns its customer identities and authentication. Registration, email verification, password login, password recovery, browser sessions and sign-out are handled by this application and its dedicated Dashboard database. There is no external login provider, redirect-based sign-in, shared identity service or cross-product customer session.
 
-## Implemented boundaries
+## Customer authentication
 
-- Authorization-code flow with PKCE S256, state and nonce; five-minute signed HttpOnly pending cookie.
-- Hash-addressed login-attempt records consumed atomically once, before token exchange; expired/replayed attempts fail closed.
-- HTTPS-only issuer-owned endpoints, exact registered Dashboard callback, no redirect-following at token exchange.
-- Signature, issuer, audience, expiry, issue time, nonce and authorized-party checks; bounded subject/token inputs and a streamed 64 KiB token-response limit; stable issuer/subject mapping, never email joins.
-- Dashboard-only signed, 30-minute browser sessions backed by revocable local database records.
-- Atomic refresh rotation; an old session can produce only one successor. Individual logout, logout-all and session-version invalidation.
-- Cookie mutations enforce Dashboard origin checks. Cookies use unique Dashboard `__Secure-` names, Secure, HttpOnly, SameSite=Lax and no Domain. Session cookies are restricted to `/dashboard/app`; pending OIDC cookies are restricted to `/dashboard/app/api/auth`. Login clears the former root-scoped development cookie names. Other applications do not use these cookies or their signing secrets.
-- Callback parameters and cookies must be unambiguous: duplicate state/code or pending cookies fail closed. Malformed or duplicate session cookies never fall through to bearer identity. Callback failures clear pending cookies. Sign-out lands on a signed-out page and does not automatically restart SSO. The signed-out page and logout work in BETA and while customer release is OFF; login/refresh still obey the release gate.
-- Expired login attempts and expired/revoked sessions are cleaned by the independent worker or `npm run auth:cleanup`.
-- `npm run auth:check` validates discovery metadata, PKCE support and the session database without printing secrets.
+1. A customer creates an account with a name, email address and password.
+2. The application stores a scrypt password hash and sends a single-use email verification link.
+3. The customer verifies the address before signing in.
+4. Password login verifies the local password and issues a signed, Dashboard-only browser session.
+5. Password recovery sends a short-lived, single-use token. Successful reset changes the password and revokes every active session for that account.
+6. Logout revokes the current session; logout-all revokes all sessions.
 
-## Optional isolated developer identity provider
+Email is used only for verification and recovery. Customer identity records, password hashes, verification state and session records remain in `DASHBOARD_DATABASE_URL`. Email addresses are not authentication tokens or identity joins.
 
-Requires Docker Compose v2 and Node 22. Start from the Dashboard repository root:
+## Session security
+
+- Passwords are hashed with scrypt and checked using constant-time comparison.
+- Verification and reset tokens are random, stored as SHA-256 hashes, expire and are consumed once.
+- Session tokens are signed with a Dashboard-only secret of at least 32 bytes, have a 30-minute lifetime and are backed by revocable database records.
+- Refresh atomically consumes the old session before creating one successor; concurrent refreshes cannot fork a session.
+- Cookies are Secure, HttpOnly, SameSite=Lax, host-only and scoped to `/dashboard/app`.
+- Cookie mutations enforce same-origin checks. Malformed or duplicate local session cookies fail closed.
+- Browser identity is derived only from a verified local session. Bearer tokens, external identity claims, request JSON and customer workspace roles cannot authenticate a browser user.
+- The admin API is a separate authority and does not accept customer sessions, cookies or workspace-owner roles.
+- Session signing secrets and the database are Dashboard-only. Rotating `DASHBOARD_SESSION_SECRET` or incrementing `DASHBOARD_SESSION_VERSION` invalidates existing sessions.
+
+## Development setup
+
+Run from the repository root with Node 22 and the dedicated Dashboard development database:
 
 ```sh
 npm ci
-npm run dev:identity:up
-npm run dev:identity:configure
+cp .env.example .env.local
+npm run averidi:start
 ```
 
-The setup uses the documented Keycloak realm-import mechanism and Caddy local TLS. Only loopback ports 8443 (Dashboard) and 9443 (identity) are published. Generated settings and the local CA certificate live in ignored `.local/identity/`. The script preserves the generated session secret on repeated runs and never overwrites `.env.local`.
+The standalone start command provisions the local database and prepares a secure development session secret. If no email provider is configured, development mode prints verification and password-reset links in the terminal only when the isolated development email console is explicitly enabled. Deployed environments require a configured email sender; they never print account links to logs.
 
-Load your dedicated Dashboard database/storage settings and the generated identity settings into the application process. For a POSIX development shell:
+To send real verification and recovery emails, configure these Dashboard-only values:
 
-```sh
-set -a
-. ./.env.local
-. ./.local/identity/dashboard.env
-set +a
-export NODE_EXTRA_CA_CERTS="$PWD/.local/identity/root.crt"
-npm run db:deploy
-npm run auth:check
-DASHBOARD_RELEASE_MODE=GENERAL npm run dev
-```
+- `DASHBOARD_PUBLIC_URL` and `DASHBOARD_PUBLIC_ORIGIN`: the same HTTPS Dashboard origin.
+- `DASHBOARD_EMAIL_API_KEY`: the email delivery API key.
+- `DASHBOARD_EMAIL_FROM`: a sender address on the verified domain.
 
-`GENERAL` above is an explicit **local development** release setting; it does not change any deployed product. The public local application is `https://localhost:8443/dashboard/app`. Configure the development browser to trust this specific generated CA using its normal certificate-management UI. Keep certificate verification enabled. Node trusts only the specified additional CA through `NODE_EXTRA_CA_CERTS`.
-
-Open `/dashboard/app/api/auth/login`. Fixture credentials are username `dashboard-developer`, password `dashboard-local-only`. They exist solely in the loopback-only development realm. A successful callback creates the Dashboard-local identity and session; it does not grant workspace access or a subscription. Create/assign workspaces through separately authorized development tooling. Product onboarding and billing remain their own roadmap work.
-
-To stop the fixture without removing its data:
-
-```sh
-docker compose -f infrastructure/development/identity/compose.yaml down
-```
+Do not reuse website/Analyst databases, email credentials, session secrets or cookies.
 
 ## Verification
 
-`npm run test:auth-lifecycle` creates an ephemeral test TLS certificate and a child process that trusts only that extra test CA. A real HTTPS protocol fixture issues signed OIDC ID tokens. Tests cover PKCE, tampered/incorrect/replayed state, wrong nonce/audience/issuer/authorized party/signature, expired tokens, session creation/rotation/revocation/expiry and origin checks. No production authentication bypass is installed.
+- `npm run test:auth-lifecycle`: local session issuance, one-time rotation, revocation and expiry.
+- `npm run test:auth-integration`: persisted session revocation.
+- `npm run test:account-onboarding`: local registration, verification, login, workspace creation and password recovery against a disposable database.
+- `npm run test:auth-browser`: actual Chromium sign-in using a locally stored password and scoped session cookie.
+- `npm run auth:check`: validates the local session secret and database readiness without printing secrets.
+- `npm run auth:cleanup`: removes expired local sessions and transient authentication/connector records.
 
-The protocol/database and actual Chromium browser suites now pass on native PostgreSQL 17. `npm run test:auth-browser` drives the production Next.js application through a separate HTTPS provider fixture: credentials → PKCE → callback → persisted local session. It verifies cookie paths, replay rejection, protected access, rotation, logout-all, expiry, BETA/OFF sign-out and discovery readiness. It never injects a session cookie to skip sign-in.
-
-Node trusts only the fixture CA through NODE_EXTRA_CA_CERTS. Chromium keeps ignoreHTTPSErrors false and pins the ephemeral fixture public key through its certificate SPKI allowlist; certificate errors are not disabled globally. Fixture credentials, certificates and database records are disposable. The test provider lives only under tests; it is not an application authentication bypass or a second customer identity service.
-
-The optional Keycloak/Caddy Compose configuration remains available for developer use. Docker was unavailable in this execution environment, so this acceptance does not claim a container-hosted Keycloak run. No production identity credentials or cross-product sessions are used.
-
-Reference configuration: https://www.keycloak.org/server/containers ; https://www.keycloak.org/server/hostname ; https://caddyserver.com/docs/automatic-https
-
-Current acceptance (2026-10-22): 110 full regression tests passed, plus actual HTTPS Chromium authentication and existing BI browser workflows, restricted-runtime-role authentication, type checking, optimized build and source isolation. See [item6-authentication-acceptance.md](item6-authentication-acceptance.md). This supersedes the earlier WASM-only verification record.
-
-For a complete authentication gate against disposable loopback dashboard_test and separate test storage:
-
-```sh
-npx playwright install --with-deps chromium
-npm run verify:authentication
-```
-
-Use Node 22. The gate deploys only the configured dedicated Dashboard migrations, so do not point it at another product or production. DASHBOARD_BROWSER_EXECUTABLE can select an already-installed Chromium. CI includes the browser gate after build and Chromium installation.
-
-## Operations and future identity integration
-
-Session signing requires a Dashboard-only secret of at least 32 bytes. Keep it out of source and logs. Increment DASHBOARD_SESSION_VERSION to invalidate existing browser sessions, or rotate DASHBOARD_SESSION_SECRET independently; neither requires sharing a website cookie or secret. Session database records enforce individual revocation and expiry even before a signed token expires. Refresh consumes one old session and creates one successor transactionally. The worker and auth:cleanup remove expired attempts and old session records.
-
-The product-facing adapter accepts standards-based verified identity; it does not implement password reset or account recovery itself. Those belong to the trusted provider. Choose and configure the real provider, its registered HTTPS callback, discovery/JWKS endpoints and independent secret through the later approved integration. Login establishes identity only: workspace roles, subscription entitlement and release eligibility remain separate checks. No website, Analyst, production or public routing connection is activated by item 6.
+Run `npm run verify:authentication` against a disposable Dashboard test database. This repository's development and production authentication do not depend on an external identity provider.

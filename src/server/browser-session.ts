@@ -85,5 +85,5 @@ export async function cleanupDashboardAuthentication(now=new Date()){
  const attempts=await dashboardDb.dashboardLoginAttempt.deleteMany({where:{expiresAt:{lt:now}}});
  const connectorAttempts=await dashboardDb.dashboardConnectorOAuthAttempt.deleteMany({where:{expiresAt:{lt:now}}});
  const requestBuckets=await dashboardDb.dashboardRequestBucket.deleteMany({where:{expiresAt:{lt:now}}});
- return {sessions:sessions.count,attempts:attempts.count,connectorAttempts:connectorAttempts.count,requestBuckets:requestBuckets.count};
+ return {sessions:sessions.count,connectorAttempts:connectorAttempts.count,requestBuckets:requestBuckets.count};
 }

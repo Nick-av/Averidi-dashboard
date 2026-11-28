@@ -43,7 +43,7 @@ Inherited Dashboard configuration is removed before executing tests. The gate su
 19. Check TypeScript.
 20. Produce one optimized application build.
 21. Run the actual HTTPS account-erasure browser workflow, including enabled-worker acceptance and accessibility scans.
-22. Discover and run all `tests/browser/**/*.test.ts` files, currently the actual HTTPS OIDC/session browser workflow, with TAP and JUnit.
+22. Discover and run all `tests/browser/**/*.test.ts` files, currently the actual HTTPS local password/session browser workflow, with TAP and JUnit.
 23. Run the full BI browser workflow, keyboard operation, desktop/mobile WCAG scans and rendering/responsive assertions.
 
 All required stages must pass in the same run. A nonzero command, missing/zero/incomplete test totals, skipped/todo/canceled/failed tests, missing JUnit evidence, missing browser evidence or source changes during execution causes failure. Test subprocesses have bounded deadlines and process-group termination on timeout. No failing command is replaced with a skip or reported as acceptance.
@@ -56,7 +56,7 @@ The runner records a SHA-256 fingerprint over the tested application, scripts, t
 |---|---|
 | Unit/business logic and data accuracy | All engine/ingestion/confirmation/analysis/view/report suites, including exact metric and lineage assertions |
 | Database integration | Full application suites using native PostgreSQL and a restricted runtime principal |
-| End-to-end customer flows | Actual HTTPS OIDC browser login/session lifecycle and upload-to-export BI browser flow |
+| End-to-end customer flows | Actual HTTPS local password browser login/session lifecycle and upload-to-export BI browser flow |
 | Tenant isolation | Workspace, membership, dataset, connector, billing, storage, job and contract negative cases |
 | Security | Signed access tokens, cookies/session rotation, role/permission checks, strict schemas, unsafe inputs, object-path and credential boundaries |
 | Accessibility | Keyboard opening of field confirmation; keyboard scrolling of labelled tables; axe-core WCAG 2.1 A/AA scans on empty, populated and mobile Studio |

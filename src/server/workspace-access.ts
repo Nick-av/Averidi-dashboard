@@ -6,7 +6,7 @@ export type VerifiedDashboardActor = Readonly<{
   subject: string;
 }>;
 
-// Callers must establish this identity using a verified session or OIDC token.
+// Callers must establish identity using a verified local session or a purpose-bound integration token.
 // Never accept an actor object or workspace membership from request JSON.
 export async function resolveVerifiedDashboardActor(identity: {issuer: string; subject: string}): Promise<VerifiedDashboardActor | null> {
   if (!identity.issuer.trim() || !identity.subject.trim()) return null;

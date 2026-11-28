@@ -407,14 +407,6 @@ model DashboardAdminAudit {
   @@index([workspaceId, createdAt])
 }
 
-model DashboardLoginAttempt {
-  id         String    @id
-  expiresAt  DateTime
-  consumedAt DateTime?
-  createdAt  DateTime  @default(now())
-
-  @@index([expiresAt])
-}
 
 model DashboardWorkerHeartbeat {
   capabilities String[] @default([])

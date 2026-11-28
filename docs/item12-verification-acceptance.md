@@ -9,7 +9,7 @@
 | 3 | Native database migration/upgrade and permissions | [x] Passed | PostgreSQL 17.10, 17 migrations, 60 models, owner/runtime separation and live drift check |
 | 4 | Storage and worker failure/recovery coverage | [x] Passed | Complete discovered storage/HTTPS S3/lifecycle/worker crash-replay suites plus private-storage probe |
 | 5 | Real database backup/restore verification | [x] Passed | PostgreSQL 17.10 pg_dump/pg_restore, 37-domain fixture graph, fingerprints of all 61 tables including migration ledger, restored reads through restricted grants |
-| 6 | Actual browser and accessible/responsive workflows | [x] Passed | HTTPS OIDC browser; BI upload/profile/confirm/calculate/generate/edit/filter/export; keyboard opening/scrolling and three WCAG scans with zero violations |
+| 6 | Actual browser and accessible/responsive workflows | [x] Passed | HTTPS local password authentication browser; BI upload/profile/confirm/calculate/generate/edit/filter/export; keyboard opening/scrolling and three WCAG scans with zero violations |
 | 7 | Implemented-limit performance checks | [x] Passed | 50,000 rows processed accurately through ingestion/analysis/filter/chart preparation in 520 ms, about 37 MiB measured heap growth in the accepted run; bounded fixture rendering |
 | 8 | Reproducible source/build checks | [x] Passed | Extraction archive/independence, contract drift, source fingerprint, clean output, route types, TypeScript and production build |
 | 9 | Honest evidence/failure handling | [x] Implemented and passed | TAP/JUnit, stage logs, JSON summaries/recovery/accessibility; guard tests reject skipped, failed and incomplete results and unsafe preflight targets |
