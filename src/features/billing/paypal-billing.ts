@@ -122,14 +122,19 @@ export async function startCustomerPaypalCheckout(actor:Actor,workspaceId:string
   const amount=money(req.discountedAmountMinor,req.currency);
   const body={plan_id:req.paypalPlanId,custom_id:attempt.id,quantity:'1',plan_override:{billing_cycles:[{sequence:cycle.sequence,pricing_scheme:{fixed_price:{value:amount,currency_code:req.currency}}}]},application_context:{brand_name:'Averidi',user_action:'SUBSCRIBE_NOW',shipping_preference:'NO_SHIPPING',return_url:returnUrl(config.origin,workspaceId,'returned'),cancel_url:returnUrl(config.origin,workspaceId,'cancelled')}};
   const raw=attempt.externalSessionId?await retrieveSubscription(attempt.externalSessionId,transport):await transport('POST','/v1/billing/subscriptions',body,'dashboard-paypal-subscription-'+attempt.id);
-  const sub=paypalCreateSchema.safeParse(raw);
+  const sub=attempt.externalSessionId?paypalSubscriptionSchema.safeParse(raw):paypalCreateSchema.safeParse(raw);
   if(!sub.success||sub.data.plan_id!==req.paypalPlanId||sub.data.custom_id!==attempt.id)throw Error('INVALID_BILLING_SNAPSHOT');
+  const attached={...attempt,externalSessionId:sub.data.id};
   if(sub.data.status==='ACTIVE'){
-   await reconcileSubscription(tx,workspaceId,{...attempt,externalSessionId:sub.data.id},sub.data,transport);
+   await reconcileSubscription(tx,workspaceId,attached,sub.data,transport);
    return {status:'COMPLETED',url:null};
   }
-  const approve=sub.data.links.find(x=>x.rel==='approve');
-  if(!approve)throw Error('INVALID_BILLING_SNAPSHOT');
+  if(sub.data.status==='CANCELLED'||sub.data.status==='EXPIRED'){
+   await tx.dashboardCheckoutAttempt.update({where:{id:attempt.id},data:{externalSessionId:sub.data.id,status:'EXPIRED',activeKey:null}});
+   return {status:'CANCELED',url:null};
+  }
+  const approve=sub.data.links?.find(x=>x.rel==='approve');
+  if(!approve)return {status:'PENDING',url:null};
   const url=paypalApprovalUrl(approve.href,config.live);
   await tx.dashboardCheckoutAttempt.update({where:{id:attempt.id},data:{externalSessionId:sub.data.id,status:'OPEN'}});
   return {status:'OPEN',url};
@@ -174,7 +179,7 @@ export async function cancelPaypalSubscription(actor:Actor,workspaceId:string,tr
 export async function processPaypalWebhook(raw:Buffer,headers:Headers,transport:PayPalTransport=paypalTransport){
  if(raw.length>1024*1024)throw Error('INVALID_BILLING_EVENT');
  let parsedEvent:unknown;try{parsedEvent=JSON.parse(raw.toString('utf8'));}catch{throw Error('INVALID_BILLING_EVENT');}
- const verified=await verifyPaypalWebhook(parsedEvent,headers,transport);
+ await verifyPaypalWebhook(parsedEvent,headers,transport);
  const event=eventSchema.safeParse(parsedEvent);if(!event.success)throw Error('INVALID_BILLING_EVENT');
  const digest=createHash('sha256').update(raw).digest('hex'),eventKey='evt_'+createHash('sha256').update('PAYPAL:'+event.data.id).digest('hex');
  const subscriptionTypes=['BILLING.SUBSCRIPTION.CREATED','BILLING.SUBSCRIPTION.ACTIVATED','BILLING.SUBSCRIPTION.UPDATED','BILLING.SUBSCRIPTION.CANCELLED','BILLING.SUBSCRIPTION.SUSPENDED','BILLING.SUBSCRIPTION.EXPIRED','BILLING.SUBSCRIPTION.PAYMENT.FAILED'];
@@ -219,7 +224,8 @@ export async function processPaypalWebhook(raw:Buffer,headers:Headers,transport:
       const old=await tx.dashboardInvoice.findUnique({where:{provider_externalInvoiceId:{provider:'PAYPAL',externalInvoiceId:sale.data.id}}});
       if(old&&(old.workspaceId!==workspaceId||old.customerId!==record.customerId||old.subscriptionId!==subscription.id))throw Error('BILLING_ACCOUNT_MISMATCH');
       const previousInvoice=await tx.dashboardInvoice.findFirst({where:{workspaceId,provider:'PAYPAL'},orderBy:{periodEnd:'desc'}});
-      const periodEnd=remote.billing_info?.next_billing_time?new Date(remote.billing_info.next_billing_time):new Date(paidAt.getTime()+30*86400000);
+      if(!remote.billing_info?.next_billing_time)throw Error('INVALID_BILLING_SNAPSHOT');
+      const periodEnd=new Date(remote.billing_info.next_billing_time);
       const amount=new Prisma.Decimal(sale.data.amount.total);
       await tx.dashboardInvoice.upsert({where:{provider_externalInvoiceId:{provider:'PAYPAL',externalInvoiceId:sale.data.id}},create:{workspaceId,provider:'PAYPAL',externalInvoiceId:sale.data.id,customerId:record.customerId,subscriptionId:subscription.id,currency:sale.data.amount.currency,amount,status:'PAID',periodStart:previousInvoice?.periodEnd??paidAt,periodEnd,paidAt},update:{currency:sale.data.amount.currency,amount,status:'PAID',periodEnd,paidAt}});
      }else{
