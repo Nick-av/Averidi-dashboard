@@ -5,7 +5,7 @@ import {dashboardPublicOrigin} from './request-origin';
 import {dashboardRateLimitSettings,dashboardRateLimitNetwork} from './rate-limit';
 
 const scrypt=promisify(scryptCb);
-const SCRYPT={N:65536,r:8,p:1,maxmem:128*1024*1024};
+const SCRYPT={N:131072,r:8,p:1,maxmem:256*1024*1024};
 
 export const normalizeEmail=(v:unknown)=>typeof v==='string'?v.trim().toLowerCase():'';
 export const validEmail=(v:string)=>v.length>=5&&v.length<=254&&/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v);
