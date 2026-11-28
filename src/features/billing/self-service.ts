@@ -11,12 +11,13 @@ import {checkoutId,checkoutSnapshot,providerPrice,hostedBillingUrl,selfServiceSt
 type Tx=Prisma.TransactionClient;
 const transactionOptions={timeout:25000,maxWait:10000};
 const purchase=z.object({planCode:z.string().regex(/^[A-Z][A-Z0-9_]{1,39}$/),discountCode:z.string().trim().toUpperCase().regex(/^[A-Z0-9][A-Z0-9_-]{2,63}$/).optional()}).strict();
-export function customerBillingSettings(){
- if(process.env.DASHBOARD_BILLING_SELF_SERVICE_ENABLED!=='true')throw Error('BILLING_SELF_SERVICE_DISABLED');
- const config=billingConfig();let origin:URL;try{origin=new URL(process.env.DASHBOARD_PUBLIC_ORIGIN??'');}catch{throw Error('BILLING_NOT_CONFIGURED');}
+export function customerBillingOriginSettings(){
+ if(process.env.DASHBOARD_BILLING_SELF_SERVICE_ENABLED!=='true'||process.env.DASHBOARD_BILLING_ENABLED!=='true')throw Error('BILLING_SELF_SERVICE_DISABLED');
+ let origin:URL;try{origin=new URL(process.env.DASHBOARD_PUBLIC_ORIGIN??'');}catch{throw Error('BILLING_NOT_CONFIGURED');}
  if(origin.protocol!=='https:'||origin.username||origin.password||origin.pathname!=='/'||origin.search||origin.hash)throw Error('BILLING_NOT_CONFIGURED');
- return {...config,origin:origin.origin};
+ return {origin:origin.origin};
 }
+export function customerBillingSettings(){return {...billingConfig(),...customerBillingOriginSettings()};}
 async function owner(tx:Tx,actor:Actor,workspaceId:string){if((await tx.dashboardMembership.findUnique({where:{userId_workspaceId:{userId:actor.userId,workspaceId}}}))?.role!=='OWNER')throw Error('FORBIDDEN');}
 async function audit(tx:Tx,actor:Pick<Actor,'issuer'|'subject'>,workspaceId:string,action:string,resourceId:string){await tx.dashboardAuditEvent.create({data:{workspaceId,actorIssuer:actor.issuer,actorSubject:actor.subject,action,resourceType:'BILLING',resourceId}});}
 function eligible(plan:DashboardBillingPlan|null):plan is DashboardBillingPlan {return !!plan&&plan.active&&(plan.entitlements as {dashboardAccess?:boolean})?.dashboardAccess===true&&!!plan.externalPriceId&&!!plan.currency&&plan.amountMinor!==null&&['month','year'].includes(plan.billingInterval??'');}
@@ -74,7 +75,7 @@ async function applyCheckout(tx:Tx,attempt:DashboardCheckoutAttempt,raw:unknown,
 export async function customerBillingOptions(actor:Actor,workspaceId:string){
  await owner(db,actor,workspaceId);
  if(process.env.DASHBOARD_BILLING_SELF_SERVICE_ENABLED!=='true'||process.env.DASHBOARD_BILLING_ENABLED!=='true')return {enabled:false,plans:[],pending:null,canCheckout:false,canManage:false};
- customerBillingSettings();
+ customerBillingOriginSettings();
  const [all,binding,subscription,pending]=await Promise.all([db.dashboardBillingPlan.findMany({where:{active:true,OR:[{externalPriceId:{not:null}},{externalPaypalPlanId:{not:null}}]},orderBy:{code:'asc'},take:100}),db.dashboardBillingBinding.findUnique({where:{workspaceId},include:{customer:true}}),db.dashboardSubscription.findUnique({where:{workspaceId}}),db.dashboardCheckoutAttempt.findUnique({where:{workspaceId_activeKey:{workspaceId,activeKey:'ACTIVE'}},include:{plan:{select:{code:true,name:true}}}})]);
  const legacyActive=!binding&&subscription?.status==='ACTIVE'&&subscription.currentPeriodEnd&&subscription.currentPeriodEnd>new Date();
  return {enabled:true,plans:all.filter(plan=>plan.active&&(plan.entitlements as {dashboardAccess?:boolean})?.dashboardAccess===true&&!!plan.currency&&plan.amountMinor!==null&&['month','year'].includes(plan.billingInterval??'')&&(!!plan.externalPriceId||!!plan.externalPaypalPlanId)).map(({code,name,currency,amountMinor,billingInterval,externalPriceId,externalPaypalPlanId})=>({code,name,currency:currency!,amountMinor:amountMinor!,billingInterval:billingInterval!,providers:[...(externalPriceId?['STRIPE']:[]),...(externalPaypalPlanId?['PAYPAL']:[])]})),pending:pending?{status:pending.status,provider:pending.provider,planCode:pending.plan.code,planName:pending.plan.name,expiresAt:pending.expiresAt}:null,canCheckout:!subscription?.accessSuspended&&!legacyActive&&(!binding||['CANCELED','INACTIVE'].includes(subscription?.status??'')),bindingProvider:binding?.customer.provider??null,canCancelPaypal:binding?.customer.provider==='PAYPAL'&&subscription?.status==='ACTIVE',canManage:binding?.customer.provider==='STRIPE'&&/^bpc_[A-Za-z0-9]{1,100}$/.test(process.env.DASHBOARD_BILLING_PORTAL_CONFIGURATION??'')};
