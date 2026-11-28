@@ -44,14 +44,27 @@ test('preflight failure produces failed evidence and a nonzero exit without invo
  }finally{if(evidence)await rm(path.dirname(path.resolve(evidence)),{recursive:true,force:true});}
 });
 
+test('complete verification stage inventory matches its acceptance guard and documentation',async()=>{
+ const complete=await readFile(new URL('../scripts/verify-complete.mjs',import.meta.url),'utf8');
+ const infrastructure=await readFile(new URL('../scripts/verify-development-infrastructure.mjs',import.meta.url),'utf8');
+ const documentation=await readFile(new URL('../docs/complete-verification.md',import.meta.url),'utf8');
+ const plan=complete.match(/const plan=\[([\s\S]*?)\n \];/);
+ assert.ok(plan,'complete verification plan must be discoverable');
+ const count=[...plan[1].matchAll(/\{id:'/g)].length;
+ assert.equal(count,24);
+ assert.ok(infrastructure.includes('combined.stages.length!=='+count));
+ assert.ok(documentation.includes('## The '+count+' required stages'));
+});
+
 test('verification fingerprints public assets and untracked runtime additions while excluding narrative docs',async()=>{
  const root=await mkdtemp(path.join(tmpdir(),'dashboard-verification-source-'));
  try{
   await exec('git',['init','--quiet',root]);await mkdir(path.join(root,'public'));await mkdir(path.join(root,'src'));await mkdir(path.join(root,'docs'));
-  await writeFile(path.join(root,'public/sample.csv'),'fictional,1');await writeFile(path.join(root,'src/page.ts'),'export {};');await writeFile(path.join(root,'docs/note.md'),'review');
-  const before=await sourceFingerprint(root);assert.equal(before.files,2);
+  await writeFile(path.join(root,'public/sample.csv'),'fictional,1');await writeFile(path.join(root,'src/page.ts'),'export {};');await writeFile(path.join(root,'docs/note.md'),'review');await writeFile(path.join(root,'docs/repository-extraction.json'),'{"fixture":1}');
+  const before=await sourceFingerprint(root);assert.equal(before.files,3);
   await writeFile(path.join(root,'public/sample.csv'),'fictional,2');const changed=await sourceFingerprint(root);assert.notEqual(changed.sha256,before.sha256);
   await writeFile(path.join(root,'docs/note.md'),'updated review');assert.deepEqual(await sourceFingerprint(root),changed);
-  await writeFile(path.join(root,'public/new.csv'),'new fictional asset');const addition=await sourceFingerprint(root);assert.equal(addition.files,3);assert.notEqual(addition.sha256,changed.sha256);
+  await writeFile(path.join(root,'docs/repository-extraction.json'),'{"fixture":2}');const manifestChange=await sourceFingerprint(root);assert.notEqual(manifestChange.sha256,changed.sha256);assert.equal(manifestChange.files,3);
+  await writeFile(path.join(root,'public/new.csv'),'new fictional asset');const addition=await sourceFingerprint(root);assert.equal(addition.files,4);assert.notEqual(addition.sha256,manifestChange.sha256);
  }finally{await rm(root,{recursive:true,force:true});}
 });
