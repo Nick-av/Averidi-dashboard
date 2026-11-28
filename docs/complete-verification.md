@@ -50,8 +50,6 @@ All required stages must pass in the same run. A nonzero command, missing/zero/i
 
 The runner records a SHA-256 fingerprint over the tested application, scripts, tests, schema/migrations, contracts, package/lockfile and CI configuration, and checks it again before declaring success. Generated `.next`, private storage and reports are excluded. A changing source tree cannot produce a passing report.
 
-Each summary stores the exact sorted `source.paths` inventory alongside `source.files` and `source.sha256`. The final check recomputes the fingerprint and compares its digest with the initial snapshot; a changed digest fails the run. Historical fingerprints in `docs/architecture-completion-progress.md` are point-in-time records, not a fixed file-count target: the recorded 606-file fingerprint belongs to its October 26 source snapshot and must not be compared as though it described later revisions. The selected-file count is expected to grow or shrink as the selected source tree changes; use the path inventory in the run's summary to explain any difference. Untracked, non-ignored files in the selected source areas are included deliberately, so the report describes the actual verification workspace rather than only the last commit.
-
 ## Quality coverage from Word section 18
 
 | Quality area | Executable evidence |
