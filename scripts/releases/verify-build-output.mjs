@@ -18,7 +18,7 @@ export async function verifyNextBuildOutput(folder){
   const appPaths=JSON.parse(await readFile(path.join(folder,'.next/server/app-paths-manifest.json'),'utf8'));
   if(required.config?.basePath!== '/dashboard/app'||routes.basePath!== '/dashboard/app')throw Error();
   const health=appPaths['/api/health/ready/route'];
-  if(typeof health!=='string'||health.replaceAll('\\\\','/').replace(/^\\/+/, '')!=='app/api/health/ready/route.js')throw Error();
+  if(health!=='app/api/health/ready/route.js')throw Error();
   return {buildId,basePath:'/dashboard/app',readinessRoute:true};
  }catch{throw Error('RELEASE_BUILD_OUTPUT_INCOMPLETE');}
 }
