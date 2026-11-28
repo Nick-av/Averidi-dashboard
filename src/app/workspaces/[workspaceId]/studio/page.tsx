@@ -455,9 +455,13 @@ export default function DashboardStudioPage() {
   },[newDashboardId,loading,loadError,view?.id]);
   function selectDashboard(next:string){
     if(saving)return;
-    if(selected&&(dirtyIds.includes(selected)||layoutDirty)&&!window.confirm("Discard unsaved changes to this dashboard?"))return;
-    setDirtyIds(ids=>ids.filter(id=>id!==selected));
-    setMessage("");setLayoutDirty(false);setSelected(next);
+    const hasUnsaved=!!selected&&(dirtyIds.includes(selected)||layoutDirty);
+    if(hasUnsaved&&!window.confirm("Discard unsaved changes to this dashboard?"))return;
+    if(hasUnsaved){
+      dirtyRef.current=dirtyRef.current.filter(id=>id!==selected);setDirtyIds(dirtyRef.current);
+      setLayoutResetKey(key=>key+1);setReloadKey(key=>key+1);
+    }
+    setMessage("");setLayoutDirty(false);setDashboardMode('view');setSelected(next);
   }
   async function saveChanges() {
     if(!view||!canManageDashboard||view.canEdit===false||saveInFlight.current||saving||loading||loadError)return;
