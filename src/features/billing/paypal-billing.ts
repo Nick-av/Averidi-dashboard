@@ -141,7 +141,14 @@ export async function startCustomerPaypalCheckout(actor:Actor,workspaceId:string
  },txOptions);
 }
 export async function refreshPaypalBilling(actor:Actor,workspaceId:string,transport:PayPalTransport=paypalTransport){
- const config=settings();
+ const pendingBefore=await db.dashboardCheckoutAttempt.findUnique({where:{workspaceId_activeKey:{workspaceId,activeKey:'ACTIVE'}}});
+ const bindingBefore=await db.dashboardBillingBinding.findUnique({where:{workspaceId},include:{customer:true}});
+ if(pendingBefore?.provider!=='PAYPAL'&&bindingBefore?.customer.provider!=='PAYPAL')return null;
+ settings();
+ if(pendingBefore?.provider==='PAYPAL'&&!pendingBefore.externalSessionId){
+  const req=requestData(pendingBefore);
+  return startCustomerPaypalCheckout(actor,workspaceId,{planCode:req.planCode,discountCode:req.discountCode??undefined},transport);
+ }
  return db.$transaction(async tx=>{
   await billingLock(tx,workspaceId);await owner(tx,actor,workspaceId);
   const binding=await tx.dashboardBillingBinding.findUnique({where:{workspaceId},include:{customer:true}});
@@ -158,6 +165,26 @@ export async function refreshPaypalBilling(actor:Actor,workspaceId:string,transp
   if(!attemptForSub)throw Error('BILLING_BINDING_NOT_FOUND');
   await reconcileSubscription(tx,workspaceId,attemptForSub,remote,transport);
   return {status:'REFRESHED',url:null};
+ },txOptions);
+}
+export async function cancelCustomerPaypalCheckout(actor:Actor,workspaceId:string,transport:PayPalTransport=paypalTransport){
+ settings();
+ return db.$transaction(async tx=>{
+  await billingLock(tx,workspaceId);await owner(tx,actor,workspaceId);
+  const attempt=await tx.dashboardCheckoutAttempt.findUnique({where:{workspaceId_activeKey:{workspaceId,activeKey:'ACTIVE'}}});
+  if(!attempt||attempt.provider!=='PAYPAL')return {status:'EXPIRED',url:null};
+  if(!attempt.externalSessionId){
+   await tx.dashboardCheckoutAttempt.update({where:{id:attempt.id},data:{status:'EXPIRED',activeKey:null}});
+   return {status:'EXPIRED',url:null};
+  }
+  let remote=await retrieveSubscription(attempt.externalSessionId,transport);
+  if(!['CANCELLED','EXPIRED'].includes(remote.status)){
+   await transport('POST','/v1/billing/subscriptions/'+attempt.externalSessionId+'/cancel',{reason:'Customer cancelled pending checkout'},'dashboard-paypal-cancel-pending-'+attempt.id);
+   remote=await retrieveSubscription(attempt.externalSessionId,transport);
+  }
+  await reconcileSubscription(tx,workspaceId,{...attempt,externalSessionId:attempt.externalSessionId},remote,transport);
+  await tx.dashboardCheckoutAttempt.updateMany({where:{id:attempt.id},data:{status:'EXPIRED',activeKey:null}});
+  return {status:'EXPIRED',url:null};
  },txOptions);
 }
 export async function cancelPaypalSubscription(actor:Actor,workspaceId:string,transport:PayPalTransport=paypalTransport){
