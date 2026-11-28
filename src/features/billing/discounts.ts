@@ -35,7 +35,7 @@ export async function saveBillingDiscount(input:unknown,actor:{issuer:string;sub
   promotionCodeId=promotion.data.id;
  }else if(row.active!==value.active){
   const promotion=stripePromotionSnapshot.safeParse(await transport('POST','/promotion_codes/'+promotionCodeId,{active:'false'},'dashboard-discount-state:'+row.id+'-inactive'));
-  if(!promotion.success||promotion.data.id!==promotionCodeId||promotion.data.code!==value.code||(typeof promotion.data.coupon==='string'?promotion.data.coupon:promotion.data.coupon.id)!==couponId||promotion.data.active!==false)throw Error('BILLING_PROVIDER_UNAVAILABLE');
+  if(!promotion.success||promotion.data.id!==promotionCodeId||promotion.data.code!==value.code||(typeof promotion.data.promotion.coupon==='string'?promotion.data.promotion.coupon:promotion.data.promotion.coupon.id)!==couponId||promotion.data.active!==false)throw Error('BILLING_PROVIDER_UNAVAILABLE');
  }
  return db.$transaction(async tx=>{
   await setAuditActor(tx,actor,'APPLICATION');
