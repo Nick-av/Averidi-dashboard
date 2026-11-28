@@ -983,7 +983,7 @@ model DashboardBillingCustomer {
   invoiceRecords     DashboardInvoice[]
   binding DashboardBillingBinding?
 
-  @@unique([provider, externalCustomerId])
+  @@unique([provider, externalCustomerId, workspaceId], map: "DashboardBillingCustomer_provider_customer_workspace_key")
   @@unique([workspaceId, provider])
   @@unique([id, workspaceId])
 }
