@@ -21,7 +21,7 @@ export default function BillingActions({workspaceId,onChange}:{workspaceId:strin
  useEffect(()=>{
   const url=new URL(window.location.href),paypalReturn=url.searchParams.get('paypal');
   if(!paypalReturn)return;
-  url.searchParams.delete('paypal');window.history.replaceState({},'',url.toString());
+  for(const key of ['paypal','subscription_id','ba_token','token'])url.searchParams.delete(key);window.history.replaceState({},'',url.toString());
   void (async()=>{
    setBusy(true);setError('');
    try{if(paypalReturn==='cancelled'){await dashboardRequest(base+'/paypal/checkout',{method:'DELETE',body:'{}'});setNotice('PayPal checkout was cancelled.');}else{await dashboardRequest(base+'/refresh',{method:'POST',body:'{}'});setNotice('Returned from PayPal. Subscription status has been refreshed from the provider.');}resource.reload();onChange();}
