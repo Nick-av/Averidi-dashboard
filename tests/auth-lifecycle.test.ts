@@ -39,7 +39,7 @@ test('password hashes use hardened scrypt and transparently upgrade existing acc
  assert.equal(await verifyPassword(password,legacy),true);
  assert.equal(passwordHashNeedsUpgrade(legacy),true);
  const upgraded=await hashPassword(password);
- assert.match(upgraded,/^scrypt\\$65536\\$8\\$1\\$/);
+ assert.match(upgraded,/^scrypt\$65536\$8\$1\$/);
  assert.equal(passwordHashNeedsUpgrade(upgraded),false);
  assert.equal(await verifyPassword(password,upgraded),true);
  assert.equal(await verifyPassword('incorrect',upgraded),false);
