@@ -199,6 +199,7 @@ export async function cancelCustomerPaypalCheckout(actor:Actor,workspaceId:strin
    await transport('POST','/v1/billing/subscriptions/'+attempt.externalSessionId+'/cancel',{reason:'Customer cancelled pending checkout'},createHash('sha256').update('paypal-cancel-pending:'+attempt.id).digest('hex').slice(0,36));
    remote=await retrieveSubscription(attempt.externalSessionId,transport);
   }
+  if(!['CANCELLED','EXPIRED'].includes(remote.status))throw Error('BILLING_PROVIDER_UNAVAILABLE');
   await reconcileSubscription(tx,workspaceId,{...attempt,externalSessionId:attempt.externalSessionId},remote,transport);
   await tx.dashboardCheckoutAttempt.updateMany({where:{id:attempt.id},data:{status:'EXPIRED',activeKey:null}});
   return {status:'EXPIRED',url:null};
@@ -216,6 +217,7 @@ export async function cancelPaypalSubscription(actor:Actor,workspaceId:string,tr
    if(!result||typeof result!=='object')throw Error('BILLING_PROVIDER_UNAVAILABLE');
    remote=await retrieveSubscription(binding.externalSubscriptionId,transport);
   }
+  if(!['CANCELLED','EXPIRED'].includes(remote.status))throw Error('BILLING_PROVIDER_UNAVAILABLE');
   const attempt=await tx.dashboardCheckoutAttempt.findFirst({where:{workspaceId,provider:'PAYPAL',externalSessionId:binding.externalSubscriptionId},include:{plan:true}});
   if(!attempt)throw Error('BILLING_BINDING_NOT_FOUND');
   await reconcileSubscription(tx,workspaceId,attempt,remote,transport);
