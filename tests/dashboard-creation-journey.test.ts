@@ -16,7 +16,7 @@ test('all dashboard types share the same six-step creation journey',()=>{
 test('Marketing, Finance and Operations use the shared Studio preparation and confirmation flow',()=>{
  const studio=read('../src/app/workspaces/[workspaceId]/studio/page.tsx');
  assert.doesNotMatch(studio,/AutoSetup|AUTO_SETUP/);
- assert.match(studio,/DatasetAnalysis preferredTemplate=\{studioSection==='create'\?selectedTemplate:null\}/);
+ assert.match(studio,/DatasetAnalysis preferredTemplate=\{selectedTemplate\}/);
  assert.match(studio,/saveFieldConfirmations/);
  assert.match(studio,/saveMetricRules/);
  assert.match(studio,/studioSection==='data'&&selectedTemplate/);
