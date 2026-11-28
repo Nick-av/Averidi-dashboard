@@ -17,48 +17,18 @@ export function hostedBillingUrl(value:string,host:'checkout.stripe.com'|'billin
  let url:URL;try{url=new URL(value);}catch{throw Error('INVALID_BILLING_SNAPSHOT');}
  if(url.protocol!=='https:'||url.hostname!==host||url.port||url.username||url.password)throw Error('INVALID_BILLING_SNAPSHOT');return url.toString();
 }
-/** The existing dedicated billing account and pinned API version; never accepts arbitrary origins. */
+/** Dedicated Stripe account transport. Paths and idempotency keys are allow-listed. */
 export const selfServiceStripeTransport:SelfServiceTransport=async(method,path,fields,key)=>{
  const session='cs_(?:test|live)_[A-Za-z0-9]{1,200}';
- const read=new RegExp('^/(?:prices/price_[A-Za-z0-9]{1,100}|promotion_codes/promo_[A-Za-z0-9]{1,100}|billing_portal/configurations/bpc_[A-Za-z0-9]{1,100}|checkout/sessions/'+session+'\\?expand\\[\\]=line_items)
- const write=new RegExp('^/(?:coupons|promotion_codes|promotion_codes/promo_[A-Za-z0-9]{1,100}|checkout/sessions|checkout/sessions/'+session+'/expire|billing_portal/sessions)
+ const read=new RegExp('^/(?:prices/price_[A-Za-z0-9]{1,100}|promotion_codes/promo_[A-Za-z0-9]{1,100}|billing_portal/configurations/bpc_[A-Za-z0-9]{1,100}|checkout/sessions/'+session+'\\?expand\\[\\]=line_items)$');
+ const write=new RegExp('^/(?:coupons|promotion_codes|promotion_codes/promo_[A-Za-z0-9]{1,100}|checkout/sessions|checkout/sessions/'+session+'/expire|billing_portal/sessions)$');
  if(method==='GET'?!read.test(path)||fields!==undefined||key!==undefined:!write.test(path)||!fields||!key||!/^dashboard-[a-z-]+:[A-Za-z0-9-]{10,100}$/.test(key))throw Error('INVALID_BILLING_RESOURCE');
  const config=billingConfig();
  try{
   const response=await fetch('https://api.stripe.com/v1'+path,{method,headers:{Authorization:'Bearer '+config.key,'Stripe-Version':stripeVersion,...(method==='POST'?{'Content-Type':'application/x-www-form-urlencoded','Idempotency-Key':key!}:{})},...(method==='POST'?{body:new URLSearchParams(fields)}:{}),redirect:'error',signal:AbortSignal.timeout(5000),cache:'no-store'});
-  if(!response.ok)throw Error('BILLING_PROVIDER_UNAVAILABLE');const reader=response.body?.getReader();if(!reader)throw Error('BILLING_PROVIDER_UNAVAILABLE');const parts:Uint8Array[]=[];let size=0;
-  try{for(;;){const part=await reader.read();if(part.done)break;size+=part.value.length;if(size>1024*1024){await reader.cancel();throw Error('BILLING_PROVIDER_UNAVAILABLE');}parts.push(part.value);}}finally{reader.releaseLock();}
-  return JSON.parse(Buffer.concat(parts).toString('utf8')) as unknown;
- }catch{throw Error('BILLING_PROVIDER_UNAVAILABLE');}
-};
-);
- const write=new RegExp('^/(?:checkout/sessions|checkout/sessions/'+session+'/expire|billing_portal/sessions)$');
- if(method==='GET'?!read.test(path)||fields!==undefined||key!==undefined:!write.test(path)||!fields||!key||!/^dashboard-[a-z]+:[A-Za-z0-9-]{10,100}$/.test(key))throw Error('INVALID_BILLING_RESOURCE');
- const config=billingConfig();
- try{
-  const response=await fetch('https://api.stripe.com/v1'+path,{method,headers:{Authorization:'Bearer '+config.key,'Stripe-Version':stripeVersion,...(method==='POST'?{'Content-Type':'application/x-www-form-urlencoded','Idempotency-Key':key!}:{})},...(method==='POST'?{body:new URLSearchParams(fields)}:{}),redirect:'error',signal:AbortSignal.timeout(5000),cache:'no-store'});
-  if(!response.ok)throw Error('BILLING_PROVIDER_UNAVAILABLE');const reader=response.body?.getReader();if(!reader)throw Error('BILLING_PROVIDER_UNAVAILABLE');const parts:Uint8Array[]=[];let size=0;
-  try{for(;;){const part=await reader.read();if(part.done)break;size+=part.value.length;if(size>1024*1024){await reader.cancel();throw Error('BILLING_PROVIDER_UNAVAILABLE');}parts.push(part.value);}}finally{reader.releaseLock();}
-  return JSON.parse(Buffer.concat(parts).toString('utf8')) as unknown;
- }catch{throw Error('BILLING_PROVIDER_UNAVAILABLE');}
-};
-);
- if(method==='GET'?!read.test(path)||fields!==undefined||key!==undefined:!write.test(path)||!fields||!key||!/^dashboard-[a-z]+:[A-Za-z0-9-]{10,100}$/.test(key))throw Error('INVALID_BILLING_RESOURCE');
- const config=billingConfig();
- try{
-  const response=await fetch('https://api.stripe.com/v1'+path,{method,headers:{Authorization:'Bearer '+config.key,'Stripe-Version':stripeVersion,...(method==='POST'?{'Content-Type':'application/x-www-form-urlencoded','Idempotency-Key':key!}:{})},...(method==='POST'?{body:new URLSearchParams(fields)}:{}),redirect:'error',signal:AbortSignal.timeout(5000),cache:'no-store'});
-  if(!response.ok)throw Error('BILLING_PROVIDER_UNAVAILABLE');const reader=response.body?.getReader();if(!reader)throw Error('BILLING_PROVIDER_UNAVAILABLE');const parts:Uint8Array[]=[];let size=0;
-  try{for(;;){const part=await reader.read();if(part.done)break;size+=part.value.length;if(size>1024*1024){await reader.cancel();throw Error('BILLING_PROVIDER_UNAVAILABLE');}parts.push(part.value);}}finally{reader.releaseLock();}
-  return JSON.parse(Buffer.concat(parts).toString('utf8')) as unknown;
- }catch{throw Error('BILLING_PROVIDER_UNAVAILABLE');}
-};
-);
- const write=new RegExp('^/(?:checkout/sessions|checkout/sessions/'+session+'/expire|billing_portal/sessions)$');
- if(method==='GET'?!read.test(path)||fields!==undefined||key!==undefined:!write.test(path)||!fields||!key||!/^dashboard-[a-z]+:[A-Za-z0-9-]{10,100}$/.test(key))throw Error('INVALID_BILLING_RESOURCE');
- const config=billingConfig();
- try{
-  const response=await fetch('https://api.stripe.com/v1'+path,{method,headers:{Authorization:'Bearer '+config.key,'Stripe-Version':stripeVersion,...(method==='POST'?{'Content-Type':'application/x-www-form-urlencoded','Idempotency-Key':key!}:{})},...(method==='POST'?{body:new URLSearchParams(fields)}:{}),redirect:'error',signal:AbortSignal.timeout(5000),cache:'no-store'});
-  if(!response.ok)throw Error('BILLING_PROVIDER_UNAVAILABLE');const reader=response.body?.getReader();if(!reader)throw Error('BILLING_PROVIDER_UNAVAILABLE');const parts:Uint8Array[]=[];let size=0;
+  if(!response.ok)throw Error('BILLING_PROVIDER_UNAVAILABLE');
+  const reader=response.body?.getReader();if(!reader)throw Error('BILLING_PROVIDER_UNAVAILABLE');
+  const parts:Uint8Array[]=[];let size=0;
   try{for(;;){const part=await reader.read();if(part.done)break;size+=part.value.length;if(size>1024*1024){await reader.cancel();throw Error('BILLING_PROVIDER_UNAVAILABLE');}parts.push(part.value);}}finally{reader.releaseLock();}
   return JSON.parse(Buffer.concat(parts).toString('utf8')) as unknown;
  }catch{throw Error('BILLING_PROVIDER_UNAVAILABLE');}
