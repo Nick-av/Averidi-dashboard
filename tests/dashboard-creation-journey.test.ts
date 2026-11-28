@@ -19,6 +19,9 @@ test('Marketing, Finance and Operations use the shared Studio preparation and co
  assert.match(studio,/DatasetAnalysis preferredTemplate=\{studioSection==='create'\?selectedTemplate:null\}/);
  assert.match(studio,/saveFieldConfirmations/);
  assert.match(studio,/saveMetricRules/);
+ assert.match(studio,/studioSection==='data'&&selectedTemplate/);
+ assert.match(studio,/preferredTemplate=\{selectedTemplate\}/);
+ assert.match(studio,/Continue to add data/);
 });
 
 test('Studio opens at objective selection and presents the steps in customer order',()=>{

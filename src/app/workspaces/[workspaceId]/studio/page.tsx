@@ -500,7 +500,7 @@ export default function DashboardStudioPage() {
   if((selectedTemplate as string|null)==='SALES')return <SalesSetup workspaceId={workspaceId} onExit={()=>{setSelectedTemplate(null);const url=new URL(window.location.href);url.searchParams.delete('sales');window.history.replaceState(null,'',url);openSection('create');}}/>;
   const journeyDataset=datasets.find(dataset=>dataset.id===selectedDataset);
   const missingMeanings=!!journeyDataset&&(journeyDataset.suggestedMappings??[]).some(mapping=>!journeyDataset.confirmedMappings.some(confirmed=>confirmed.sourceField===mapping.sourceField));
-  const journeyStep=!showSetup?5:!selectedTemplate?0:uploadBusy||!!processingUpload||!!uploadFile?2:!selectedDataset?1:journeyDataset?.status!=='READY'?2:journeyDataset.metricConfirmationRequired||missingMeanings?3:journeyDataset.analysisStatus==='READY'?4:3;
+  const journeyStep=!showSetup?5:studioSection==='create'||!selectedTemplate?0:uploadBusy||!!processingUpload||!!uploadFile?2:!selectedDataset?1:journeyDataset?.status!=='READY'?2:journeyDataset?.metricConfirmationRequired||missingMeanings?3:journeyDataset?.analysisStatus==='READY'?4:3;
   const journeyObjective=DASHBOARD_TEMPLATES.find(template=>template.key===selectedTemplate)?.name;
   return <main style={{maxWidth:1080,margin:"0 auto",padding:"32px 20px",fontFamily:"system-ui,sans-serif"}}>
     <header className="av-studio-header" style={{gap:16}}>
@@ -525,7 +525,8 @@ export default function DashboardStudioPage() {
       {selectedTemplate?<p role="status">Selected: {DASHBOARD_TEMPLATES.find(t=>t.key===selectedTemplate)?.name}. Add your data below to continue.</p>:null}
     </section>
     </>:null}
-    {selectedTemplate?<>
+    {studioSection==='create'&&selectedTemplate?<p style={{marginTop:16}}><button type="button" className="av-button-primary" onClick={()=>openSection('data')}>Continue to add data</button></p>:null}
+    {studioSection==='data'&&selectedTemplate?<>
     <section id="workspace-data" tabIndex={-1} aria-label="Workspace datasets" style={{margin:"20px 0",padding:16,border:"1px solid #ccd4de",borderRadius:10}}>
       <h2>Your business data</h2>
       {!canUpload?<p role="status">Your workspace role does not allow uploads. Ask a workspace owner or an editor with data access to upload this file.</p>:null}
@@ -670,7 +671,7 @@ export default function DashboardStudioPage() {
         <button type="button" disabled={!canAnalyze||confirmingFields||!datasetForReview?.latestVersionId} onClick={saveFieldConfirmations}>{confirmingFields?"Saving field choices…":"Save confirmed field meanings"}</button>
         {confirmationMessage?<p role="status">{confirmationMessage}</p>:null}
       </details>:null}
-      {datasetForReview?.latestVersionId?<DatasetAnalysis preferredTemplate={studioSection==='create'?selectedTemplate:null} onChooseTemplate={()=>openSection('create')} onProgress={updateOnboarding} key={datasetForReview.id+datasetForReview.latestVersionId} workspaceId={workspaceId} datasetId={datasetForReview.id} versionId={datasetForReview.latestVersionId} reloadKey={reloadKey} onCreated={id=>{setDashboardReadyMessage("");setNewDashboardId(id);setSelected(id);openSection('view');setReloadKey(k=>k+1);}}/>:null}
+      {datasetForReview?.latestVersionId?<DatasetAnalysis preferredTemplate={selectedTemplate} onChooseTemplate={()=>openSection('create')} onProgress={updateOnboarding} key={datasetForReview.id+datasetForReview.latestVersionId} workspaceId={workspaceId} datasetId={datasetForReview.id} versionId={datasetForReview.latestVersionId} reloadKey={reloadKey} onCreated={id=>{setDashboardReadyMessage("");setNewDashboardId(id);setSelected(id);openSection('view');setReloadKey(k=>k+1);}}/>:null}
     </section>
     </>:<p role="status">Choose a dashboard type above so we can prepare your file correctly.</p>}
     </section>:null}
