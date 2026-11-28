@@ -40,7 +40,7 @@ test('PayPal subscription checkout applies the admin discount and reconciles ver
   await db.dashboardBillingDiscount.create({data:{code:discountCode,percentageOff:10,active:true}});
   const checkout=await startCustomerPaypalCheckout(actor,workspace.id,{planCode,discountCode},transport);
   assert.equal(checkout.status,'OPEN');assert.equal(checkout.url,'https://www.sandbox.paypal.com/webapps/billing/subscriptions?ba_token=fixture');
-  const planOverride=requestBody?.plan as {billing_cycles:{sequence:number;pricing_scheme:{fixed_price:{value:string;currency_code:string}}}[]};
+  const planOverride=requestBody?.plan as {billing_cycles:{sequence:number;total_cycles:number;pricing_scheme:{fixed_price:{value:string;currency_code:string}}}[]};
   assert.equal(planOverride.billing_cycles[0].sequence,1);
   assert.deepEqual(planOverride.billing_cycles[0].pricing_scheme.fixed_price,{value:'10.55',currency_code:'USD'});
   assert.equal(await db.dashboardCheckoutAttempt.count({where:{workspaceId:workspace.id,provider:'PAYPAL',activeKey:'ACTIVE'}}),1);
