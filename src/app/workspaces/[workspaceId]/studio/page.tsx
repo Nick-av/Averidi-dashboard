@@ -71,6 +71,7 @@ export default function DashboardStudioPage() {
   const [layoutResetKey,setLayoutResetKey]=useState(0);
   const [layoutDirty,setLayoutDirty]=useState(false);
   const updateLayoutDirty=useCallback((dirty:boolean)=>setLayoutDirty(dirty),[]);
+  const registerLayoutSave=useCallback((save:(()=>Promise<boolean>)|null)=>{layoutSaveRef.current=save;},[]);
   const [onboardingAnalysis,setOnboardingAnalysis]=useState<OnboardingAnalysis>(null);
   const updateOnboarding=useCallback((value:OnboardingAnalysis)=>setOnboardingAnalysis(value),[]);
   const params=useParams<{workspaceId:string}>();
@@ -105,6 +106,8 @@ export default function DashboardStudioPage() {
   const [selectedDataset,setSelectedDataset]=useState("");
   const [selectedTemplate,setSelectedTemplate]=useState<DashboardTemplateKey|null>(null);
   const [studioSection,setStudioSection]=useState<'data'|'create'|'view'>('create');
+  const [dashboardMode,setDashboardMode]=useState<'view'|'edit'>('view');
+  const layoutSaveRef=useRef<null|(()=>Promise<boolean>)>(null);
   const showSetup=studioSection!=='view';
   function openSection(section:'data'|'create'|'view'){
     setStudioSection(section);
@@ -140,6 +143,8 @@ export default function DashboardStudioPage() {
   const saveInFlight=useRef(false),latestViews=useRef<View[]>([]);latestViews.current=views;
   const [dirtyIds,setDirtyIds]=useState<string[]>([]);
   const dirtyRef=useRef(dirtyIds);dirtyRef.current=dirtyIds;
+  useEffect(()=>setDashboardMode('view'),[selected]);
+  useEffect(()=>{const hasUnsaved=!!selected&&dirtyIds.includes(selected)||layoutDirty;if(!hasUnsaved)return;const warn=(event:BeforeUnloadEvent)=>{event.preventDefault();event.returnValue='';};window.addEventListener('beforeunload',warn);return()=>window.removeEventListener('beforeunload',warn);},[selected,dirtyIds,layoutDirty]);
   const [reloadKey,setReloadKey]=useState(0);
   const workspaceApi=`/dashboard/app/api/workspaces/${encodeURIComponent(workspaceId)}`;
   const base=`${workspaceApi}/views`;
@@ -436,7 +441,7 @@ export default function DashboardStudioPage() {
   function reloadDashboards(){
     if(saving)return;
     if((dirtyIds.length||layoutDirty)&&!window.confirm("Discard unsaved changes and reload dashboards?"))return;
-    setAutosavePaused(false);setLayoutResetKey(n=>n+1);setDirtyIds([]);setMessage("");setLoadError(false);setLoading(true);setReloadKey(key=>key+1);
+    dirtyRef.current=[];setAutosavePaused(false);setLayoutResetKey(n=>n+1);setDirtyIds([]);setLayoutDirty(false);setMessage("");setLoadError(false);setLoading(true);setReloadKey(key=>key+1);
   }
   // Only navigate after the newly generated dashboard has actually loaded.
   // Prevent scrolling to stale content or interrupting ordinary dashboard changes.
@@ -455,34 +460,42 @@ export default function DashboardStudioPage() {
     setDirtyIds(ids=>ids.filter(id=>id!==selected));
     setAutosavePaused(false);setMessage("");setLayoutDirty(false);setSelected(next);
   }
-  async function saveChanges(automatic:unknown=false) {
-    if(!view||view.canEdit===false||saveInFlight.current||saving||loading||loadError||automatic===true&&autosavePaused)return;
-    if(!view.definition.name.trim()||view.definition.widgets.some(widget=>!widget.title.trim())){
+  async function saveChanges() {
+    if(!view||view.canEdit===false||saveInFlight.current||saving||loading||loadError)return;
+    const hasDefinitionChanges=dirtyIds.includes(view.id),hasLayoutChanges=layoutDirty;
+    if(!hasDefinitionChanges&&!hasLayoutChanges)return;
+    if(hasDefinitionChanges&&(!view.definition.name.trim()||view.definition.widgets.some(widget=>!widget.title.trim()))){
       setMessage("Dashboard and widget names cannot be empty.");return;
     }
-    const snapshot=JSON.stringify(view.definition);saveInFlight.current=true;setAutosavePaused(false);
-    setSaving(true);setMessage("");
+    saveInFlight.current=true;setAutosavePaused(false);setSaving(true);setMessage("");
     try{
-      const response=await dashboardAuthenticatedFetch(`${base}/${encodeURIComponent(view.id)}`,{
-        method:"PATCH",credentials:"same-origin",
-        headers:{"Content-Type":"application/json"},
-        body:JSON.stringify({definition:view.definition,expectedUpdatedAt:view.updatedAt}),
-      });
-      if(!response.ok) throw new Error(response.status===401?"Please sign in before saving.":response.status===403?"You do not have edit permission.":response.status===402?"An active Dashboard subscription is required.":response.status===409?"This dashboard was changed in another session. Reload it before editing again.":response.status===400?"The dashboard contains an invalid name or widget configuration.":"Unable to save changes.");
-      const saved:{updatedAt:string|null}=await response.json();
-      if(!saved.updatedAt)throw new Error("Save confirmation did not include a revision. Reload before editing further.");
-      setViews(existing=>existing.map(x=>x.id===view.id?{...x,updatedAt:saved.updatedAt!}:x));
-      if(JSON.stringify(latestViews.current.find(v=>v.id===view.id)?.definition)===snapshot)setDirtyIds(ids=>ids.filter(id=>id!==view.id));
+      if(hasLayoutChanges){
+        if(!layoutSaveRef.current)throw new Error("The layout editor is not ready. Reopen Edit mode and try again.");
+        const layoutSaved=await layoutSaveRef.current();
+        if(!layoutSaved)throw new Error("The layout could not be saved. Review the layout message and try again.");
+      }
+      if(hasDefinitionChanges){
+        const current=latestViews.current.find(item=>item.id===view.id)??view;
+        const snapshot=JSON.stringify(current.definition);
+        const response=await dashboardAuthenticatedFetch(`${base}/${encodeURIComponent(view.id)}`,{
+          method:"PATCH",credentials:"same-origin",
+          headers:{"Content-Type":"application/json"},
+          body:JSON.stringify({definition:current.definition,expectedUpdatedAt:current.updatedAt}),
+        });
+        if(!response.ok)throw new Error(response.status===401?"Please sign in before saving.":response.status===403?"You do not have edit permission.":response.status===402?"An active Dashboard subscription is required.":response.status===409?"This dashboard was changed in another session. Reload it before editing again.":response.status===400?"The dashboard contains an invalid name or widget configuration.":"Unable to save changes.");
+        const saved:{updatedAt:string|null}=await response.json();
+        if(!saved.updatedAt)throw new Error("Save confirmation did not include a revision. Reload before editing further.");
+        const nextViews=latestViews.current.map(item=>item.id===view.id?{...item,updatedAt:saved.updatedAt!}:item);
+        latestViews.current=nextViews;setViews(nextViews);
+        if(JSON.stringify(latestViews.current.find(item=>item.id===view.id)?.definition)===snapshot){
+          dirtyRef.current=dirtyRef.current.filter(id=>id!==view.id);setDirtyIds(dirtyRef.current);
+        }
+      }
       setMessage("Changes saved.");
-    } catch(error){setAutosavePaused(true);setMessage(error instanceof Error?error.message:"Unable to save changes.");}
+    }catch(error){setAutosavePaused(true);setMessage(error instanceof Error?error.message:"Unable to save changes.");}
     finally{saveInFlight.current=false;setSaving(false);}
   }
-  const autoSaveAction=useRef(saveChanges);autoSaveAction.current=saveChanges;
-  useEffect(()=>{
-    if(!view||!dirtyIds.includes(view.id)||view.canEdit===false||saving||loading||loadError||autosavePaused||!view.definition.name.trim()||view.definition.widgets.some(w=>!w.title.trim()))return;
-    const timer=setTimeout(()=>void autoSaveAction.current(true),900);return()=>clearTimeout(timer);
-  },[view,dirtyIds,saving,loading,loadError,autosavePaused]);
-  function markDirty(){if(selected)setDirtyIds(ids=>ids.includes(selected)?ids:[...ids,selected]);}
+    function markDirty(){if(selected)setDirtyIds(ids=>ids.includes(selected)?ids:[...ids,selected]);}
   function updateName(name:string){
     markDirty();
     setViews(existing=>existing.map(x=>x.id===selected?{...x,name,definition:{...x.definition,name}}:x));
@@ -512,15 +525,38 @@ export default function DashboardStudioPage() {
       return {...x,definition:{...x.definition,widgets:widgets.map((w,order)=>({...w,order}))}};
     }));
   }
+  function switchDashboardMode(next:'view'|'edit'){
+    if(next==='edit'&&view?.canEdit===false)return;
+    if(next==='view'&&view&&(dirtyIds.includes(view.id)||layoutDirty)){
+      if(!window.confirm("Discard unsaved dashboard changes and return to View mode?"))return;
+      dirtyRef.current=dirtyRef.current.filter(id=>id!==view.id);setDirtyIds(dirtyRef.current);
+      setLayoutDirty(false);setLayoutResetKey(key=>key+1);setAutosavePaused(false);setReloadKey(key=>key+1);setMessage("Unsaved changes discarded.");
+    }
+    setDashboardMode(next);
+  }
+  function navigateStudioSection(section:'data'|'create'|'view'){
+    if(dashboardMode==='edit'&&view&&(dirtyIds.includes(view.id)||layoutDirty)){
+      if(!window.confirm("Discard unsaved dashboard changes and leave Edit mode?"))return;
+      dirtyRef.current=dirtyRef.current.filter(id=>id!==view.id);setDirtyIds(dirtyRef.current);
+      setLayoutDirty(false);setLayoutResetKey(key=>key+1);setAutosavePaused(false);setReloadKey(key=>key+1);
+    }
+    setDashboardMode('view');openSection(section);
+  }
+
 
   if((selectedTemplate as string|null)==='SALES')return <SalesSetup workspaceId={workspaceId} onExit={()=>{setSelectedTemplate(null);const url=new URL(window.location.href);url.searchParams.delete('sales');window.history.replaceState(null,'',url);openSection('create');}} onCreated={id=>{setSelectedTemplate(null);const url=new URL(window.location.href);url.searchParams.delete('sales');url.searchParams.delete('auto');window.history.replaceState(null,'',url);setDashboardReadyMessage('');setNewDashboardId(id);setSelected(id);openSection('view');setReloadKey(key=>key+1);}}/>;
   const journeyDataset=datasets.find(dataset=>dataset.id===selectedDataset);
   const missingMeanings=!!journeyDataset&&(journeyDataset.suggestedMappings??[]).some(mapping=>!journeyDataset.confirmedMappings.some(confirmed=>confirmed.sourceField===mapping.sourceField));
   const journeyStep=!showSetup?5:studioSection==='create'||!selectedTemplate?0:uploadBusy||!!processingUpload||!!uploadFile?2:!selectedDataset?1:journeyDataset?.status!=='READY'?2:journeyDataset?.metricConfirmationRequired||missingMeanings?3:journeyDataset?.analysisStatus==='READY'?4:3;
   const journeyObjective=DASHBOARD_TEMPLATES.find(template=>template.key===selectedTemplate)?.name;
-  return <DashboardSetupFrame title={!showSetup&&view?'Edit dashboard':'Dashboard Studio'} description={!showSetup&&view?'Make changes to this dashboard. Changes are saved automatically.':'Upload your data or use data you already added, then choose the dashboard you want.'} currentStep={showSetup?journeyStep:undefined} objective={journeyObjective} actions={!showSetup?<><p role="status" style={{flexBasis:"100%",order:3}}>{autosavePaused?"Autosave paused. Your edits are retained. Review the error, then retry Save changes or reload after a conflict.":saving?"Saving dashboard automatically…":view&&dirtyIds.includes(view.id)?"Changes will save automatically after you pause editing.":"Dashboard changes save automatically."}</p><button type="button" disabled={!view||view.canEdit===false||saving||loading||loadError||!dirtyIds.includes(view.id)} onClick={()=>void saveChanges()}>{saving?"Saving…":"Save changes"}</button></>:null}>
+  return <DashboardSetupFrame title={!showSetup&&view?(dashboardMode==='edit'?'Edit dashboard':'View dashboard'):'Dashboard Studio'} description={!showSetup&&view?(dashboardMode==='edit'?'Customize the dashboard name, widgets and layout. Save your changes when finished.':'Explore your dashboard insights, filters and drilldowns. Switch to Edit mode to customize it.'):'Upload your data or use data you already added, then choose the dashboard you want.'} currentStep={showSetup?journeyStep:undefined} objective={journeyObjective} actions={!showSetup&&view?<div style={{display:'flex',gap:8,alignItems:'center',flexWrap:'wrap',width:'100%'}}>
+    <span role="status" aria-live="polite">{saving?'Saving changes…':message||((dirtyIds.includes(view.id)||layoutDirty)?'Unsaved changes':dashboardMode==='edit'?'Edit mode':'View mode')}</span>
+    <button type="button" aria-pressed={dashboardMode==='view'} onClick={()=>switchDashboardMode('view')}>View mode</button>
+    <button type="button" aria-pressed={dashboardMode==='edit'} disabled={view.canEdit===false} onClick={()=>switchDashboardMode('edit')}>Edit dashboard</button>
+    {dashboardMode==='edit'?<button type="button" disabled={view.canEdit===false||saving||loading||loadError||(!dirtyIds.includes(view.id)&&!layoutDirty)} onClick={()=>void saveChanges()}>{saving?'Saving…':'Save changes'}</button>:null}
+  </div>:null}>
     <nav className="av-studio-tabs" aria-label="Studio actions" style={{display:'flex',gap:8,flexWrap:'wrap'}}>
-      {([['create','Choose objective'],['data','Add data'],['view','View dashboard']] as const).map(([section,label])=><button key={section} type="button" aria-pressed={studioSection===section} onClick={()=>openSection(section)} style={{padding:'11px 18px',borderRadius:9,border:'1px solid #174f76',background:studioSection===section?'#174f76':'#fff',color:studioSection===section?'#fff':'#174f76',fontWeight:700}}>{label}</button>)}
+      {([['create','Choose objective'],['data','Add data'],['view','View dashboard']] as const).map(([section,label])=><button key={section} type="button" aria-pressed={studioSection===section} onClick={()=>navigateStudioSection(section)} style={{padding:'11px 18px',borderRadius:9,border:'1px solid #174f76',background:studioSection===section?'#174f76':'#fff',color:studioSection===section?'#fff':'#174f76',fontWeight:700}}>{label}</button>)}
     </nav>
     {showSetup?<section className="av-studio-setup" aria-label={studioSection==='data'?'Upload and review data':'Dashboard setup'} style={{padding:20,border:'1px solid #d6e1eb',borderRadius:14,background:'#fafcff',marginTop:12}}><h2>{studioSection==='data'?'Add your business data':'Choose your business objective'}</h2>
     <p>{studioSection==='data'?'Add a file or choose data you already uploaded. We’ll review it before using it in a dashboard.':'Choose what you want to understand. Next, add your data, review it and confirm its meaning before generating your dashboard.'}</p>
@@ -696,29 +732,29 @@ export default function DashboardStudioPage() {
     </section>:null}
     {!showSetup&&loading?<section className="av-card" role="status" aria-live="polite"><h2>Opening your dashboard</h2><p>We’re loading its saved metrics and layout.</p></section>:null}
     {!showSetup&&dashboardReadyMessage&&!loading&&!loadError?<p role="status" aria-live="polite" style={{padding:12,background:"#eaf5f0",borderRadius:10}}>{dashboardReadyMessage}</p>:null}
-    {message?<div role="status" aria-live="polite"><p>{message}</p><button type="button" disabled={saving} onClick={reloadDashboards}>Reload dashboards</button></div>:null}
-    {view&&dirtyIds.includes(view.id)?<p role="status">Unsaved changes to this dashboard.</p>:null}
+    {message?<div role="status" aria-live="polite"><p>{message}</p>{message!=="Changes saved."&&message!=="Unsaved changes discarded."?<button type="button" disabled={saving} onClick={reloadDashboards}>Reload dashboards</button>:null}</div>:null}
+    {view&&dashboardMode==='edit'&&(dirtyIds.includes(view.id)||layoutDirty)?<p role="status" aria-live="polite">Unsaved changes to this dashboard. Save changes before leaving Edit mode.</p>:null}
     {!loading&&!loadError&&views.length===0&&!showSetup?<section className="av-card"><h2>No dashboards yet</h2><p>Create your first dashboard to see your business results here.</p><button type="button" onClick={()=>openSection('create')}>Create my first dashboard</button></section>:null}
     {!showSetup&&views.length>0?<label>Dashboard
       <select value={selected??""} disabled={saving||loading||loadError} onChange={e=>selectDashboard(e.target.value)} style={{display:"block",padding:10,margin:"8px 0 20px"}}>
         {views.map(x=><option value={x.id} key={x.id}>{x.name}</option>)}
       </select>
     </label>:null}
-    {!showSetup&&view&&!loadError?<section id="finished-dashboard" tabIndex={-1} aria-label="Your finished dashboard"><div style={{display:'flex',alignItems:'center',justifyContent:'space-between',gap:12,flexWrap:'wrap'}}><h2>{view.definition.name}</h2><a href={'/dashboard/app/workspaces/'+encodeURIComponent(workspaceId)+'/views/'+encodeURIComponent(view.id)} style={{fontWeight:700,color:'#1675ef'}}>Open finished dashboard</a></div><DashboardCanvas readOnly={view.canEdit===false} layoutResetKey={layoutResetKey} onLayoutDirtyChange={updateLayoutDirty} key={view.id} workspaceId={workspaceId} viewId={view.id} updatedAt={view.updatedAt} reloadKey={reloadKey} sourceVersionId={datasets.find(d=>d.id===view.datasetId)?.latestVersionId??null} definition={view.definition} hasUnsavedChanges={dirtyIds.includes(view.id)} onRefreshed={()=>setReloadKey(k=>k+1)} onDefinitionChange={definition=>{markDirty();setViews(rows=>rows.map(row=>row.id===view.id?{...row,definition}:row));}}/></section>:null}
-    {!showSetup&&view&&!loadError&&view.definition.template!=="SALES"?<details aria-label="Dashboard customization" style={{marginTop:22,padding:16,border:"1px solid var(--av-border,#ccd9e5)",borderRadius:12,background:"#fff"}}><summary style={{cursor:"pointer",fontWeight:700}}>Advanced settings — customize dashboard</summary><section aria-label="Dashboard editor" style={{marginTop:18}}>
+    {!showSetup&&view&&!loadError?<section id="finished-dashboard" tabIndex={-1} aria-label="Your finished dashboard"><div style={{display:'flex',alignItems:'center',justifyContent:'space-between',gap:12,flexWrap:'wrap'}}><h2>{view.definition.name}</h2><a href={'/dashboard/app/workspaces/'+encodeURIComponent(workspaceId)+'/views/'+encodeURIComponent(view.id)} style={{fontWeight:700,color:'#1675ef'}}>Open finished dashboard</a></div><DashboardCanvas readOnly={view.canEdit===false} editMode={dashboardMode==='edit'} layoutResetKey={layoutResetKey} onLayoutDirtyChange={updateLayoutDirty} onLayoutSaveReady={registerLayoutSave} key={view.id} workspaceId={workspaceId} viewId={view.id} updatedAt={view.updatedAt} reloadKey={reloadKey} sourceVersionId={datasets.find(d=>d.id===view.datasetId)?.latestVersionId??null} definition={view.definition} onRefreshed={updatedAt=>{if(updatedAt){const next=latestViews.current.map(row=>row.id===view.id?{...row,updatedAt}:row);latestViews.current=next;setViews(next);}setReloadKey(k=>k+1);}} onDefinitionChange={definition=>{markDirty();setViews(rows=>rows.map(row=>row.id===view.id?{...row,definition}:row));}}/></section>:null}
+    {!showSetup&&view&&!loadError&&dashboardMode==='edit'?<section aria-label="Dashboard editor" style={{marginTop:22,padding:16,border:"1px solid var(--av-border,#ccd9e5)",borderRadius:12,background:"#fff"}}>
       <label>Dashboard name
-        <input value={view.definition.name} maxLength={120} disabled={saving||layoutDirty||view.canEdit===false} onChange={e=>updateName(e.target.value)} style={{display:"block",padding:10,minWidth:280,margin:"8px 0 24px"}}/>
+        <input value={view.definition.name} maxLength={120} disabled={saving||view.canEdit===false} onChange={e=>updateName(e.target.value)} style={{display:"block",padding:10,minWidth:280,margin:"8px 0 24px"}}/>
       </label>
-      <h2>Widgets</h2>
-      <p>Rename, show, hide and reorder widgets, then save your changes.</p>
-      <ul style={{padding:0,listStyle:"none",display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(240px,1fr))",gap:12}}>
+      {view.definition.template==='SALES'?<p>Sales uses a dedicated performance dashboard. Its specialized visual arrangement is managed separately; this editor lets you rename the dashboard.</p>:<><h2>Widgets</h2>
+      <p>Rename, show, hide and reorder widgets. Arrange pages and widget positions in the layout controls alongside the dashboard.</p>
+      {view.definition.template!=='SALES'?<ul style={{padding:0,listStyle:"none",display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(240px,1fr))",gap:12}}>
         {[...view.definition.widgets].sort((a,b)=>a.order-b.order).map(widget=><li key={widget.id} style={{border:"1px solid #ccd4de",borderRadius:10,padding:18}}>
-          <label>Widget title <input style={{display:"block",width:"100%",margin:"8px 0"}} maxLength={80} disabled={saving||layoutDirty||view.canEdit===false} value={widget.title} onChange={e=>renameWidget(widget.id,e.target.value)}/></label><p>{widget.metricKey} · {widget.kind}</p>
-          <label><input type="checkbox" checked={widget.visible} disabled={saving||layoutDirty||view.canEdit===false} onChange={()=>toggleWidget(widget.id)}/> Visible</label>
-          <div style={{display:"flex",gap:8,marginTop:12}}><button type="button" aria-label={`Move ${widget.title} up`} disabled={saving||layoutDirty||view.canEdit===false||widget.order===0} onClick={()=>moveWidget(widget.id,-1)}>Up</button><button type="button" aria-label={`Move ${widget.title} down`} disabled={saving||layoutDirty||view.canEdit===false||widget.order===view.definition.widgets.length-1} onClick={()=>moveWidget(widget.id,1)}>Down</button></div>
+          <label>Widget title <input style={{display:"block",width:"100%",margin:"8px 0"}} maxLength={80} disabled={saving||view.canEdit===false} value={widget.title} onChange={e=>renameWidget(widget.id,e.target.value)}/></label><p>{widget.metricKey} · {widget.kind}</p>
+          <label><input type="checkbox" checked={widget.visible} disabled={saving||view.canEdit===false} onChange={()=>toggleWidget(widget.id)}/> Visible</label>
+          <div style={{display:"flex",gap:8,marginTop:12}}><button type="button" aria-label={`Move ${widget.title} up`} disabled={saving||view.canEdit===false||widget.order===0} onClick={()=>moveWidget(widget.id,-1)}>Up</button><button type="button" aria-label={`Move ${widget.title} down`} disabled={saving||view.canEdit===false||widget.order===view.definition.widgets.length-1} onClick={()=>moveWidget(widget.id,1)}>Down</button></div>
         </li>)}
-      </ul>
-    </section></details>:null}
+      </ul>:null}</>}
+    </section>:null}
   </DashboardSetupFrame>;
 }
 

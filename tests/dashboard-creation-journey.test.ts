@@ -112,3 +112,24 @@ test('Sales follows the shared prepare-confirm-validate-generate flow and suppor
  assert.match(sales,/onCreated\(createdId\)/);
  assert.match(studio,/<SalesSetup[^>]*onCreated=\{/);
 });
+
+test('dashboard View and Edit modes separate exploration from customization and save changes explicitly',()=>{
+ const studio=read('../src/app/workspaces/[workspaceId]/studio/page.tsx');
+ const canvas=read('../src/components/studio/DashboardCanvas.tsx');
+ const layout=read('../src/components/studio/DashboardLayoutEditor.tsx');
+ const finished=read('../src/app/workspaces/[workspaceId]/views/[viewId]/page.tsx');
+ assert.match(studio,/useState<'view'|'edit'>\('view'\)/);
+ assert.match(studio,/View mode/);
+ assert.match(studio,/Edit dashboard/);
+ assert.match(studio,/Save changes/);
+ assert.match(studio,/beforeunload/);
+ assert.match(studio,/Discard unsaved dashboard changes/);
+ assert.doesNotMatch(studio,/autoSaveAction/);
+ assert.match(canvas,/{!editMode \? dashboardTools : null}/);
+ assert.match(canvas,/{editMode && canManage && definition\.template !== 'SALES' \? dashboardEditTools : null}/);
+ assert.match(canvas,/onLayoutSaveReady\?\.\(layout\.save\)/);
+ assert.match(layout,/Save your page and widget changes with the main Save changes action/);
+ assert.doesNotMatch(layout,/autoSave\.current\(\)/);
+ assert.match(layout,/onSaved\(saved\.updatedAt\)/);
+ assert.match(finished,/<span className=\{styles\.mode\}>View mode<\/span>/);
+});
