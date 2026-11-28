@@ -69,8 +69,8 @@ export default function AdminBillingPage(){
     <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(220px,1fr))',gap:12,marginBlock:12}}>
      <label style={{display:'grid',gap:5}}>Stripe Price ID<input value={plan.externalPriceId??''} placeholder="price_..." onChange={e=>changePlan(plan.id,{externalPriceId:e.target.value||null})} disabled={busy||!!plan.externalPriceId}/></label>
      <label style={{display:'grid',gap:5}}>PayPal Plan ID<input value={plan.externalPaypalPlanId??''} placeholder="P-..." onChange={e=>changePlan(plan.id,{externalPaypalPlanId:e.target.value||null})} disabled={busy||!!plan.externalPaypalPlanId}/></label>
-     <label style={{display:'grid',gap:5}}>Amount (USD cents)<input type="number" min="0" step="1" value={plan.amountMinor??''} onChange={e=>changePlan(plan.id,{amountMinor:e.target.value===''?null:Number(e.target.value)})} disabled={busy||!!plan.externalPriceId||!!plan.externalPaypalPlanId}/></label>
-     <label style={{display:'grid',gap:5}}>Billing interval<select value={plan.billingInterval??''} onChange={e=>changePlan(plan.id,{billingInterval:e.target.value||null})} disabled={busy||!!plan.externalPriceId||!!plan.externalPaypalPlanId}><option value="">Not set</option><option value="month">Monthly</option><option value="year">Annual</option></select></label>
+     <label style={{display:'grid',gap:5}}>List price (USD cents)<input type="number" value={plan.amountMinor??''} disabled readOnly/></label>
+     <label style={{display:'grid',gap:5}}>Billing interval<input value={plan.billingInterval??''} disabled readOnly/></label>
     </div>
     <p>Currency: {plan.currency??'Not set'} · Quotas: 5 seats, 4 dashboards</p>
     <button type="button" disabled={busy} onClick={()=>void savePlan(plan)}>Save {plan.name}</button>
