@@ -39,6 +39,7 @@ export async function bindBilling(workspaceId:string,input:unknown,actor:AdminAc
   const existing=await tx.dashboardBillingBinding.findUnique({where:{workspaceId},include:{customer:true}});
   if(existing){if(existing.externalSubscriptionId!==value.externalSubscriptionId||existing.customer.externalCustomerId!==value.externalCustomerId)throw Error('BILLING_BINDING_CONFLICT');return existing;}
   if(await tx.dashboardCheckoutAttempt.findUnique({where:{workspaceId_activeKey:{workspaceId,activeKey:'ACTIVE'}}}))throw Error('BILLING_CHECKOUT_IN_PROGRESS');
+  if(await tx.dashboardBillingCustomer.findFirst({where:{provider:'STRIPE',externalCustomerId:value.externalCustomerId,workspaceId:{not:workspaceId}}}))throw Error('BILLING_BINDING_CONFLICT');
   const customer=await tx.dashboardBillingCustomer.upsert({where:{workspaceId_provider:{workspaceId,provider:'STRIPE'}},create:{workspaceId,provider:'STRIPE',externalCustomerId:value.externalCustomerId},update:{}});
   if(customer.externalCustomerId!==value.externalCustomerId)throw Error('BILLING_BINDING_CONFLICT');
   const binding=await tx.dashboardBillingBinding.create({data:{workspaceId,customerId:customer.id,externalSubscriptionId:value.externalSubscriptionId}});
