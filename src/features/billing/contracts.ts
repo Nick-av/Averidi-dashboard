@@ -5,11 +5,11 @@ export const currencies={USD:2,EUR:2,GBP:2,JPY:0,CAD:2,AUD:2,CHF:2,NZD:2,SGD:2,H
 export const planSchema=z.object({
  code:z.string().regex(/^[A-Z][A-Z0-9_]{1,39}$/),name:z.string().trim().min(2).max(100),
  active:z.boolean(),entitlements:z.object({dashboardAccess:z.boolean(),quotas:quotaSchema.optional()}).strict(),
- externalPriceId:z.string().regex(/^price_[a-zA-Z0-9]{1,100}$/).nullable(),
+ externalPriceId:z.string().regex(/^price_[a-zA-Z0-9]{1,100}$/).nullable(),externalPaypalPlanId:z.string().regex(/^P-[A-Z0-9]{5,30}$/).nullable().optional(),
  currency:z.enum(Object.keys(currencies) as [keyof typeof currencies,...(keyof typeof currencies)[]]).nullable(),
  amountMinor:z.number().int().min(0).max(2147483647).nullable(),billingInterval:z.enum(['month','year']).nullable(),
 }).strict().superRefine((v,c)=>{
- const values=[v.externalPriceId,v.currency,v.amountMinor,v.billingInterval];
+ const values=[v.externalPriceId,v.externalPaypalPlanId??null,v.currency,v.amountMinor,v.billingInterval];
  if(values.some(x=>x!==null)&&values.some(x=>x===null))c.addIssue({code:'custom',message:'Price mapping must be complete'});
 });
 export const bindingSchema=z.object({externalCustomerId:z.string().regex(/^cus_[a-zA-Z0-9]{1,100}$/),externalSubscriptionId:z.string().regex(/^sub_[a-zA-Z0-9]{1,100}$/),reason:z.string().trim().min(8).max(500)}).strict();
