@@ -210,7 +210,7 @@ export async function processPaypalWebhook(raw:Buffer,headers:Headers,transport:
  if(process.env.DASHBOARD_BILLING_ENABLED!=='true')throw Error('BILLING_DISABLED');
  if(raw.length>1024*1024)throw Error('INVALID_BILLING_EVENT');
  let parsedEvent:unknown;try{parsedEvent=JSON.parse(raw.toString('utf8'));}catch{throw Error('INVALID_BILLING_EVENT');}
- await verifyPaypalWebhook(parsedEvent,headers,transport);
+ await verifyPaypalWebhook(raw,headers);
  const event=eventSchema.safeParse(parsedEvent);if(!event.success)throw Error('INVALID_BILLING_EVENT');
  const digest=createHash('sha256').update(raw).digest('hex'),eventKey='evt_'+createHash('sha256').update('PAYPAL:'+event.data.id).digest('hex');
  const subscriptionTypes=['BILLING.SUBSCRIPTION.CREATED','BILLING.SUBSCRIPTION.ACTIVATED','BILLING.SUBSCRIPTION.UPDATED','BILLING.SUBSCRIPTION.CANCELLED','BILLING.SUBSCRIPTION.SUSPENDED','BILLING.SUBSCRIPTION.EXPIRED','BILLING.SUBSCRIPTION.PAYMENT.FAILED'];
