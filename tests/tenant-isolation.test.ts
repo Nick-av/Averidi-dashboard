@@ -19,7 +19,7 @@ test("a signed user cannot cross workspace membership, relational or storage bou
  const previous={...process.env},suffix=randomUUID(),issuer="tenant-isolation-fixture",subject="owner-"+suffix;
  const root=await mkdtemp(path.join(tmpdir(),"dashboard-tenant-isolation-"));
  Object.assign(process.env,{DASHBOARD_SESSION_SECRET:"tenant-isolation-test-secret-".repeat(3),DASHBOARD_PUBLIC_ORIGIN:"https://dashboard.test",DASHBOARD_RELEASE_MODE:"GENERAL",DASHBOARD_STORAGE_ROOT:path.join(root,"storage"),DASHBOARD_STORAGE_BACKEND:"local"});
- let user,ownerB,workspaceA,workspaceB;
+ let user:{id:string}|undefined,ownerB:{id:string}|undefined,workspaceA:{id:string}|undefined,workspaceB:{id:string}|undefined;
  try{
   user=await db.dashboardUser.create({data:{externalSubject:issuer+"|"+subject}});
   ownerB=await db.dashboardUser.create({data:{externalSubject:issuer+"|other-"+suffix}});
