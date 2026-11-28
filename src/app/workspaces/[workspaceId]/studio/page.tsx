@@ -370,7 +370,7 @@ export default function DashboardStudioPage() {
   ];
   const ruleChoiceLabels:Record<string,string>={
     ORDER:"One order",ORDER_ITEM:"One product within an order",INVOICE:"One invoice",INVOICE_ITEM:"One item on an invoice",TRANSACTION:"One payment or transaction",CUSTOMER:"One customer",PRODUCT:"One product",DAY:"One day",PERIOD:"One reporting period",RECORD:"One general record",
-    true:"Yes",false:"No",unknown:"I'm not sure",SINGLE:"One currency throughout",MULTI:"More than one currency",UNSPECIFIED:"Currency is not clear yet",
+    "true":"Yes","false":"No","unknown":"I'm not sure",SINGLE:"One currency throughout",MULTI:"More than one currency",UNSPECIFIED:"Currency is not clear yet",
     NET:"After discounts and refunds",GROSS:"Before discounts and refunds",UNKNOWN:"I'm not sure",COGS:"Cost of the products sold",
     ALREADY_EXCLUDED:"Cancelled orders are already left out",EXCLUDE_ROWS:"Cancelled orders are included and should be left out",
     ALREADY_NETTED:"Returned quantities are already taken off",DEDUCT_RETURNED_UNITS:"Returned quantities are included and should be taken off",
