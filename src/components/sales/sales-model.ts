@@ -42,7 +42,7 @@ export function salesInsights(data:SalesDashboardData,locale='en-US'){
   if(!top||!validSalesValue(top.value))continue;
   const share=top.value!/denominator;
   const field=widget.dimensionField??(label==='region'?'region':'customer segment');
-  insights.push({icon,title:`${top.label} accounts for ${new Intl.NumberFormat(locale,{style:'percent',minimumFractionDigits:1,maximumFractionDigits:1}).format(share)} of ${metric.definition.label.toLowerCase()} in records with a ${field}.`,detail:`${formatSalesMetric(top.value,metric,locale)} for ${top.label} ÷ ${formatSalesMetric(denominator,metric,locale)} across all ${records.toLocaleString(locale)} records with a ${field} = ${new Intl.NumberFormat(locale,{style:'percent',minimumFractionDigits:1,maximumFractionDigits:1}).format(share)}. Metric: ${metric.definition.label}. Grouping field: ${field}. Source fields: ${metric.lineage.fields.join(', ')||'confirmed source fields'}.`});
+  insights.push({icon,title:`${top.label} accounts for ${new Intl.NumberFormat(locale,{style:'percent',minimumFractionDigits:1,maximumFractionDigits:1}).format(share)} of ${metric.definition.label.toLowerCase()} in records with a ${field}.`,detail:`Based on ${formatSalesMetric(denominator,metric,locale)} in total ${metric.definition.label.toLowerCase()} across ${records.toLocaleString(locale)} records with a ${field}. Metric: ${metric.definition.label}. Grouping field: ${field}. Source fields: ${metric.lineage.fields.join(', ')||'confirmed source fields'}.`});
  }
  return insights.slice(0,3);
 }

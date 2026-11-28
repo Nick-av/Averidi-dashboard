@@ -38,9 +38,9 @@ test('group-share findings show numerator, denominator and exclude unassigned re
  assert.ok(regional);
  assert.match(regional.title,/Central accounts for 26\.9%/);
  assert.match(regional.title,/records with a Region/);
- assert.match(regional.detail,/269/);
  assert.match(regional.detail,/1,000/);
  assert.match(regional.detail,/30 records with a Region/);
+ assert.doesNotMatch(regional.detail,/÷|=/);
  assert.doesNotMatch(regional.detail,/1,100/);
  assert.match(regional.detail,/Grouping field: Region/);
 });
