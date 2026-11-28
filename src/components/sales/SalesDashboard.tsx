@@ -1,12 +1,9 @@
 'use client';
 import {useEffect,useRef} from 'react';
-import {useSalesWorkspaceChrome} from '../workspace/WorkspacePermissions';
 import {createSalesDashboard} from './sales-dashboard-dom';
 import type {SalesDashboardProps} from './contracts';
 /** Native DOM controls in an isolated style boundary retain the approved design verbatim. */
 export default function SalesDashboard(props:SalesDashboardProps){
- const setSalesChrome=useSalesWorkspaceChrome();
- useEffect(()=>{setSalesChrome(true);return()=>setSalesChrome(false);},[setSalesChrome]);
  const host=useRef<HTMLDivElement>(null);
  const controller=useRef<ReturnType<typeof createSalesDashboard>|null>(null);
  const latest=useRef(props);latest.current=props;

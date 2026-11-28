@@ -125,7 +125,7 @@ export default function AutoDashboard({workspaceId,viewId}:{workspaceId:string;v
    </div>
    <div className={styles.actions}>
     <button type="button" onClick={exportCsv}>Download CSV</button>
-    {canEdit&&!customising?<button type="button" className={styles.primary} onClick={startCustomising}>Customise</button>:null}
+    {canEdit&&!customising?<button type="button" className={styles.primary} onClick={startCustomising}>Edit dashboard</button>:null}
    </div>
   </header>
 
@@ -149,7 +149,7 @@ export default function AutoDashboard({workspaceId,viewId}:{workspaceId:string;v
   </section>:null}
 
   {customising&&draft?<section className={styles.customise} aria-label="Customise dashboard">
-   <h2>Customise this dashboard</h2>
+   <h2>Edit dashboard</h2>
    <p>Choose which numbers to show and their order. Changes are saved for everyone who views this dashboard.</p>
    <ol className={styles.cardList}>{(draft.order??[]).map((key,i)=>{const m=result.metrics.find(x=>x.key===key);if(!m)return null;return <li key={key}>
     <label><input type="checkbox" checked={!(draft.hidden??[]).includes(key)} onChange={e=>setDraft(d=>d?{...d,hidden:e.target.checked?(d.hidden??[]).filter(k=>k!==key):[...(d.hidden??[]),key]}:d)}/> {m.label}</label>

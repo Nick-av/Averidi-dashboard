@@ -1,0 +1,33 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+
+const read=(path:string)=>readFileSync(new URL(path,import.meta.url),'utf8');
+
+test('workspace navigation remains visible on finished dashboards and keeps primary tasks concise',()=>{
+ const navigation=read('../src/components/workspace/WorkspaceNavigation.tsx');
+ assert.doesNotMatch(navigation,/if\(isFinishedView\)return null/);
+ assert.match(navigation,/item\('','Dashboards'\)/);
+ assert.match(navigation,/item\('\/monitoring','Monitoring'/);
+ assert.doesNotMatch(navigation,/item\('\/connectors','Connections'/);
+ assert.match(navigation,/href=\{root\+'\/connectors'\}\>Connections/);
+});
+
+test('finished dashboards expose a permission-gated edit route, including Sales dashboards',()=>{
+ const page=read('../src/app/workspaces/[workspaceId]/views/[viewId]/page.tsx');
+ assert.match(page,/className=\{styles\.mode\}>View mode/);
+ assert.match(page,/canEdit&&view\.canEdit!==false/);
+ assert.match(page,/view\.definition\.template==='SALES'\?'sales=1&':''/);
+ assert.match(page,/>Edit dashboard<\/Link>/);
+});
+
+test('Sales dashboards do not suppress the shared workspace navigation shell',()=>{
+ const sales=read('../src/components/sales/SalesDashboard.tsx');
+ assert.doesNotMatch(sales,/useSalesWorkspaceChrome|setSalesChrome/);
+});
+
+test('automatic dashboards label their existing customization workflow as edit mode',()=>{
+ const automatic=read('../src/components/auto/AutoDashboard.tsx');
+ assert.match(automatic,/>Edit dashboard<\/button>/);
+ assert.match(automatic,/<h2>Edit dashboard<\/h2>/);
+});

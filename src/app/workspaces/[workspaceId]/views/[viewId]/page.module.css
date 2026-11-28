@@ -2,6 +2,7 @@
 .actions { display:flex; align-items:center; justify-content:flex-end; gap:18px; min-height:30px; margin-bottom:8px; font-size:12px; }
 .actions a {color:#516681;text-decoration:none;font-weight:650;}
 .actions a:hover,.actions a:focus-visible {color:#1675ef;text-decoration:underline;}
+.mode {display:inline-flex;align-items:center;padding:3px 9px;border:1px solid #dce4ed;border-radius:999px;color:#526779;font-size:12px;font-weight:650;}
 .message {max-width:720px;margin:40px auto;padding:24px;border:1px solid #dce4ed;background:white;border-radius:12px;}
 .message button {margin-left:14px;}
 @media(max-width:700px){.page{padding:10px 12px 24px}.actions{flex-wrap:wrap;justify-content:flex-start;}}
