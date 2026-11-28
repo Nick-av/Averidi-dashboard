@@ -25,7 +25,7 @@ async function accessToken(config:ReturnType<typeof paypalConfig>){
  const token=credentials.safeParse(await readJson(response));if(!token.success)throw Error('BILLING_PROVIDER_UNAVAILABLE');return token.data.access_token;
 }
 const subId='I-[A-Z0-9]+';
-const planId='P-[A-Z0-9]{5,30}';
+const planId='P-[A-Z0-9]{24}';
 export const paypalSubscriptionSchema=z.object({
  id:z.string().regex(new RegExp('^'+subId+'$')),
  status:z.enum(['APPROVAL_PENDING','APPROVED','ACTIVE','SUSPENDED','CANCELLED','EXPIRED']),
