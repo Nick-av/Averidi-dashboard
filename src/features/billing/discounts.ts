@@ -30,9 +30,13 @@ export async function saveBillingDiscount(input:unknown,actor:{issuer:string;sub
   couponId=coupon.data.id;
  }
  if(!promotionCodeId){
-  const promotion=stripePromotionSnapshot.safeParse(await transport('POST','/promotion_codes',{'promotion[type]':'coupon','promotion[coupon]':couponId,code:value.code,active:String(value.active)},'dashboard-discount-promotion:'+row.id));
+  const promotion=stripePromotionSnapshot.safeParse(await transport('POST','/promotion_codes',{'promotion[type]':'coupon','promotion[coupon]':couponId,code:value.code,active:'true'},'dashboard-discount-promotion:'+row.id));
   if(!promotion.success||(typeof promotion.data.promotion.coupon==='string'?promotion.data.promotion.coupon:promotion.data.promotion.coupon.id)!==couponId||promotion.data.code!==value.code)throw Error('BILLING_PROVIDER_UNAVAILABLE');
   promotionCodeId=promotion.data.id;
+  if(!value.active){
+   const disabled=stripePromotionSnapshot.safeParse(await transport('POST','/promotion_codes/'+promotionCodeId,{active:'false'},'dashboard-discount-state:'+row.id+'-inactive'));
+   if(!disabled.success||disabled.data.id!==promotionCodeId||disabled.data.active!==false)throw Error('BILLING_PROVIDER_UNAVAILABLE');
+  }
  }else if(row.active!==value.active){
   const promotion=stripePromotionSnapshot.safeParse(await transport('POST','/promotion_codes/'+promotionCodeId,{active:'false'},'dashboard-discount-state:'+row.id+'-inactive'));
   if(!promotion.success||promotion.data.id!==promotionCodeId||promotion.data.code!==value.code||(typeof promotion.data.promotion.coupon==='string'?promotion.data.promotion.coupon:promotion.data.promotion.coupon.id)!==couponId||promotion.data.active!==false)throw Error('BILLING_PROVIDER_UNAVAILABLE');
