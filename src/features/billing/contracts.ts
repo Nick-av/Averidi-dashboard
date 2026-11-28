@@ -5,7 +5,7 @@ export const currencies={USD:2,EUR:2,GBP:2,JPY:0,CAD:2,AUD:2,CHF:2,NZD:2,SGD:2,H
 export const planSchema=z.object({
  code:z.string().regex(/^[A-Z][A-Z0-9_]{1,39}$/),name:z.string().trim().min(2).max(100),
  active:z.boolean(),entitlements:z.object({dashboardAccess:z.boolean(),quotas:quotaSchema.optional()}).strict(),
- externalPriceId:z.string().regex(/^price_[a-zA-Z0-9]{1,100}$/).nullable(),externalPaypalPlanId:z.string().regex(/^P-[A-Z0-9]{5,30}$/).nullable().optional(),
+ externalPriceId:z.string().regex(/^price_[a-zA-Z0-9]{1,100}$/).nullable(),externalPaypalPlanId:z.string().regex(/^P-[A-Z0-9]{24}$/).nullable().optional(),
  currency:z.enum(Object.keys(currencies) as [keyof typeof currencies,...(keyof typeof currencies)[]]).nullable(),
  amountMinor:z.number().int().min(0).max(2147483647).nullable(),billingInterval:z.enum(['month','year']).nullable(),
 }).strict().superRefine((v,c)=>{
