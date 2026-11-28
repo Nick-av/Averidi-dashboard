@@ -81,3 +81,27 @@ test('dashboard preparation uses one primary action for confirmation, validation
  assert.match(studio,/<details id="business-rules" open=\{datasetForReview\.metricConfirmationRequired\}/);
  assert.match(studio,/<details id="field-meanings" open=\{missingMeanings\}/);
 });
+
+
+test('data setup uses plain-language questions while preserving canonical calculation values',()=>{
+ const studio=read('../src/app/workspaces/[workspaceId]/studio/page.tsx');
+ for(const label of [
+  'What does one row represent?',
+  'Are these sales amounts before or after discounts and refunds?',
+  'Have refunds already been taken out of the sales amounts?',
+  'Have discounts already been taken off the sales amounts?',
+  'Are taxes included in the sales amounts?',
+  'Are delivery or shipping charges included in the sales amounts?',
+  'How are cancelled orders shown in this file?',
+  'How are returned products shown in this file?'
+ ])assert.ok(studio.includes(label),label);
+ assert.match(studio,/<summary>What do these questions mean\?<\/summary>/);
+ assert.match(studio,/one row may be one order or one product within an order/);
+ assert.match(studio,/Attribution means deciding which campaign or channel gets credit/);
+ assert.match(studio,/ORDER_ITEM:"One product within an order"/);
+ assert.match(studio,/value=\{choice\} key=\{choice\}/);
+ assert.match(studio,/value=\{concept\}/);
+ assert.match(studio,/currencyMode:chosen\.currencyMode/);
+ assert.match(studio,/revenueBasis:chosen\.revenueBasis/);
+ assert.match(studio,/refundsIncluded:booleanChoice\(chosen\.refundsIncluded\)/);
+});
