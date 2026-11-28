@@ -5,7 +5,7 @@ import {stripeVersion} from './stripe';
 export type SelfServiceTransport=(method:'GET'|'POST',path:string,fields?:Record<string,string>,idempotencyKey?:string)=>Promise<unknown>;
 export const providerPrice=z.object({id:z.string(),object:z.literal('price'),active:z.boolean(),livemode:z.boolean(),currency:z.string(),unit_amount:z.number().int().nonnegative(),billing_scheme:z.literal('per_unit'),type:z.literal('recurring'),transform_quantity:z.null().optional(),custom_unit_amount:z.null().optional(),recurring:z.object({interval:z.enum(['month','year']),interval_count:z.literal(1),usage_type:z.literal('licensed'),trial_period_days:z.null().optional()})});
 export const stripeCouponSnapshot=z.object({id:z.string().regex(/^coupon_[A-Za-z0-9]{1,100}$/),object:z.literal('coupon'),percent_off:z.number().int().min(1).max(100),duration:z.literal('forever')});
-export const stripePromotionSnapshot=z.object({id:z.string().regex(/^promo_[A-Za-z0-9]{1,100}$/),object:z.literal('promotion_code'),code:z.string(),active:z.boolean(),coupon:z.string().regex(/^coupon_[A-Za-z0-9]{1,100}$/)});
+export const stripePromotionSnapshot=z.object({id:z.string().regex(/^promo_[A-Za-z0-9]{1,100}$/),object:z.literal('promotion_code'),code:z.string(),active:z.boolean(),coupon:z.union([z.string().regex(/^coupon_[A-Za-z0-9]{1,100}$/),z.object({id:z.string().regex(/^coupon_[A-Za-z0-9]{1,100}$/)})])});
 export const checkoutSnapshot=z.object({
  id:checkoutId,object:z.literal('checkout.session'),livemode:z.boolean(),mode:z.literal('subscription'),status:z.enum(['open','complete','expired']),
  client_reference_id:z.string(),metadata:z.object({dashboardProduct:z.literal('averidi-dashboard'),dashboardCheckoutAttemptId:z.string()}),
