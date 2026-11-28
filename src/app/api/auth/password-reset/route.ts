@@ -17,6 +17,7 @@ export async function POST(request:Request){
  if(body?.action==='confirm'){
   const token=body.token,password=body.password;
   if(typeof token!=='string'||!/^[a-f0-9]{64}$/.test(token)||!validPassword(password))return NextResponse.json({error:'INVALID_INPUT'},{status:400,headers});
+  if(!await rateLimit(request,'reset-confirm',tokenHash(token),5))return NextResponse.json({error:'RATE_LIMITED'},{status:429,headers});
   const hashed=await hashPassword(password);
   const ok=await dashboardDb.$transaction(async tx=>{
    const record=await tx.dashboardCredentialToken.findUnique({where:{tokenHash:tokenHash(token)}});
