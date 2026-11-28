@@ -42,6 +42,7 @@ export async function saveBillingDiscount(input:unknown,actor:{issuer:string;sub
  }
  return db.$transaction(async tx=>{
   await setAuditActor(tx,actor,'APPLICATION');
+  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${ 'dashboard-billing-discount:'+value.code },0))`;
   const current=await tx.dashboardBillingDiscount.findUnique({where:{id:row.id}});
   if(!current||current.updatedAt.getTime()!==row.updatedAt.getTime())throw Error('BILLING_DISCOUNT_CONFLICT');
   const saved=await tx.dashboardBillingDiscount.update({where:{id:row.id},data:{stripeCouponId:couponId,stripePromotionCodeId:promotionCodeId,active:value.active}});
