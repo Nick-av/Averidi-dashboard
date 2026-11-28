@@ -1,11 +1,21 @@
 # Studio upload and creation flow
 
-Studio opens on **Upload data**, including workspaces with saved dashboards.
-Its three persistent actions are Upload data, Create a dashboard and View
+Studio opens at **Choose objective** and follows the shared objective → data
+→ review → confirmation → generation → dashboard journey. In Add data, customers
+can choose either **Upload data** or **Connect a data source**. Both routes feed
+the same workspace dataset list and continue through the same review and
+confirmation flow.
+
+The upload path starts with file selection and automatic preview. The filename
+pre-fills the dataset name when possible. Destination, import mode, record
+identity, file-format overrides and text-preservation controls remain optional
+advanced settings. CSV delimiter and worksheet detection use automatic defaults
+where possible; ambiguous worksheet choices remain available to the customer.
+
+Studio's three persistent actions are Choose objective, Add data and View
 dashboard. Selection is recorded in `?section=data|create|view`; browser back,
 forward and reload respect it. Existing `?create=1` and `?view=<id>` links work.
 Loading or refreshing saved views no longer changes the selected section.
-My Dashboards and Data management also link directly to Upload data.
 
 The sales dashboard renderer, approved HTML, stylesheet and chart layout are
 unchanged. Studio omits the old customization controls for the fixed Sales
