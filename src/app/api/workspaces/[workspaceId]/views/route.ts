@@ -1,7 +1,7 @@
 import {quotaHttpError} from '../../../../../features/quotas/http';
 import {enforceWorkspacePermission} from '../../../../../features/permissions/http';
 import { dashboardSameOrigin } from "../../../../../server/request-origin";
-import {requireDashboardEntitlement} from "../../../../../features/subscriptions/entitlements";
+import {workspaceDashboardEntitlement} from "../../../../../features/subscriptions/entitlements";
 import { NextResponse } from "next/server";
 import { getAuthenticatedDashboardActor } from "../../../../../server/auth-boundary";
 import { createWorkspaceView, listWorkspaceViews } from "../../../../../features/views/service";
@@ -15,7 +15,9 @@ export async function GET(request:Request,context:Context) {
   const actor=await getAuthenticatedDashboardActor(request);
   if(!actor)return NextResponse.json({error:"UNAUTHORIZED"},{status:401,headers});
   const {workspaceId}=await context.params;
-  if(!await requireDashboardEntitlement(actor,workspaceId))return NextResponse.json({error:"SUBSCRIPTION_REQUIRED"},{status:402,headers});
+  const entitlement=await workspaceDashboardEntitlement(actor,workspaceId);
+  if(!entitlement)return NextResponse.json({error:"FORBIDDEN"},{status:403,headers});
+  if(!entitlement.active)return NextResponse.json({error:"SUBSCRIPTION_REQUIRED"},{status:402,headers});
   const views=await listWorkspaceViews(actor,workspaceId);
   if(!views)return NextResponse.json({error:"FORBIDDEN"},{status:403,headers});
   return NextResponse.json({views},{headers});
