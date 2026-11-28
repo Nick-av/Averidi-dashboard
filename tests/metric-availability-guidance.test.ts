@@ -27,8 +27,8 @@ test('custom metric inputs explain unavailable states and link to the relevant c
  const page=read('../src/app/workspaces/[workspaceId]/metrics/page.tsx');
  assert.match(page,/Confirm the required field meanings and business rules/);
  assert.match(page,/Review the required source fields and correct invalid or incomplete data/);
- assert.match(page,/Review in Studio/);
- assert.match(page,/Check data quality/);
+ assert.match(page,/Confirm field meanings/);
+ assert.match(page,/Clean dataset with Averidi/);
 });
 
 
@@ -37,12 +37,15 @@ test('unavailable metrics offer guided data cleaning, business-rule confirmation
  assert.match(dashboard,/Clean this dataset/);
  assert.match(dashboard,/engine-backed transformation workflow/);
  assert.match(dashboard,/Confirm field meanings/);
- assert.match(dashboard,/Leave this metric unavailable for now/);
+ assert.match(dashboard,/Continue without this metric/);
+ assert.match(dashboard,/href="#dashboard-results"/);
  const dataPage=read('../src/app/workspaces/[workspaceId]/data/page.tsx');
  assert.match(dataPage,/<section id="clean-dataset">/);
  assert.match(dataPage,/Create cleaned version/);
  const sales=read('../src/components/sales/SalesInsights.tsx');
  assert.match(sales,/Clean source data with Averidi/);
+ assert.match(sales,/Clean this dataset with Averidi/);
+ assert.match(sales,/Confirm field meanings or business details/);
  assert.match(sales,/preserves the original/);
  const metrics=read('../src/app/workspaces/[workspaceId]/metrics/page.tsx');
  assert.match(metrics,/Clean dataset with Averidi/);

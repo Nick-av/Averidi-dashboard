@@ -154,7 +154,7 @@ export default function AutoDashboard({workspaceId,viewId}:{workspaceId:string;v
     <ul>
      <li><Link href={root+'/data#clean-dataset'}>Clean this dataset</Link> — use Averidi’s guided, engine-backed transformation workflow. It creates a new version and keeps the original source version intact.</li>
      <li><Link href={root+'/studio?section=data#business-rules'}>Confirm field meanings</Link> — if the information is already present but its meaning needs confirmation.</li>
-     <li><span>Leave this metric unavailable for now</span> — continue using the dashboard without an estimated or unsupported value. You can return to it later.</li>
+     <li><Link href="#dashboard-results">Continue without this metric</Link> — leave it unavailable rather than using an estimated or unsupported value. You can return to it later.</li>
     </ul>
    </li>)}</ul>
   </section>:null}
@@ -196,8 +196,8 @@ export default function AutoDashboard({workspaceId,viewId}:{workspaceId:string;v
    <div className={styles.tableWrap}><table><thead><tr><th scope="col">Currency</th><th scope="col">Rows</th>{[...new Set(result.currencyTotals.flatMap(c=>c.metrics.map(m=>m.label)))].map(label=><th key={label} scope="col">{label}</th>)}</tr></thead>
     <tbody>{result.currencyTotals.map(c=>{const labels=[...new Set(result.currencyTotals.flatMap(x=>x.metrics.map(m=>m.label)))];return <tr key={c.code}><th scope="row">{c.code}</th><td>{c.rows.toLocaleString()}</td>{labels.map(label=>{const m=c.metrics.find(x=>x.label===label);return <td key={label}>{m?formatAuto(m.value,m.format,c.code):'–'}</td>;})}</tr>;})}</tbody></table></div>
   </section>:null}
-  {result.metrics.length===0?<section className={styles.empty}><h2>We couldn't build this dashboard from this file</h2>{result.notes.map(n=><p key={n}>{n}</p>)}<Link href={root+'/studio?create=1'}>Try another file</Link></section>:<>
-  <section className={styles.kpis} aria-label="Key numbers">
+  {result.metrics.length===0?<section id="dashboard-results" className={styles.empty}><h2>We couldn't build this dashboard from this file</h2>{result.notes.map(n=><p key={n}>{n}</p>)}<Link href={root+'/studio?create=1'}>Try another file</Link></section>:<>
+  <section id="dashboard-results" className={styles.kpis} aria-label="Key numbers">
    {(customising&&draft?(draft.order??[]).map(k=>result.metrics.find(m=>m.key===k)!).filter(m=>m&&!hidden.has(m.key)):visibleMetrics).map(m=>{
     const good=m.change==null?null:(m.change>=0)===(m.better==='UP');
     return <article key={m.key} className={styles.kpi} title={m.source}>
