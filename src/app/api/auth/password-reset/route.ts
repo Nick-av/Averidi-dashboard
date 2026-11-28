@@ -11,7 +11,7 @@ export async function POST(request:Request){
   if(!validEmail(email))return NextResponse.json({error:'INVALID_INPUT'},{status:400,headers});
   if(!await rateLimit(request,'reset',email,5))return NextResponse.json({error:'RATE_LIMITED'},{status:429,headers});
   const user=await dashboardDb.dashboardUser.findUnique({where:{email},select:{id:true,passwordHash:true}});
-  if(user?.passwordHash){const token=newToken();await dashboardDb.dashboardCredentialToken.create({data:{userId:user.id,kind:'RESET',tokenHash:tokenHash(token),expiresAt:new Date(Date.now()+1800000)}});try{await sendCredentialEmail(request,email,'reset',token);}catch{return NextResponse.json({error:'EMAIL_UNAVAILABLE'},{status:503,headers});}}
+  if(user?.passwordHash){const token=newToken();await dashboardDb.$transaction(async tx=>{await tx.dashboardCredentialToken.updateMany({where:{userId:user.id,kind:'RESET',consumedAt:null},data:{consumedAt:new Date()}});await tx.dashboardCredentialToken.create({data:{userId:user.id,kind:'RESET',tokenHash:tokenHash(token),expiresAt:new Date(Date.now()+1800000)}});});try{await sendCredentialEmail(request,email,'reset',token);}catch{return NextResponse.json({error:'EMAIL_UNAVAILABLE'},{status:503,headers});}}
   return NextResponse.json({ok:true},{headers});
  }
  if(body?.action==='confirm'){
