@@ -7,17 +7,17 @@ const url=requireDashboardDatabaseUrl(process.env.DASHBOARD_DATABASE_URL);
 const db=new PrismaClient({datasources:{db:{url}}});
 try{
  const identity=await db.$queryRaw`SELECT current_database() AS name,current_user AS role`;
- if(identity[0]?.name!==decodeURIComponent(new URL(url).pathname.slice(1)))throw new Error('Unexpected Dashboard database identity.');
+ if(identity[0]?.name!==decodeURIComponent(new URL(url).pathname.slice(1)))throw new Error('RELEASE_DATABASE_IDENTITY_REJECTED');
  const schemaPermissions=await db.$queryRaw`SELECT has_schema_privilege(current_user,current_schema(),'USAGE') AS can_use,has_schema_privilege(current_user,current_schema(),'CREATE') AS can_create`;
  if(schemaPermissions.length!==1||schemaPermissions[0].can_use!==true||schemaPermissions[0].can_create!==false)throw new Error('RELEASE_DATABASE_SCHEMA_PERMISSIONS_REJECTED');
  const tables=await db.$queryRaw`SELECT table_name AS name FROM information_schema.tables WHERE table_schema=current_schema()`;
  const found=new Set(tables.map(t=>t.name));
  const models=Prisma.dmmf.datamodel.models;
- for(const model of models)if(!found.has(model.dbName??model.name))throw new Error('Missing Dashboard table: '+model.name);
- if([...found].some(n=>n!=='_prisma_migrations'&&!models.some(m=>(m.dbName??m.name)===n)))throw new Error('Unexpected tables in dedicated Dashboard schema.');
+ for(const model of models)if(!found.has(model.dbName??model.name))throw new Error('RELEASE_DATABASE_TABLE_MISSING');
+ if([...found].some(n=>n!=='_prisma_migrations'&&!models.some(m=>(m.dbName??m.name)===n)))throw new Error('RELEASE_DATABASE_UNEXPECTED_TABLE');
  const columns=await db.$queryRaw`SELECT table_name,column_name FROM information_schema.columns WHERE table_schema=current_schema()`;
  for(const model of models)for(const field of model.fields.filter(f=>f.kind!=='object')){
-  if(!columns.some(c=>c.table_name===(model.dbName??model.name)&&c.column_name===(field.dbName??field.name)))throw new Error('Missing Dashboard column: '+model.name+'.'+field.name);
+  if(!columns.some(c=>c.table_name===(model.dbName??model.name)&&c.column_name===(field.dbName??field.name)))throw new Error('RELEASE_DATABASE_COLUMN_MISSING');
  }
  const migrations=await db.$queryRaw`SELECT migration_name,checksum,finished_at,rolled_back_at FROM _prisma_migrations ORDER BY migration_name`;
  if(migrations.some(m=>!m.finished_at&&!m.rolled_back_at))throw new Error('RELEASE_DATABASE_MIGRATION_INCOMPLETE');
@@ -34,4 +34,4 @@ try{
  const ledgerPermissions=await db.$queryRaw`SELECT has_table_privilege(current_user,format('%I.%I',current_schema(),'_prisma_migrations'),'SELECT') AS can_select,has_table_privilege(current_user,format('%I.%I',current_schema(),'_prisma_migrations'),'INSERT') AS can_insert,has_table_privilege(current_user,format('%I.%I',current_schema(),'_prisma_migrations'),'UPDATE') AS can_update,has_table_privilege(current_user,format('%I.%I',current_schema(),'_prisma_migrations'),'DELETE') AS can_delete`;
  if(ledgerPermissions.length!==1||!ledgerPermissions[0].can_select||ledgerPermissions[0].can_insert||ledgerPermissions[0].can_update||ledgerPermissions[0].can_delete)throw new Error('RELEASE_DATABASE_LEDGER_PERMISSIONS_REJECTED');
  console.log(JSON.stringify({database:identity[0].name,role:identity[0].role,checkedTables:models.length,migrations:expected.length,status:'ok'}));
-}finally{await db.$disconnect();}
+}catch(error){console.error(error instanceof Error&&/^RELEASE_[A-Z_]+$/.test(error.message)?error.message:'RELEASE_DATABASE_SCHEMA_PREFLIGHT_FAILED');process.exitCode=1;}finally{await db.$disconnect();}
