@@ -40,7 +40,7 @@ export const paypalPlanSchema=z.object({
  id:z.string().regex(new RegExp('^'+planId+'$')),status:z.enum(['CREATED','INACTIVE','ACTIVE']),
  billing_cycles:z.array(z.object({
   frequency:z.object({interval_unit:z.enum(['DAY','WEEK','MONTH','YEAR']),interval_count:z.number().int().positive()}),
-  tenure_type:z.enum(['TRIAL','REGULAR']),sequence:z.number().int().positive(),total_cycles:z.number().int().nonnegative(),
+  tenure_type:z.enum(['TRIAL','REGULAR']),sequence:z.number().int().positive(),total_cycles:z.number().int().nonnegative().optional(),
   pricing_scheme:z.object({fixed_price:z.object({currency_code:z.string().length(3),value:z.string().regex(/^\d+(?:\.\d{1,3})?$/)})}).optional(),
  })).min(1).max(12),
 });
