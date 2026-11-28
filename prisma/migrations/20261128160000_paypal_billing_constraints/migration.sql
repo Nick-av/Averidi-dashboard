@@ -21,7 +21,7 @@ ALTER TABLE "DashboardBillingBinding" ADD CONSTRAINT "DashboardBillingBinding_re
 ALTER TABLE "DashboardBillingCustomer" ADD CONSTRAINT "DashboardBillingCustomer_provider_check"
   CHECK ("provider" IN ('STRIPE','PAYPAL'));
 ) AND
-    ("externalPaypalPlanId" IS NULL OR "externalPaypalPlanId" ~ '^P-[A-Z0-9]{5,30}
+    ("externalPaypalPlanId" IS NULL OR "externalPaypalPlanId" ~ '^P-[A-Z0-9]{24}
 );
 ALTER TABLE "DashboardBillingBinding" DROP CONSTRAINT "DashboardBillingBinding_resource_check";
 ALTER TABLE "DashboardBillingBinding" ADD CONSTRAINT "DashboardBillingBinding_resource_check"
