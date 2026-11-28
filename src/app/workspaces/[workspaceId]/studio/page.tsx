@@ -551,7 +551,7 @@ export default function DashboardStudioPage() {
         </label>:null}
         <label>CSV, JSON or Excel (.xlsx) file
           <small>Accepted formats: CSV, JSON, and unencrypted XLSX. We detect the file format and preview its contents automatically. Default limits: 25 MiB, 50,000 rows, 100 columns.</small>
-          <input required={!uploadFile} type="file" accept=".csv,.json,.xlsx" disabled={uploadBusy||previewBusy} onChange={event=>{setUploadFile(event.target.files?.[0]??null);setUploadWorksheet('');setCsvDelimiter("auto");setUploadWorksheets([]);setUploadPreview(null);setPreserveTextFields([]);setUploadStage("IDLE");setUploadMessage('');}} style={{display:"block",marginTop:6}}/>
+          <input required={!uploadFile} type="file" accept=".csv,.json,.xlsx" disabled={uploadBusy||previewBusy} onChange={event=>{const file=event.target.files?.[0]??null;setUploadFile(file);if(file&&!uploadName.trim()&&!uploadDatasetId)setUploadName(file.name.replace(/\.[^.]+$/, "").slice(0,120));setUploadWorksheet("");setCsvDelimiter("auto");setUploadWorksheets([]);setUploadPreview(null);setPreserveTextFields([]);setUploadStage("IDLE");setUploadMessage("");}} style={{display:"block",marginTop:6}}/>
         </label>
         {uploadFile?<p role="status">Selected file: <strong>{uploadFile.name}</strong>. Your file stays selected while you use Studio.</p>:null}
         <details><summary>Advanced: file format options</summary>
