@@ -100,3 +100,8 @@ Item 12's required acceptance entry point is `npm run verify:complete`. It runs 
 ## Combined independent development environment
 
 Run `npm run dev:setup` to prepare dedicated persistent development resources, then `npm run dev:serve` to start the web application and separate worker with restricted credentials. `npm run verify:development-infrastructure` now runs the entire 21-stage gate against disposable resources. Native PostgreSQL modes are also supported. See [development environment](docs/development-environment.md) and [item 13 results](docs/item13-development-environment-acceptance.md) for setup, isolation, diagnostics and actual acceptance boundaries.
+
+
+## Phase 1 — item 5: tenant isolation, backups and production security
+
+Run `npm run verify:item5` against a disposable Dashboard-only PostgreSQL 17 `dashboard_test` database using separate migration-owner and restricted runtime credentials. The gate exercises cross-workspace API denial, encrypted file backup/restore, PostgreSQL dump/restore into a separate database with row fingerprints, session/origin/rate-limit/release/admin controls, dependency audit and a production build. See [item 5 verification](docs/item5-production-security.md) for prerequisites and the boundary between local acceptance and production operations.
