@@ -30,8 +30,8 @@ export async function saveBillingDiscount(input:unknown,actor:{issuer:string;sub
   couponId=coupon.data.id;
  }
  if(!promotionCodeId){
-  const promotion=stripePromotionSnapshot.safeParse(await transport('POST','/promotion_codes',{coupon:couponId,code:value.code,active:String(value.active)},'dashboard-discount-promotion:'+row.id));
-  if(!promotion.success||(typeof promotion.data.coupon==='string'?promotion.data.coupon:promotion.data.coupon.id)!==couponId||promotion.data.code!==value.code)throw Error('BILLING_PROVIDER_UNAVAILABLE');
+  const promotion=stripePromotionSnapshot.safeParse(await transport('POST','/promotion_codes',{'promotion[type]':'coupon','promotion[coupon]':couponId,code:value.code,active:String(value.active)},'dashboard-discount-promotion:'+row.id));
+  if(!promotion.success||(typeof promotion.data.promotion.coupon==='string'?promotion.data.promotion.coupon:promotion.data.promotion.coupon.id)!==couponId||promotion.data.code!==value.code)throw Error('BILLING_PROVIDER_UNAVAILABLE');
   promotionCodeId=promotion.data.id;
  }else if(row.active!==value.active){
   const promotion=stripePromotionSnapshot.safeParse(await transport('POST','/promotion_codes/'+promotionCodeId,{active:'false'},'dashboard-discount-state:'+row.id+'-inactive'));
