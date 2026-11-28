@@ -22,6 +22,7 @@ export default function WorkspaceNavigation({workspaceId,role,permissions}:{work
  return <nav aria-label="Workspace navigation" className={styles.navigation}>
    <Link href={root} className={styles.brand} aria-label="Averidi home"><img src="/dashboard/app/brand/averidi-logo.png" alt="Averidi" width={110} height={21}/></Link>
    <div className={styles.links}>
+    {item('/overview','Overview')}
     {item('','Dashboards')}
     {has('datasets.read')?item('/data','Data'):null}
     {has('reports.read')?item('/reports','Reports'):null}

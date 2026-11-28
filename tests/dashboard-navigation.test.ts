@@ -45,3 +45,14 @@ test('automatic dashboards label their existing customization workflow as edit m
  assert.match(automatic,/customising\?'Edit mode':'View mode'/);
  assert.match(automatic,/<h2>Edit dashboard<\/h2>/);
 });
+
+
+test('primary navigation exposes only customer tasks and keeps administration under Settings',()=>{
+ const navigation=read('../src/components/workspace/WorkspaceNavigation.tsx');
+ const primary=navigation.slice(navigation.indexOf('<div className={styles.links}>'),navigation.indexOf('<div className={styles.right}>'));
+ for(const label of ["Overview","Dashboards","Data","Reports","Monitoring"])assert.match(primary,new RegExp(label));
+ assert.doesNotMatch(primary,/Members|Billing|Connections|Roles|Integrations|Custom metrics|Jobs/);
+ const settings=navigation.slice(navigation.indexOf('<details className={styles.menu}>'));
+ for(const label of ["Workspace settings","Connections","Members","Billing","Roles and permissions","Advanced tools"])assert.match(settings,new RegExp(label));
+ assert.match(navigation,/item\('\/overview','Overview'\)/);
+});
