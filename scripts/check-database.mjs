@@ -8,6 +8,8 @@ const db=new PrismaClient({datasources:{db:{url}}});
 try{
  const identity=await db.$queryRaw`SELECT current_database() AS name,current_user AS role`;
  if(identity[0]?.name!==decodeURIComponent(new URL(url).pathname.slice(1)))throw new Error('Unexpected Dashboard database identity.');
+ const schemaPermissions=await db.$queryRaw`SELECT has_schema_privilege(current_user,current_schema(),'USAGE') AS can_use,has_schema_privilege(current_user,current_schema(),'CREATE') AS can_create`;
+ if(schemaPermissions.length!==1||schemaPermissions[0].can_use!==true||schemaPermissions[0].can_create!==false)throw new Error('RELEASE_DATABASE_SCHEMA_PERMISSIONS_REJECTED');
  const tables=await db.$queryRaw`SELECT table_name AS name FROM information_schema.tables WHERE table_schema=current_schema()`;
  const found=new Set(tables.map(t=>t.name));
  const models=Prisma.dmmf.datamodel.models;
@@ -17,14 +19,19 @@ try{
  for(const model of models)for(const field of model.fields.filter(f=>f.kind!=='object')){
   if(!columns.some(c=>c.table_name===(model.dbName??model.name)&&c.column_name===(field.dbName??field.name)))throw new Error('Missing Dashboard column: '+model.name+'.'+field.name);
  }
- const migrations=await db.$queryRaw`SELECT migration_name,checksum,finished_at,rolled_back_at FROM _prisma_migrations`;
- if(migrations.some(m=>!m.finished_at&&!m.rolled_back_at))throw new Error('Incomplete Dashboard migration.');
- const expected=(await readdir('prisma/migrations',{withFileTypes:true})).filter(e=>e.isDirectory()).map(e=>e.name);
- for(const name of expected){
-  const row=migrations.find(m=>m.migration_name===name&&m.finished_at&&!m.rolled_back_at);
+ const migrations=await db.$queryRaw`SELECT migration_name,checksum,finished_at,rolled_back_at FROM _prisma_migrations ORDER BY migration_name`;
+ if(migrations.some(m=>!m.finished_at&&!m.rolled_back_at))throw new Error('RELEASE_DATABASE_MIGRATION_INCOMPLETE');
+ const expected=(await readdir('prisma/migrations',{withFileTypes:true})).filter(e=>e.isDirectory()).map(e=>e.name).sort();
+ const applied=migrations.filter(m=>m.finished_at&&!m.rolled_back_at);
+ for(let i=0;i<expected.length;i++){
+  const name=expected[i],row=applied[i];
   const checksum=createHash('sha256').update(await readFile(`prisma/migrations/${name}/migration.sql`)).digest('hex');
-  if(!row||row.checksum!==checksum)throw new Error('Missing or changed Dashboard migration: '+name);
+  if(!row||row.migration_name!==name||row.checksum!==checksum)throw new Error('RELEASE_DATABASE_MIGRATION_HISTORY_REJECTED');
  }
- if(migrations.some(m=>m.finished_at&&!m.rolled_back_at&&!expected.includes(m.migration_name)))throw new Error('Database contains unknown Dashboard migrations.');
+ if(applied.length!==expected.length)throw new Error('RELEASE_DATABASE_MIGRATION_HISTORY_REJECTED');
+ const tablePermissions=await db.$queryRaw`SELECT table_name AS name,has_table_privilege(current_user,format('%I.%I',current_schema(),table_name),'SELECT') AS can_select,has_table_privilege(current_user,format('%I.%I',current_schema(),table_name),'INSERT') AS can_insert,has_table_privilege(current_user,format('%I.%I',current_schema(),table_name),'UPDATE') AS can_update,has_table_privilege(current_user,format('%I.%I',current_schema(),table_name),'DELETE') AS can_delete FROM information_schema.tables WHERE table_schema=current_schema() AND table_type='BASE TABLE' AND table_name<>'_prisma_migrations'`;
+ if(tablePermissions.length!==models.length||tablePermissions.some(p=>!p.can_select||!p.can_insert||!p.can_update||!p.can_delete))throw new Error('RELEASE_DATABASE_RUNTIME_PERMISSIONS_REJECTED');
+ const ledgerPermissions=await db.$queryRaw`SELECT has_table_privilege(current_user,format('%I.%I',current_schema(),'_prisma_migrations'),'SELECT') AS can_select,has_table_privilege(current_user,format('%I.%I',current_schema(),'_prisma_migrations'),'INSERT') AS can_insert,has_table_privilege(current_user,format('%I.%I',current_schema(),'_prisma_migrations'),'UPDATE') AS can_update,has_table_privilege(current_user,format('%I.%I',current_schema(),'_prisma_migrations'),'DELETE') AS can_delete`;
+ if(ledgerPermissions.length!==1||!ledgerPermissions[0].can_select||ledgerPermissions[0].can_insert||ledgerPermissions[0].can_update||ledgerPermissions[0].can_delete)throw new Error('RELEASE_DATABASE_LEDGER_PERMISSIONS_REJECTED');
  console.log(JSON.stringify({database:identity[0].name,role:identity[0].role,checkedTables:models.length,migrations:expected.length,status:'ok'}));
 }finally{await db.$disconnect();}
