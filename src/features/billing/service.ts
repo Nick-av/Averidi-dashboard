@@ -13,6 +13,8 @@ async function audit(tx:Prisma.TransactionClient,actor:AdminActor,action:string,
 export async function savePlan(input:unknown,actor:AdminActor){
  const parsed=planSchema.safeParse(input);if(!parsed.success)throw Error('INVALID_BILLING_PLAN');
  const value=parsed.data;
+ const fixedBasicPrice=value.code==='BASIC_MONTHLY'?{currency:'USD',amountMinor:1172,billingInterval:'month'}:value.code==='BASIC_ANNUAL'?{currency:'USD',amountMinor:14064,billingInterval:'year'}:null;
+ if(fixedBasicPrice&&(value.currency!==fixedBasicPrice.currency||value.amountMinor!==fixedBasicPrice.amountMinor||value.billingInterval!==fixedBasicPrice.billingInterval))throw Error('BILLING_PLAN_IMMUTABLE');
  return db.$transaction(async tx=>{await setAuditActor(tx,actor,'APPLICATION');
   await billingLock(tx,"plan:"+value.code);
   const previous=await tx.dashboardBillingPlan.findUnique({where:{code:value.code}});
