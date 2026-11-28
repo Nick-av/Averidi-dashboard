@@ -1,7 +1,7 @@
 import {quotaHttpError} from '../../../../../features/quotas/http';
 import {enforceWorkspacePermission} from '../../../../../features/permissions/http';
 import { dashboardSameOrigin } from "../../../../../server/request-origin";
-import {requireDashboardEntitlement} from "../../../../../features/subscriptions/entitlements";
+import {workspaceDashboardEntitlement} from "../../../../../features/subscriptions/entitlements";
 import { NextResponse } from "next/server";
 import { getAuthenticatedDashboardActor } from "../../../../../server/auth-boundary";
 import { createWorkspaceDataset, listWorkspaceDatasets } from "../../../../../features/datasets/service";
@@ -15,7 +15,9 @@ export async function GET(request: Request, context: Ctx) {
   const actor = await getAuthenticatedDashboardActor(request);
   if (!actor) return NextResponse.json({ error: "UNAUTHORIZED" }, { status: 401, headers: noStore });
   const { workspaceId } = await context.params;
-  if(!await requireDashboardEntitlement(actor,workspaceId))return NextResponse.json({error:"SUBSCRIPTION_REQUIRED"},{status:402,headers:noStore});
+  const entitlement=await workspaceDashboardEntitlement(actor,workspaceId);
+  if(!entitlement)return NextResponse.json({error:"FORBIDDEN"},{status:403,headers:noStore});
+  if(!entitlement.active)return NextResponse.json({error:"SUBSCRIPTION_REQUIRED"},{status:402,headers:noStore});
   const datasets = await listWorkspaceDatasets(actor, workspaceId);
   if (!datasets) return NextResponse.json({ error: "FORBIDDEN" }, { status: 403, headers: noStore });
   return NextResponse.json({ datasets }, { headers: noStore });
