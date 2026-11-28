@@ -37,7 +37,7 @@ export default function BillingActions({workspaceId,onChange}:{workspaceId:strin
    <p>Choose a payment provider for your subscription. Payment and access are confirmed only after the provider's verified notification is received.</p>
    <button disabled={busy} onClick={()=>action('/refresh')}>Refresh billing status</button>
    {data.canManage?<button disabled={busy} onClick={()=>action('/portal','POST',{},true)}>Manage plan, cancellation and payment methods with Stripe</button>:null}
-   {data.canCancelPaypal?<button disabled={busy} onClick={()=>action('/paypal/cancel')}>Cancel PayPal subscription</button>:null}
+   {data.canCancelPaypal?<button disabled={busy} onClick={()=>action('/paypal/cancel')}>Cancel PayPal subscription immediately</button>:null}
    <label>Discount code <input autoComplete="off" value={discountCode} onChange={event=>setDiscountCode(event.target.value.toUpperCase())} maxLength={64} disabled={busy}/></label>
    {data.pending?<div><h3>Pending checkout: {data.pending.planName}</h3><p>Provider: {data.pending.provider==='PAYPAL'?'PayPal':'Stripe'} · Expires {displayDate(data.pending.expiresAt,presentation)}</p>
     <button disabled={busy} onClick={()=>action(data.pending!.provider==='PAYPAL'?'/paypal/checkout':'/checkout','POST',{planCode:data.pending!.planCode},true)}>Resume secure checkout</button>
