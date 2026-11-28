@@ -7,6 +7,7 @@ import {dashboardDb as db} from '../src/server/db';
 import {dashboardRateLimitSettings,dashboardRateLimitNetwork,dashboardRateLimitPolicy,consumeDashboardRateLimit,checkDashboardRequestRate} from '../src/server/rate-limit';
 import {cleanupDashboardAuthentication} from '../src/server/browser-session';
 import {proxy} from '../src/proxy';
+import {DASHBOARD_SESSION_COOKIE} from '../src/server/session-cookie';
 const keys:string[]=[];
 function key(){const k=createHash('sha256').update(randomUUID()).digest('hex');keys.push(k);return k;}
 after(async()=>{await db.dashboardRequestBucket.deleteMany({where:{key:{in:keys}}});await db.$disconnect();});
@@ -45,4 +46,23 @@ test('HTTP boundary fails closed without weakening release, health or sign-out c
   delete process.env.DASHBOARD_RATE_LIMIT_API_PER_MINUTE;
   await assert.rejects(checkDashboardRequestRate(request('/api/workspaces'),'/api/workspaces',{$queryRaw:async()=>{throw Error('private database connection secret');}} as never),/private database/);
  }finally{for(const k of Object.keys(process.env))if(!(k in saved))delete process.env[k];Object.assign(process.env,saved);}
+});
+
+test('authenticated browser mutations reject cross-origin and missing-Origin requests',async()=>{
+ const saved={...process.env};
+ Object.assign(process.env,{DASHBOARD_RELEASE_MODE:'GENERAL',DASHBOARD_PUBLIC_ORIGIN:'https://dashboard.test'});
+ try{
+  for(const headers of [
+   {origin:'https://attacker.test',cookie:`${DASHBOARD_SESSION_COOKIE}=signed-session`},
+   {cookie:`${DASHBOARD_SESSION_COOKIE}=signed-session`},
+  ]){
+   const request=new NextRequest('https://dashboard.test/dashboard/app/api/workspaces',{method:'POST',headers});
+   const response=await proxy(request);
+   assert.equal(response.status,403);
+   assert.deepEqual(await response.json(),{error:'CROSS_ORIGIN_REQUEST'});
+  }
+ }finally{
+  for(const k of Object.keys(process.env))if(!(k in saved))delete process.env[k];
+  Object.assign(process.env,saved);
+ }
 });
