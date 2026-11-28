@@ -5,18 +5,14 @@ import {type DashboardLayoutPage,type WidgetPlacement,positionWidget,transferWid
 import {dashboardRequest} from '../workspace/client';
 import {useWorkspaceRole,useWorkspacePermission} from '../workspace/WorkspacePermissions';
 type Document={pages:DashboardLayoutPage[];customized:boolean;updatedAt:string};
-export function useDashboardLayout(api:string,revision:string,onSaved:()=>void,onDirty:(dirty:boolean)=>void,enabled=true){
+export function useDashboardLayout(api:string,revision:string,onSaved:(updatedAt:string)=>void,onDirty:(dirty:boolean)=>void,enabled=true){
  const saveInFlight=useRef(false);
- const [paused,setPaused]=useState(false);
  const [reload,setReload]=useState(0);
  const [document,setDocument]=useState<Document|null>(null),[selected,setSelected]=useState(''),[dirty,setDirty]=useState(false),[loading,setLoading]=useState(true),[saving,setSaving]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState(''),[editing,setEditing]=useState(false);
  useEffect(()=>{if(!enabled){setLoading(false);setDocument(null);setDirty(false);return;}const controller=new AbortController();setLoading(true);setError('');setDocument(null);setDirty(false);setPaused(false);dashboardRequest<Document>(api+'/layout',{signal:controller.signal}).then(data=>{if(controller.signal.aborted)return;setDocument(data);setSelected(id=>data.pages.some(p=>p.id===id)?id:data.pages[0].id);}).catch(e=>{if(!controller.signal.aborted)setError(e instanceof Error?e.message:'Unable to load dashboard pages.');}).finally(()=>{if(!controller.signal.aborted)setLoading(false);});return()=>controller.abort();},[api,revision,reload,enabled]);
  useEffect(()=>onDirty(dirty),[dirty,onDirty]);
- useEffect(()=>{if(!dirty)return;const warn=(e:BeforeUnloadEvent)=>{e.preventDefault();e.returnValue='';};window.addEventListener('beforeunload',warn);return()=>window.removeEventListener('beforeunload',warn);},[dirty]);
  function change(action:(pages:DashboardLayoutPage[])=>DashboardLayoutPage[]){if(!document)return;try{const pages=action(document.pages);setDocument({...document,pages,customized:true});setDirty(true);setError('');setNotice('Unsaved page and layout changes.');}catch(e){setError(e instanceof Error&&e.message==='LAYOUT_OVERLAP'?'That space is occupied. Choose another row or column.':'Choose a valid position and size within the 12-column grid.');}}
- async function save(){if(!document||saving||saveInFlight.current)return;saveInFlight.current=true;setPaused(false);setSaving(true);setError('');try{const saved=await dashboardRequest<{updatedAt:string}>(api+'/layout',{method:'POST',body:JSON.stringify({pages:document.pages,expectedUpdatedAt:document.updatedAt})});setDocument({...document,updatedAt:saved.updatedAt});setDirty(false);setNotice('Dashboard pages and layout saved.');onSaved();}catch(e){setPaused(true);setError(e instanceof Error?e.message:'Unable to save layout.');}finally{saveInFlight.current=false;setSaving(false);}}
- const autoSave=useRef(save);autoSave.current=save;
- useEffect(()=>{if(!dirty||saving||loading||paused)return;const timer=setTimeout(()=>void autoSave.current(),900);return()=>clearTimeout(timer);},[document,dirty,saving,loading,paused]);
+ async function save():Promise<boolean>{if(!document||saving||saveInFlight.current)return false;saveInFlight.current=true;setSaving(true);setError('');try{const saved=await dashboardRequest<{updatedAt:string}>(api+'/layout',{method:'POST',body:JSON.stringify({pages:document.pages,expectedUpdatedAt:document.updatedAt})});setDocument({...document,updatedAt:saved.updatedAt});setDirty(false);setNotice('Dashboard layout saved.');onSaved(saved.updatedAt);return true;}catch(e){setError(e instanceof Error?e.message:'Unable to save layout.');return false;}finally{saveInFlight.current=false;setSaving(false);}}
  function discard(){if(window.confirm('Discard unsaved page and layout changes?'))setReload(n=>n+1);}
  return {discard,document,selected,setSelected,dirty,loading,saving,error,setError,notice,editing,setEditing,change,save};
 }
@@ -44,9 +40,9 @@ export default function DashboardLayoutEditor({layout,definition,locked,readOnly
    <button type="button" disabled={disabled||!name.trim()||doc.pages.length>=12} onClick={()=>{const id=crypto.randomUUID();layout.change(pages=>[...pages,{id,name:name.trim(),widgets:[]}]);layout.setSelected(id);setName('');}}>Add page</button>{' '}
    {([-1,1] as const).map(direction=><button key={direction} type="button" disabled={disabled||doc.pages.findIndex(p=>p.id===page.id)+(direction)<0||doc.pages.findIndex(p=>p.id===page.id)+direction>=doc.pages.length} onClick={()=>layout.change(pages=>{const list=[...pages],i=list.findIndex(p=>p.id===page.id);[list[i],list[i+direction]]=[list[i+direction],list[i]];return list;})}>{direction===-1?'Move page earlier':'Move page later'}</button>)}{' '}
    <button type="button" disabled={disabled||doc.pages.length===1} onClick={()=>{if(!window.confirm('Delete this page? Its widgets will move to the first remaining page.'))return;const target=doc.pages.find(p=>p.id!==page.id)!;layout.change(pages=>{let next=pages;for(const p of page.widgets)next=transferWidget(next,p.widgetId,target.id,definition.widgets.find(w=>w.id===p.widgetId)!.kind);return next.filter(p=>p.id!==page.id);});layout.setSelected(target.id);}}>Delete page</button>
-   <p>Selected page: {page.name}. Up to 12 pages can be saved. Valid layout changes save automatically after you pause editing.</p>
+   <p>Selected page: {page.name}. Up to 12 pages can be saved. Save your page and widget changes with the main Save changes action.</p>
    {definition.widgets.map(widget=>{const owner=doc.pages.find(p=>p.widgets.some(w=>w.widgetId===widget.id)),placement=owner?.widgets.find(w=>w.widgetId===widget.id);return owner&&placement?<PlacementEditor key={widget.id+owner.id+JSON.stringify(placement)} placement={placement} widget={widget} pages={doc.pages} pageId={owner.id} layout={layout} disabled={disabled}/>:null;})}
-   <button type="button" disabled={disabled||!layout.dirty} onClick={()=>void layout.save()}>{layout.saving?'Saving layout…':'Save pages and layout'}</button>{' '}<button type="button" disabled={disabled||!layout.dirty} onClick={layout.discard}>Discard page and layout changes</button>
+   {layout.dirty?<p role="status">Unsaved page and layout changes. Select Save changes above to keep them.</p>:null}
   </details>:null}
  </section>;
 }

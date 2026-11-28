@@ -20,7 +20,7 @@ import DashboardExploration from './DashboardExploration';
 import { chartDrilldownQuery } from '../../engines/visualization/drilldown';
 import ComparisonControls, { comparisonMessage } from './ComparisonControls';
 import { useWorkspacePresentation, formatWorkspaceDate } from '../workspace/WorkspacePresentation';
-export default function DashboardCanvas({ workspaceId, viewId, updatedAt, reloadKey, sourceVersionId, definition, onDefinitionChange, onRefreshed, hasUnsavedChanges, onLayoutDirtyChange, layoutResetKey, readOnly = false, viewOnly = false }: {
+export default function DashboardCanvas({ workspaceId, viewId, updatedAt, reloadKey, sourceVersionId, definition, onDefinitionChange, onRefreshed, onLayoutDirtyChange, onLayoutSaveReady, layoutResetKey, editMode = false, readOnly = false }: {
     workspaceId: string;
     viewId: string;
     updatedAt: string;
@@ -28,11 +28,14 @@ export default function DashboardCanvas({ workspaceId, viewId, updatedAt, reload
     sourceVersionId: string | null;
     definition: DashboardConfig;
     onDefinitionChange: (definition: DashboardConfig) => void;
-    onRefreshed: () => void;
-    hasUnsavedChanges: boolean;
+    onRefreshed: (updatedAt?: string) => void;
+    hasUnsavedChanges?: boolean;
     onLayoutDirtyChange: (dirty: boolean) => void;
+    onLayoutSaveReady?: (save: (() => Promise<boolean>) | null) => void;
     layoutResetKey: number;
+    editMode?: boolean;
     readOnly?: boolean;
+    viewOnly?: boolean;
     viewOnly?: boolean;
 }) {
     const api = `/dashboard/app/api/workspaces/${encodeURIComponent(workspaceId)}/views/${encodeURIComponent(viewId)}`;
@@ -40,7 +43,8 @@ export default function DashboardCanvas({ workspaceId, viewId, updatedAt, reload
     const canExport = useWorkspacePermission('views.export');
     const canSeeData = useWorkspacePermission('datasets.read'), canSeeAnalysis = useWorkspacePermission('analysis.read'), canSeeReports = useWorkspacePermission('reports.read'), canSeeMonitoring = useWorkspacePermission('monitoring.read');
     const presentation = useWorkspacePresentation();
-    const layout = useDashboardLayout(api, updatedAt + ':' + layoutResetKey, onRefreshed, onLayoutDirtyChange, definition.template !== 'SALES'), canEdit = useWorkspacePermission('views.manage') && !readOnly;
+    const layout = useDashboardLayout(api, updatedAt + ':' + layoutResetKey, onRefreshed, onLayoutDirtyChange, definition.template !== 'SALES');
+    const canManage = useWorkspacePermission('views.manage') && !readOnly, canEdit = canManage && editMode;
     const gridRef = useRef<HTMLDivElement>(null), resizing = useRef<{
         widgetId: string;
         pointerId: number;
@@ -49,7 +53,9 @@ export default function DashboardCanvas({ workspaceId, viewId, updatedAt, reload
     } | null>(null), resizeDragged = useRef(false);
     const dragOffset = useRef({ x: 0, y: 0 });
     const activePage = layout.document?.pages.find(p => p.id === layout.selected);
-    const editingLayout = canEdit && layout.editing && !layout.loading && !layout.saving && !hasUnsavedChanges;
+    const editingLayout = canEdit && layout.editing && !layout.loading && !layout.saving;
+    useEffect(() => { layout.setEditing(editMode); }, [editMode]);
+    useEffect(() => { onLayoutSaveReady?.(layout.save); return () => onLayoutSaveReady?.(null); }, [layout.save, onLayoutSaveReady]);
     const [dimensions, setDimensions] = useState<DashboardAnalysis['dimensions']>([]);
     const [showRows, setShowRows] = useState(false);
     const salesQueryBeforeDrill = useRef<AnalysisQuery | null>(null);
@@ -243,15 +249,14 @@ export default function DashboardCanvas({ workspaceId, viewId, updatedAt, reload
    {field && !missingOnly ? <label>{dim?.role === 'DATE' ? 'From' : 'Value'}<input type={dim?.role === 'DATE' ? 'date' : 'text'} value={value} onChange={e => setValue(e.target.value)} maxLength={512}/></label> : null}
    {dim?.role === 'DATE' && !missingOnly ? <><label>Through<input type="date" value={end} onChange={e => setEnd(e.target.value)}/></label><label><input type="checkbox" checked={compare} onChange={e => setCompare(e.target.checked)}/>Compare previous period</label></> : null}
    <button type="button" disabled={loading} onClick={apply}>Apply filter</button><button type="button" disabled={loading} onClick={() => { setField(''); setMissingOnly(false); setQuery({ filters: [], compare: false }); }}>Clear filters</button>
-   <button type="button" disabled={loading || hasUnsavedChanges || layout.dirty || !canEdit} onClick={refreshData}>Use latest calculated data</button>
+   <button type="button" disabled={loading || layout.dirty || !canManage} onClick={refreshData}>Use latest calculated data</button>
    {definition.template !== 'SALES' ? <button type="button" disabled={!canExport || !data || loading || exporting} onClick={download}>{exporting ? 'Exporting…' : 'Download metric report'}</button> : null}
   </div>
   {query.filters.length ? <section aria-label="Selected filters" style={{ overflowWrap: 'anywhere' }}><p>Selected filters: {query.filters.map(filter => filter.type === 'MISSING' ? `${filter.field}: missing values` : filter.type === 'DATE_RANGE' ? `${filter.field}: ${filter.value} through ${filter.end}` : `${filter.field}: ${JSON.stringify(filter.value)}`).join('; ')}{query.comparison?.through ? `. Data observed through ${query.comparison.through}.` : null}</p></section> : null}
   <details style={{ marginTop: 18, padding: 14, border: "1px solid var(--av-border,#ccd9e5)", borderRadius: 12, background: "#fff" }}><summary style={{ fontWeight: 700, cursor: "pointer" }}>Advanced dashboard tools</summary><p style={{ color: "var(--av-muted,#526779)" }}>Comparisons, layout customization, data exploration, and additional widgets are available here.</p>
   <ComparisonControls query={query} onChange={setQuery} disabled={loading}/>
-  {data?.analysis.comparisonPeriods ? <section aria-label="Applied comparison"><p>Current: {data.analysis.comparisonPeriods.current.start} through {data.analysis.comparisonPeriods.current.end} ({data.analysis.comparisonPeriods.currentDays} days). Comparison: {data.analysis.comparisonPeriods.previous.start} through {data.analysis.comparisonPeriods.previous.end} ({data.analysis.comparisonPeriods.previousDays} days).</p>{data.analysis.comparisonPeriods.partial ? <p>Both periods use the same elapsed number of observed days.</p> : null}{data.analysis.comparisonPeriods.overlap ? <p role="status">The selected comparison overlaps the current period.</p> : null}</section> : null}
-  <DashboardLayoutEditor readOnly={readOnly} layout={layout} definition={definition} locked={hasUnsavedChanges}/>
-  <DashboardExploration api={api} query={query} onQuery={setQuery} showRows={showRows} onShowRows={setShowRows} revision={updatedAt + ':' + reloadKey + ':' + sourceVersionId}/>
+ const dashboardEditTools = <>
+  <DashboardLayoutEditor readOnly={readOnly || !editMode} layout={layout} definition={definition} locked={layout.saving}/>
   {data ? <details style={{ marginTop: 12 }}><summary>Add a widget</summary><label>Metric<select aria-label="Metric" value={newMetric} onChange={e => setNewMetric(e.target.value)}><option value="">Choose a metric</option>{data.analysis.outcomes.filter(m => m.status === 'READY').map(m => <option key={m.key} value={m.key}>{m.definition.label}</option>)}</select></label><label>Presentation<select aria-label="Presentation" value={newKind} onChange={e => setNewKind(e.target.value as DashboardWidgetKind)}>{['KPI', 'BAR', 'LINE', 'TABLE', 'HORIZONTAL_BAR'].map(k => <option key={k}>{k}</option>)}</select></label>{newKind !== 'KPI' ? <label>Group by<select aria-label="Group by" value={newDimension} onChange={e => setNewDimension(e.target.value)}><option value="">Choose a field</option>{dimensions.filter(d => newKind === 'LINE' ? d.role === 'DATE' : ['BAR', 'HORIZONTAL_BAR'].includes(newKind) ? d.role === 'DIMENSION' : true).map(d => <option key={d.field}>{d.field}</option>)}</select></label> : null}<button type="button" disabled={!canEdit || layout.dirty || !newMetric || definition.widgets.length >= 30} onClick={() => {
                 try {
                     onDefinitionChange(addDashboardWidget(definition, newMetric as Parameters<typeof addDashboardWidget>[1], newKind, newDimension || undefined, data.analysis.outcomes, dimensions.map(d => d.field)));
@@ -260,7 +265,10 @@ export default function DashboardCanvas({ workspaceId, viewId, updatedAt, reload
                 catch (e) {
                     setError(e instanceof Error ? e.message : 'Unable to add widget.');
                 }
-            }}>Add widget</button><p>Save changes to calculate the new widget.</p></details> : null}
+            }}>Add a widget</button><p>New widgets appear after you save your changes.</p></details> : null}
+ </>;
+  {data?.analysis.comparisonPeriods ? <section aria-label="Applied comparison"><p>Current: {data.analysis.comparisonPeriods.current.start} through {data.analysis.comparisonPeriods.current.end} ({data.analysis.comparisonPeriods.currentDays} days). Comparison: {data.analysis.comparisonPeriods.previous.start} through {data.analysis.comparisonPeriods.previous.end} ({data.analysis.comparisonPeriods.previousDays} days).</p>{data.analysis.comparisonPeriods.partial ? <p>Both periods use the same elapsed number of observed days.</p> : null}{data.analysis.comparisonPeriods.overlap ? <p role="status">The selected comparison overlaps the current period.</p> : null}</section> : null}
+  <DashboardExploration api={api} query={query} onQuery={setQuery} showRows={showRows} onShowRows={setShowRows} revision={updatedAt + ':' + reloadKey + ':' + sourceVersionId}/>
   </details>
  </>;
     if (definition.template === 'SALES')
@@ -268,7 +276,9 @@ export default function DashboardCanvas({ workspaceId, viewId, updatedAt, reload
     return <section className="av-dashboard-results" aria-label="Dashboard results"><div className={undefined}>
  <div className={undefined}>
   {<h2>{definition.name}</h2>}
-  {!viewOnly ? dashboardTools : null}
+  {!editMode ? dashboardTools : null}
+  {editMode && canManage && definition.template !== 'SALES' ? dashboardEditTools : null}
+  {editMode && canManage && definition.template === 'SALES' ? <p role="note">Sales uses its dedicated performance dashboard. You can rename this dashboard here; its specialized visual arrangement is not editable in this workspace.</p> : null}
   {loading ? <p role="status">Calculating dashboard…</p> : null}{error ? <p role="alert">{error}</p> : null}
   {data ? <>{<p>{data.analysis.quality.selectedRows} selected source rows</p>}<div ref={gridRef} role="group" aria-label="Dashboard widget grid" className={layout.document?.customized ? styles.customGrid : undefined} style={layout.document?.customized ? (editingLayout ? { minHeight: 480 } : undefined) : { display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(260px,1fr))', gap: 16 }} onDragOver={e => {
                 if (editingLayout)
