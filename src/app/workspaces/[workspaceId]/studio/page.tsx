@@ -61,6 +61,21 @@ function previewCell(value:unknown,type:string){
 function uploadErrorMessage(body:{error?:string;message?:string},status:number){
  return (status===401?"Your session expired. It may have been refreshed; retry this action. If it fails again, sign in again.":status===403?"Your workspace role does not allow this action.":undefined)??body.message??(body.error&&uploadErrors[body.error])??("Upload failed (HTTP "+status+"). Please try again.");
 }
+function ruleChoiceLabel(key:string,choice:string){
+ const labels:Record<string,Record<string,string>>={
+  grain:{ORDER:"One order per row",ORDER_ITEM:"One product line per row",INVOICE:"One invoice per row",INVOICE_ITEM:"One invoice line per row",TRANSACTION:"One transaction per row",CUSTOMER:"One customer per row",PRODUCT:"One product per row",DAY:"One business day per row",PERIOD:"One reporting period per row",RECORD:"One source record per row"},
+  currencyMode:{SINGLE:"One currency throughout",MULTI:"More than one currency",UNSPECIFIED:"Not confirmed"},
+  revenueBasis:{NET:"Net revenue",GROSS:"Gross revenue",UNKNOWN:"Not confirmed"},
+  costBasis:{COGS:"Cost of goods sold",UNKNOWN:"Not confirmed"},
+  cancellationTreatment:{UNKNOWN:"Not confirmed",ALREADY_EXCLUDED:"Cancelled orders are already removed",EXCLUDE_ROWS:"Exclude rows marked as cancelled"},
+  returnTreatment:{UNKNOWN:"Not confirmed",ALREADY_NETTED:"Returned units are already removed",DEDUCT_RETURNED_UNITS:"Subtract returned units"},
+ };
+ if(labels[key]?.[choice])return labels[key][choice];
+ if(choice==="true")return "Yes";
+ if(choice==="false")return "No";
+ if(choice.toLowerCase()==="unknown")return "Not sure";
+ return choice.replaceAll("_"," ");
+}
 type DatasetVersion={id:string;version:number;status:string;importMode:string;rowCount:number|null;sourceFormat:string;createdAt:string;importSummary:Record<string,unknown>|null};
 
 const readWorkspaceResource=dashboardAuthenticatedFetch;
@@ -337,7 +352,7 @@ export default function DashboardStudioPage() {
   const view=views.find(x=>x.id===selected);
   const ruleFields=[
     {key:"grain",label:"What does one row represent?",choices:["ORDER","ORDER_ITEM","INVOICE","INVOICE_ITEM","TRANSACTION","CUSTOMER","PRODUCT","DAY","PERIOD","RECORD"]},
-    {key:"rowAmountsConfirmed",label:"All monetary inputs are per line, not repeated document totals (line-item data)",choices:["true","false"]},
+    {key:"rowAmountsConfirmed",label:"Are monetary amounts recorded separately for each product or invoice line?",choices:["true","false"]},
     {key:"currencyMode",label:"Currency structure",choices:["SINGLE","MULTI","UNSPECIFIED"]},
     {key:"revenueBasis",label:"Revenue basis",choices:["NET","GROSS","UNKNOWN"]},
     {key:"costBasis",label:"Cost basis",choices:["COGS","UNKNOWN"]},
@@ -374,18 +389,25 @@ export default function DashboardStudioPage() {
   ];
   const essentialRuleKeys=new Set(["grain","currencyMode","revenueBasis","costBasis","refundsIncluded","discountsIncluded","taxIncluded","shippingIncluded","cancellationTreatment","returnTreatment"]);
   const applicableRuleFields=ruleFields.filter(field=>essentialRuleKeys.has(field.key)||selectedTemplate==="SALES"&&field.key.startsWith("sales")||selectedTemplate==="CUSTOMER"&&field.key==="customerHistoryConfirmed"||selectedTemplate==="MARKETING"&&field.key.startsWith("marketing")||selectedTemplate==="INVENTORY"&&field.key.startsWith("inventory")||selectedTemplate==="OPERATIONS"&&field.key.startsWith("operations"));
-  const optionalRuleFields=applicableRuleFields.filter(field=>!essentialRuleKeys.has(field.key));
+  const optionalRuleFields=applicableRuleFields.filter(field=>!essentialRuleKeys.has(field.key)&&field.key!=="rowAmountsConfirmed");
+    const selectedGrainForRules=ruleChoices.grain??savedRuleValue("grain");
+    const lineItemGrain=["ORDER_ITEM","INVOICE_ITEM"].includes(selectedGrainForRules);
     function savedRuleValue(key:string){const value=datasetForReview?.metricRules?.[key];return value===null?"unknown":value===undefined?"":String(value);}
   async function saveMetricRules():Promise<boolean>{
     if(!canAnalyze||!datasetForReview?.latestVersionId||savingRules)return false;
     const chosen=Object.fromEntries(ruleFields.map(field=>[field.key,ruleChoices[field.key]||(savedRuleValue(field.key)||(field.key==="marketingAttribution"?"UNCONFIRMED":["customerHistoryConfirmed","rowAmountsConfirmed","salesPlanningBasisConfirmed","salesRepresentativeAttributionConfirmed","salesOpportunityCohortConfirmed","salesCycleBasisConfirmed","salesPriceVolumeBasisConfirmed","salesForecastBasisConfirmed","salesVolatilityPeriodConfirmed","salesGrowthContributionBasisConfirmed","salesPipelineSnapshotConfirmed","salesDiscountBasisConfirmed","salesRefundBasisConfirmed","salesReturnBasisConfirmed","marketingAcquisitionsConfirmed","marketingSpendDeduplicated","inventorySnapshotConfirmed","inventorySnapshotUniqueProducts","inventoryTurnoverPeriodConfirmed","operationsPeriodConfirmed","operationsHoursBasisConfirmed","operationsCycleTimeBasisConfirmed","operationsErrorsAreDefectiveUnits"].includes(field.key)?"false":""))]));
+    const rowAmountsChoice=ruleChoices.rowAmountsConfirmed??savedRuleValue("rowAmountsConfirmed");
+    const selectedGrain=chosen.grain;
+    const lineItemGrainSelected=["ORDER_ITEM","INVOICE_ITEM"].includes(selectedGrain);
     const existingCurrency=String(datasetForReview.metricRules?.currency??"").trim().toUpperCase();
     const existingRulesReady=datasetForReview.metricRules?.versionId===datasetForReview.latestVersionId
       &&[...essentialRuleKeys].every(key=>savedRuleValue(key)!=="")
+      &&(!["ORDER_ITEM","INVOICE_ITEM"].includes(savedRuleValue("grain"))||["true","false"].includes(savedRuleValue("rowAmountsConfirmed")))
       &&(savedRuleValue("currencyMode")!=="SINGLE"||/^[A-Z]{3}$/.test(existingCurrency));
     const hasRuleChanges=Object.entries(ruleChoices).some(([key,value])=>value!==savedRuleValue(key))||unitChoices!==null;
     if(existingRulesReady&&!hasRuleChanges)return true;
     if(["grain","currencyMode","revenueBasis","costBasis","refundsIncluded","discountsIncluded","taxIncluded","shippingIncluded","cancellationTreatment","returnTreatment"].some(key=>!chosen[key])){setRulesMessage("Review the required calculation details before preparing your dashboard.");document.getElementById("business-rules")?.setAttribute("open","");return false;}
+    if(lineItemGrainSelected&&!["true","false"].includes(rowAmountsChoice)){setRulesMessage("Confirm whether each line contains its own monetary amounts or repeats an order or invoice total. If the amounts are not confirmed as per-line values, choose No; revenue and cost metrics will remain unavailable.");document.getElementById("business-rules")?.setAttribute("open","");return false;}
     const currencyMode=chosen.currencyMode;
     const currency=currencyMode==="SINGLE"?(ruleChoices.currency??String(datasetForReview.metricRules?.currency??presentation?.currency??"")).trim().toUpperCase():null;
     if(currencyMode==="SINGLE"&&!/^[A-Z]{3}$/.test(currency??"")){setRulesMessage("Enter the three-letter currency code.");document.getElementById("business-rules")?.setAttribute("open","");return false;}
@@ -394,7 +416,7 @@ export default function DashboardStudioPage() {
       revenueBasis:chosen.revenueBasis,costBasis:chosen.costBasis,
       refundsIncluded:booleanChoice(chosen.refundsIncluded),discountsIncluded:booleanChoice(chosen.discountsIncluded),
       taxIncluded:booleanChoice(chosen.taxIncluded),shippingIncluded:booleanChoice(chosen.shippingIncluded),timezone:(ruleChoices.timezone??String(datasetForReview.metricRules?.timezone??presentation?.timezone??"")).trim()||null,
-      cancellationTreatment:chosen.cancellationTreatment,returnTreatment:chosen.returnTreatment,rowAmountsConfirmed:chosen.rowAmountsConfirmed==="true",
+      cancellationTreatment:chosen.cancellationTreatment,returnTreatment:chosen.returnTreatment,rowAmountsConfirmed:lineItemGrainSelected&&rowAmountsChoice==="true",
       marketingAttribution:chosen.marketingAttribution,marketingSpendDeduplicated:chosen.marketingSpendDeduplicated==="true",marketingAcquisitionsConfirmed:chosen.marketingAcquisitionsConfirmed==="true",
       inventorySnapshotConfirmed:chosen.inventorySnapshotConfirmed==="true",inventorySnapshotUniqueProducts:chosen.inventorySnapshotUniqueProducts==="true",
       inventoryTurnoverPeriodConfirmed:chosen.inventoryTurnoverPeriodConfirmed==="true",
@@ -690,10 +712,17 @@ export default function DashboardStudioPage() {
       {!datasetsLoading&&!datasetError&&datasets.length===0?<p>You have not uploaded any business data yet.</p>:null}
       {datasetForReview?.latestVersionId?<details id="business-rules" open={datasetForReview.metricConfirmationRequired} tabIndex={-1} style={{marginTop:16}}>
         <summary>Review calculation details</summary>
-        <p>Confirm the essentials below so your Sales totals are trustworthy. Other calculations can be configured later if needed.</p>
+        <p>These are explicit business decisions, not guesses from column names. They determine which calculations are safe. If you are unsure, choose Not confirmed or No where available; affected metrics will stay unavailable rather than showing a potentially incorrect result.</p>
         {datasetForReview?.grainSuggestion?<section aria-label="Suggested row meaning"><h3>Suggested row meaning: {datasetForReview.grainSuggestion.kind.replaceAll("_"," ")}</h3><p>Advisory only. Review {datasetForReview.grainSuggestion.rowCount} rows; confirm the actual meaning below. Saved business rules are not changed by this suggestion.</p><ul>{datasetForReview.grainSuggestion.evidence.map((e,i)=><li key={i}>{e}</li>)}</ul></section>:<p>Row meaning has not been assessed for this version. Review and confirm it below.</p>}
-        <h3>Essential details</h3><p>We only ask for information that cannot be safely assumed from your file. If you're unsure, select Unknown where available; unsupported calculations will remain unavailable.</p>
-        <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(220px,1fr))",gap:12}}>{ruleFields.filter(field=>essentialRuleKeys.has(field.key)).map(field=><label key={field.key}>{field.label}<select aria-label={field.label} value={ruleChoices[field.key]??savedRuleValue(field.key)} disabled={!canAnalyze||savingRules} onChange={event=>setRuleChoices(values=>({...values,[field.key]:event.target.value}))} style={{display:"block",width:"100%",padding:8,marginTop:4}}><option value="">Select</option>{field.choices.map(choice=><option value={choice} key={choice}>{choice==="unknown"?"Unknown":choice.replaceAll("_"," ")}</option>)}</select></label>)}</div>
+        <h3>Essential details</h3><p>We ask only for decisions that affect whether a business metric can be calculated accurately. Suggestions never count as confirmation.</p>
+        <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(260px,1fr))",gap:12}}>{ruleFields.filter(field=>essentialRuleKeys.has(field.key)||(field.key==="rowAmountsConfirmed"&&lineItemGrain)).map(field=><div key={field.key}><label>{field.label}<select aria-label={field.label} value={ruleChoices[field.key]??savedRuleValue(field.key)} disabled={!canAnalyze||savingRules} onChange={event=>setRuleChoices(values=>({...values,[field.key]:event.target.value}))} style={{display:"block",width:"100%",padding:8,marginTop:4}}><option value="">Select</option>{field.choices.map(choice=><option value={choice} key={choice}>{ruleChoiceLabel(field.key,choice)}</option>)}</select></label>
+          {field.key==="grain"?<p role="note">Why it matters: the row meaning controls how records are counted and whether amounts can be added. Example: an order containing two products has two rows; choose One product line per row, not One order per row. Averidi also checks the identity fields and will keep affected metrics unavailable if the structure is not valid.</p>:null}
+          {field.key==="rowAmountsConfirmed"?<p role="note">Example: if order A has two product rows with separate amounts of 40 and 60, choose Yes. If the order total of 100 is repeated on both rows, choose No—adding those rows would incorrectly produce 200. Choosing No keeps revenue and cost metrics unavailable.</p>:null}
+          {field.key==="currencyMode"?<p role="note">Why it matters: amounts in different currencies cannot safely be added. Choose One currency throughout only when that is true for the full dataset; then enter its three-letter code. With multiple or unconfirmed currencies, monetary metrics remain unavailable until a supported currency conversion or single-currency filter is confirmed.</p>:null}
+          {field.key==="revenueBasis"?<p role="note">Why it matters: Averidi's governed revenue calculations require a confirmed net-revenue basis. Choosing Gross revenue or Not confirmed does not convert it to net; revenue-based metrics remain unavailable.</p>:null}
+          {field.key==="costBasis"?<p role="note">Why it matters: choose Cost of goods sold only when the field represents the actual cost of the goods sold. If it is unknown or represents another kind of cost, profit and gross-margin calculations remain unavailable.</p>:null}
+        </div>)}</div>
+        <p role="note">For discounts and refunds, Yes means the amount is already included and will not be deducted again. No means a separate, complete and confirmed discount or refund amount is required before it can be deducted. Not sure keeps revenue unavailable. Tax and shipping inclusion must also be explicitly confirmed.</p>
         {(ruleChoices.currencyMode??savedRuleValue("currencyMode"))==="SINGLE"?<label style={{display:"block",marginTop:12}}>Three-letter currency code<input maxLength={3} placeholder="USD" value={ruleChoices.currency??String(datasetForReview.metricRules?.currency??presentation?.currency??"")} disabled={!canAnalyze||savingRules} onChange={event=>setRuleChoices(values=>({...values,currency:event.target.value}))} style={{display:"block",padding:8}}/></label>:null}
         <label style={{display:'block',marginTop:12}}>Business timezone (required for dates)<input disabled={!canAnalyze||savingRules} placeholder="America/New_York" value={ruleChoices.timezone??String(datasetForReview.metricRules?.timezone??presentation?.timezone??'')} onChange={event=>setRuleChoices(v=>({...v,timezone:event.target.value}))}/></label>
         <details style={{marginTop:16}}><summary>Additional settings for advanced calculations (optional)</summary><p>These are only needed for additional metrics. Leave them unchanged unless you know the correct answers.</p>

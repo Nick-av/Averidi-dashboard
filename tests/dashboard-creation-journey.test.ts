@@ -135,3 +135,16 @@ test('dashboard View and Edit modes separate exploration from customization and 
  assert.match(finished,/studio\?section=view&mode=edit&view=/);
  assert.match(studio,/query\.get\('mode'\)==='edit'/);
 });
+
+
+test('financial and row-structure confirmations explain their effect and require explicit line amounts',()=>{
+ const studio=read('../src/app/workspaces/[workspaceId]/studio/page.tsx');
+ assert.match(studio,/lineItemGrainSelected/);
+ assert.match(studio,/\["true","false"\]\.includes\(rowAmountsChoice\)/);
+ assert.match(studio,/order total of 100 is repeated on both rows/);
+ assert.match(studio,/One product line per row/);
+ assert.match(studio,/three-letter code/);
+ assert.match(studio,/governed revenue calculations require a confirmed net-revenue basis/);
+ assert.match(studio,/profit and gross-margin calculations remain unavailable/);
+ assert.match(studio,/ruleChoiceLabel\(field\.key,choice\)/);
+});

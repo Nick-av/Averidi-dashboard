@@ -26,3 +26,13 @@ test("business rules reject fabricated statuses and implicit confirmations",()=>
  assert.equal(metricRulesSchema.safeParse({...valid,qualityStatus:"PASS"}).success,false);
  assert.equal(metricRulesSchema.safeParse({...valid,versionId:""}).success,false);
 });
+
+
+test("line-item grain keeps monetary metrics blocked unless per-line amounts are explicitly confirmed",()=>{
+ const missing=metricRulesSchema.parse({...valid,grain:"ORDER_ITEM"});
+ const notConfirmed=metricRulesSchema.parse({...valid,grain:"ORDER_ITEM",rowAmountsConfirmed:false});
+ const confirmed=metricRulesSchema.parse({...valid,grain:"ORDER_ITEM",rowAmountsConfirmed:true});
+ assert.equal(metricRulesToEngineSemantics(missing).rowAmountsConfirmed,false);
+ assert.equal(metricRulesToEngineSemantics(notConfirmed).rowAmountsConfirmed,false);
+ assert.equal(metricRulesToEngineSemantics(confirmed).rowAmountsConfirmed,true);
+});
