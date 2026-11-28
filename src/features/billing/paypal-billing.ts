@@ -257,8 +257,10 @@ export async function processPaypalWebhook(raw:Buffer,headers:Headers,transport:
       const previousInvoice=await tx.dashboardInvoice.findFirst({where:{workspaceId,provider:'PAYPAL'},orderBy:{periodEnd:'desc'}});
       const req=requestData(attempt!);
       if(sale.data.amount.currency!==req.currency||decimalMinor(sale.data.amount.total,sale.data.amount.currency)!==req.discountedAmountMinor)throw Error('BILLING_ACCOUNT_MISMATCH');
+      const invoicePlan=await tx.dashboardBillingPlan.findUnique({where:{id:attempt!.planId},select:{billingInterval:true}});
+      if(!invoicePlan?.billingInterval)throw Error('INVALID_BILLING_SNAPSHOT');
       const periodStart=previousInvoice?.periodEnd??paidAt;
-      const periodEnd=remote.billing_info?.next_billing_time?new Date(remote.billing_info.next_billing_time):addPeriod(periodStart,req.planCode.endsWith('ANNUAL')?'year':'month');
+      const periodEnd=remote.billing_info?.next_billing_time?new Date(remote.billing_info.next_billing_time):addPeriod(periodStart,invoicePlan.billingInterval);
       const amount=new Prisma.Decimal(sale.data.amount.total);
       await tx.dashboardInvoice.upsert({where:{provider_externalInvoiceId:{provider:'PAYPAL',externalInvoiceId:sale.data.id}},create:{workspaceId,provider:'PAYPAL',externalInvoiceId:sale.data.id,customerId:record.customerId,subscriptionId:subscription.id,currency:sale.data.amount.currency,amount,status:'PAID',periodStart,periodEnd,paidAt},update:{currency:sale.data.amount.currency,amount,status:'PAID',periodEnd,paidAt}});
      }else{
