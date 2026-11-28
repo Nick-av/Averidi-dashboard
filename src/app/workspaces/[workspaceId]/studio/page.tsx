@@ -375,6 +375,12 @@ export default function DashboardStudioPage() {
   async function saveMetricRules():Promise<boolean>{
     if(!canAnalyze||!datasetForReview?.latestVersionId||savingRules)return false;
     const chosen=Object.fromEntries(ruleFields.map(field=>[field.key,ruleChoices[field.key]||(savedRuleValue(field.key)||(field.key==="marketingAttribution"?"UNCONFIRMED":["customerHistoryConfirmed","rowAmountsConfirmed","salesPlanningBasisConfirmed","salesRepresentativeAttributionConfirmed","salesOpportunityCohortConfirmed","salesCycleBasisConfirmed","salesPriceVolumeBasisConfirmed","salesForecastBasisConfirmed","salesVolatilityPeriodConfirmed","salesGrowthContributionBasisConfirmed","salesPipelineSnapshotConfirmed","salesDiscountBasisConfirmed","salesRefundBasisConfirmed","salesReturnBasisConfirmed","marketingAcquisitionsConfirmed","marketingSpendDeduplicated","inventorySnapshotConfirmed","inventorySnapshotUniqueProducts","inventoryTurnoverPeriodConfirmed","operationsPeriodConfirmed","operationsHoursBasisConfirmed","operationsCycleTimeBasisConfirmed","operationsErrorsAreDefectiveUnits"].includes(field.key)?"false":""))]));
+    const existingCurrency=String(datasetForReview.metricRules?.currency??presentation?.currency??"").trim().toUpperCase();
+    const existingRulesReady=datasetForReview.metricRules?.versionId===datasetForReview.latestVersionId
+      &&[...essentialRuleKeys].every(key=>savedRuleValue(key)!=="")
+      &&(savedRuleValue("currencyMode")!=="SINGLE"||/^[A-Z]{3}$/.test(existingCurrency));
+    const hasRuleChanges=Object.entries(ruleChoices).some(([key,value])=>value!==savedRuleValue(key))||unitChoices!==null;
+    if(existingRulesReady&&!hasRuleChanges)return true;
     if(["grain","currencyMode","revenueBasis","costBasis","refundsIncluded","discountsIncluded","taxIncluded","shippingIncluded","cancellationTreatment","returnTreatment"].some(key=>!chosen[key])){setRulesMessage("Review the required calculation details before preparing your dashboard.");document.getElementById("business-rules")?.setAttribute("open","");return false;}
     const currencyMode=chosen.currencyMode;
     const currency=currencyMode==="SINGLE"?(ruleChoices.currency??String(datasetForReview.metricRules?.currency??presentation?.currency??"")).trim().toUpperCase():null;
@@ -406,8 +412,9 @@ export default function DashboardStudioPage() {
     if(!canAnalyze||!datasetForReview?.latestVersionId||confirmingFields)return false;
     if(!datasetForReview.suggestedMappings.length)return true;
     const mappings=datasetForReview.suggestedMappings.flatMap(field=>{
-      const concept=fieldChoices[field.sourceField]??datasetForReview.confirmedMappings.find(item=>item.sourceField===field.sourceField)?.canonicalConcept;
-      return concept?[{sourceField:field.sourceField,canonicalConcept:concept}]:[];
+      const concept=fieldChoices[field.sourceField];
+      const confirmed=datasetForReview.confirmedMappings.find(item=>item.sourceField===field.sourceField)?.canonicalConcept;
+      return concept&&concept!==confirmed?[{sourceField:field.sourceField,canonicalConcept:concept}]:[];
     });
     if(!mappings.length)return true;
     setConfirmingFields(true);setConfirmationMessage("");

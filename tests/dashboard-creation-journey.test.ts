@@ -75,6 +75,8 @@ test('dashboard preparation uses one primary action for confirmation, validation
  assert.doesNotMatch(analysis,/Check my data|Create my dashboard|Create \{t\.name\.toLowerCase\(\)\}/);
  assert.match(studio,/async function prepareDashboard\(\):Promise<boolean>/);
  assert.match(studio,/onPrepare=\{prepareDashboard\}/);
+ assert.match(studio,/concept&&concept!==confirmed/);
+ assert.match(studio,/existingRulesReady&&!hasRuleChanges/);
  assert.doesNotMatch(studio,/Save calculation choices|Save confirmed field meanings/);
  assert.match(studio,/<details id="business-rules" open=\{datasetForReview\.metricConfirmationRequired\}/);
  assert.match(studio,/<details id="field-meanings" open=\{missingMeanings\}/);
