@@ -33,7 +33,7 @@ export function salesInsights(data:SalesDashboardData,locale='en-US'){
   const widget=data.widgets.find(item=>item.id===id);
   const metric=widget?outcome(widget.metricKey):undefined;
   const points=widget?.series??[];
-  if(!widget||metric?.status!=='READY'||!points.length||points.some(point=>!validSalesValue(point.value)||point.value!<0||!Number.isFinite(point.rowCount)||point.rowCount<0))continue;
+  if(!widget||!metric||metric.status!=='READY'||!points.length||points.some(point=>!validSalesValue(point.value)||point.value!<0||!Number.isFinite(point.rowCount)||point.rowCount<0))continue;
   const assigned=points.filter(point=>!point.missing);
   const denominator=assigned.reduce((sum,point)=>sum+point.value!,0);
   const records=assigned.reduce((sum,point)=>sum+point.rowCount,0);

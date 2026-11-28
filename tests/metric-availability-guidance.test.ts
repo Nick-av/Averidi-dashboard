@@ -65,4 +65,5 @@ test('Sales insights state the verified metric, comparison periods and denominat
  const dashboard=read('../src/components/auto/AutoDashboard.tsx');
  assert.match(dashboard,/formatAuto\(m\.previous,m\.format,currency,true\)/);
  assert.match(dashboard,/result\.comparison\.start/);
+ assert.match(dashboard,/result\.selectedRange\.start/);
 });
