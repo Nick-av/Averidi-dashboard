@@ -1,9 +1,7 @@
-# Example only: independent Dashboard ingress. No existing website routing is changed.
-# Bind the Dashboard web process to loopback and block any alternate direct access.
-# Set DASHBOARD_RATE_LIMIT_TRUST_PROXY=true and
-# DASHBOARD_RATE_LIMIT_IP_HEADER=x-dashboard-client-ip only with this boundary in place.
-# remote_host uses the actual peer; no client-supplied forwarded address is trusted.
-dashboard.example.invalid {
+# Dedicated Dashboard hostname only. Does not modify averidi.com website routing.
+# The app process binds to 127.0.0.1:3000; do not expose port 3000 publicly.
+# Caddy terminates HTTPS and overwrites the trusted client address header.
+app.averidi.com {
     @dashboard path /dashboard/app /dashboard/app/*
     handle @dashboard {
         reverse_proxy 127.0.0.1:3000 {
