@@ -7,7 +7,8 @@ import {setTimeout as delay} from 'node:timers/promises';
 import {tmpdir} from 'node:os';
 import path from 'node:path';
 import {sealRelease,verifyRelease,initializeHost,installRelease,inventory} from '../scripts/releases/artifact.mjs';
-import {runtimeSettings,releaseHost,hostRequest} from '../scripts/releases/host.mjs';
+import {runtimeSettings,validateProductionRuntimeEnv,validateProductionConfiguration,releaseHost,hostRequest} from '../scripts/releases/host.mjs';
+const validEnv=(storage)=>({DASHBOARD_DATABASE_URL:'postgresql://dashboard_runtime:test@127.0.0.1:5432/dashboard_test',DASHBOARD_STORAGE_BACKEND:'local',DASHBOARD_STORAGE_ROOT:storage,DASHBOARD_PUBLIC_URL:'https://dashboard.example.test',DASHBOARD_PUBLIC_ORIGIN:'https://dashboard.example.test',DASHBOARD_SESSION_SECRET:'a'.repeat(64),DASHBOARD_SESSION_VERSION:'1',DASHBOARD_EMAIL_API_KEY:'re_test_key',DASHBOARD_EMAIL_FROM:'Dashboard <accounts@example.test>',DASHBOARD_STORAGE_BACKUP_KEY:'b'.repeat(64),DASHBOARD_RELEASE_MODE:'OFF',DASHBOARD_EXTERNAL_INTEGRATIONS_ENABLED:'false',DASHBOARD_ADMIN_BRIDGE_ENABLED:'false',DASHBOARD_BILLING_ENABLED:'false',DASHBOARD_BILLING_SELF_SERVICE_ENABLED:'false',DASHBOARD_DATA_CONNECTORS_ENABLED:'false',DASHBOARD_RATE_LIMIT_TRUST_PROXY:'true',DASHBOARD_RATE_LIMIT_IP_HEADER:'x-dashboard-client-ip'});
 async function fixture(){
  const root=await mkdtemp(path.join(tmpdir(),'dashboard-release-unit-')),artifact=path.join(root,'artifact');await mkdir(artifact,{mode:0o700});
  const files={'package.json':JSON.stringify({name:'averidi-dashboard'}),'package-lock.json':'{}','next.config.ts':'export default {};','.next/BUILD_ID':'fixture','node_modules/next/dist/bin/next':'fixture','scripts/releases/worker.mjs':'fixture','scripts/check-database.mjs':'fixture','scripts/check-storage.mjs':'fixture','prisma/schema.prisma':'fixture','prisma/migrations/20260101000000_fixture/migration.sql':'SELECT 1;'};
@@ -43,14 +44,27 @@ test('installation is private, content addressed, idempotent and cannot select a
 });
 test('runtime credentials remain outside builds; unsafe environment keys, other-product targets and owner leakage are rejected',async()=>{
  const f=await fixture();try{
-  const host=path.join(f.root,'host');await initializeHost(host);const file=path.join(host,'runtime.json'),settings={port:39001,env:{DASHBOARD_DATABASE_URL:'postgresql://dashboard_runtime:test@127.0.0.1:5432/dashboard_test',DASHBOARD_STORAGE_ROOT:path.join(f.root,'storage')}};
+  const host=path.join(f.root,'host');await initializeHost(host);const file=path.join(host,'runtime.json'),settings={port:39001,env:validEnv(path.join(f.root,'storage'))};
   await writeFile(file,JSON.stringify(settings),{mode:0o600});const config=await runtimeSettings(host);assert.equal(config.env.DASHBOARD_RELEASE_MODE,'OFF');assert.equal(config.env.DASHBOARD_MIGRATION_DATABASE_URL,'');assert.equal(config.env.DASHBOARD_WORKER_ENABLED,'true');assert.equal(Reflect.get(config.env,'DATABASE_URL'),undefined);assert.equal(Reflect.get(config.env,'NODE_OPTIONS'),undefined);
-  for(const extra of [{NODE_OPTIONS:'--require evil'},{DASHBOARD_MIGRATION_DATABASE_URL:'postgresql://owner:secret@db/dashboard'},{DASHBOARD_EXTERNAL_INTEGRATIONS_ENABLED:'true'},{DASHBOARD_DATABASE_URL:'postgresql://website:secret@db/sales_solutions'},{DASHBOARD_STORAGE_ROOT:path.join(host,'releases','uploads')}]){await writeFile(file,JSON.stringify({...settings,env:{...settings.env,...extra}}));await assert.rejects(runtimeSettings(host),/RELEASE_/);}
+  for(const extra of [{NODE_OPTIONS:'--require evil'},{DASHBOARD_MIGRATION_DATABASE_URL:'postgresql://owner:secret@db/dashboard'},{DASHBOARD_EXTERNAL_INTEGRATIONS_ENABLED:'true'},{DASHBOARD_DATABASE_URL:'postgresql://website:secret@db/sales_solutions'},{DASHBOARD_STORAGE_ROOT:path.join(host,'releases','uploads')},{DASHBOARD_SESSION_SECRET:'short'},{DASHBOARD_PUBLIC_ORIGIN:'http://dashboard.example.test'},{DASHBOARD_BILLING_ENABLED:'true'},{DASHBOARD_EMAIL_API_KEY:'missing'}]){await writeFile(file,JSON.stringify({...settings,env:{...settings.env,...extra}}));await assert.rejects(runtimeSettings(host),/RELEASE_/);}
   await writeFile(file,JSON.stringify(settings));await chmod(file,0o644);await assert.rejects(runtimeSettings(host),/PRIVATE_CONFIG/);
   await assert.rejects(releaseHost(host,new AbortController().signal),/HOST_LOCK_REQUIRED/);
  }finally{await f.cleanup();}
 });
 
+test('production configuration requires HTTPS origin, independent strong keys, sender, dedicated database roles and disabled integrations',async()=>{
+ const f=await fixture();try{
+  const env=validEnv(path.join(f.root,'storage'));
+  assert.equal(validateProductionRuntimeEnv(env,f.root).releaseMode,'OFF');
+  for(const patch of [{DASHBOARD_PUBLIC_URL:'http://dashboard.example.test'},{DASHBOARD_PUBLIC_ORIGIN:'https://other.example.test'},{DASHBOARD_SESSION_SECRET:'weak'},{DASHBOARD_STORAGE_BACKUP_KEY:'weak'},{DASHBOARD_EMAIL_API_KEY:'not-resend'},{DASHBOARD_EMAIL_FROM:'not-an-email'},{DASHBOARD_RELEASE_MODE:'GENERAL'},{DASHBOARD_DATA_CONNECTORS_ENABLED:'true'}])assert.throws(()=>validateProductionRuntimeEnv({...env,...patch},f.root),/RELEASE_/);
+  const host=path.join(f.root,'host');await initializeHost(host);
+  await writeFile(path.join(host,'runtime.json'),JSON.stringify({port:39003,env}),{mode:0o600});
+  await writeFile(path.join(host,'migration.json'),JSON.stringify({DASHBOARD_MIGRATION_DATABASE_URL:'postgresql://dashboard_migrations:owner@127.0.0.1:5432/dashboard_test?schema=public'}),{mode:0o600});
+  const config=await validateProductionConfiguration(host);assert.equal(config.runtimeRole,'dashboard_runtime');assert.equal(config.migrationRole,'dashboard_migrations');
+  await writeFile(path.join(host,'migration.json'),JSON.stringify({DASHBOARD_MIGRATION_DATABASE_URL:'postgresql://dashboard_runtime:owner@127.0.0.1:5432/dashboard_test?schema=public'}),{mode:0o600});
+  await assert.rejects(validateProductionConfiguration(host),/RELEASE_MIGRATION_DATABASE_REJECTED/);
+ }finally{await f.cleanup();}
+});
 test('native supervisor owns an exclusive kernel lock and authenticates its loopback control endpoint',async()=>{
  const f=await fixture();let child:ReturnType<typeof spawn>|undefined;try{
   const host=path.join(f.root,'host');await initializeHost(host);await writeFile(path.join(host,'runtime.json'),JSON.stringify({port:39002,env:{DASHBOARD_DATABASE_URL:'postgresql://dashboard_runtime:test@127.0.0.1:5432/dashboard_test',DASHBOARD_STORAGE_ROOT:path.join(f.root,'storage')}}),{mode:0o600});
