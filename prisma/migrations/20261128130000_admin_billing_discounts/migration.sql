@@ -8,7 +8,7 @@ CREATE TABLE "DashboardBillingDiscount" (
   "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
   "updatedAt" TIMESTAMP(3) NOT NULL,
   CONSTRAINT "DashboardBillingDiscount_pkey" PRIMARY KEY ("id"),
-  CONSTRAINT "DashboardBillingDiscount_percentage_check" CHECK ("percentageOff" BETWEEN 1 AND 100),
+  CONSTRAINT "DashboardBillingDiscount_percentage_check" CHECK ("percentageOff" BETWEEN 1 AND 99),
   CONSTRAINT "DashboardBillingDiscount_code_check" CHECK ("code" ~ '^[A-Z0-9][A-Z0-9_-]{2,63}$')
 );
 CREATE UNIQUE INDEX "DashboardBillingDiscount_code_key" ON "DashboardBillingDiscount"("code");
