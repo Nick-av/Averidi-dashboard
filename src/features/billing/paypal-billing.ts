@@ -79,9 +79,12 @@ async function reconcileSubscription(tx:Tx,workspaceId:string,attempt:DashboardC
   await audit(tx,workspaceId,'BILLING_PAYPAL_RECONCILED',sub.id);
   return {binding:true,subscription:record,customerId:customer.id,subscriptionId:sub.id,periodEnd:currentEnd,plan};
  }
- if(status==='CANCELED'){
-  if(previousBinding?.customer.provider==='PAYPAL')await tx.dashboardBillingBinding.update({where:{workspaceId},data:{providerStatus:sub.status,cancelAtPeriodEnd:false,reconciledAt:new Date()}});
-  await tx.dashboardSubscription.upsert({where:{workspaceId},create:{workspaceId,status:'CANCELED',currentPeriodEnd:currentEnd,billingPlanId:plan.id,planCode:plan.code},update:{status:'CANCELED',currentPeriodEnd:currentEnd,billingPlanId:plan.id,planCode:plan.code}});
+ if(previousBinding?.externalSubscriptionId===sub.id&&previousBinding.customer.provider==='PAYPAL'){
+  await tx.dashboardBillingBinding.update({where:{workspaceId},data:{providerStatus:sub.status,cancelAtPeriodEnd:false,reconciledAt:new Date()}});
+  await tx.dashboardSubscription.upsert({where:{workspaceId},create:{workspaceId,status,currentPeriodEnd:currentEnd,billingPlanId:plan.id,planCode:plan.code},update:{status,currentPeriodEnd:currentEnd,billingPlanId:plan.id,planCode:plan.code}});
+  if(['ACTIVE','SUSPENDED'].includes(sub.status))await tx.dashboardCheckoutAttempt.updateMany({where:{id:attempt.id},data:{status:'COMPLETED',activeKey:null}});
+ }
+ if(['CANCELED','EXPIRED'].includes(status)||['CANCELLED','EXPIRED'].includes(sub.status)){
   await tx.dashboardCheckoutAttempt.updateMany({where:{id:attempt.id},data:{status:'EXPIRED',activeKey:null}});
  }
  return {binding:false,subscription:null,customerId:null,subscriptionId:sub.id,periodEnd:currentEnd,plan};
