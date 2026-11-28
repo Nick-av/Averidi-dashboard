@@ -1,5 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import {checkDashboardRequestRate} from "./server/rate-limit";
+import {DASHBOARD_SESSION_COOKIE} from "./server/session-cookie";
+import {dashboardSameOrigin} from "./server/request-origin";
 import { dashboardReleaseConfig, isDashboardWorkspaceReleased } from "./server/release-gate";
 
 /** Gate at the HTTP boundary, not merely by hiding UI controls. */
@@ -52,6 +54,12 @@ function releaseResponse(request:NextRequest) {
 export async function proxy(request:NextRequest) {
  const response=releaseResponse(request);
  if(response.headers.get('x-middleware-next')!=='1')return response;
+ // SameSite=Lax is defence in depth; enforce Origin on every unsafe request carrying
+ // the host-only browser session, including workspace and account mutations.
+ if(request.cookies.has(DASHBOARD_SESSION_COOKIE)&&!["GET","HEAD","OPTIONS"].includes(request.method)){
+  try{if(!dashboardSameOrigin(request))return NextResponse.json({error:"CROSS_ORIGIN_REQUEST"},{status:403,headers:{"Cache-Control":"no-store"}});}
+  catch{return NextResponse.json({error:"CSRF_PROTECTION_UNAVAILABLE"},{status:503,headers:{"Cache-Control":"no-store"}});}
+ }
  const pathname=request.nextUrl.pathname.replace(/^\/dashboard\/app(?=\/|$)/,'');
  try {
   const result=await checkDashboardRequestRate(request,pathname);if(!result)return response;
