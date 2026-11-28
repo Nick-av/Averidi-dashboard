@@ -203,7 +203,7 @@ export default function AutoDashboard({workspaceId,viewId}:{workspaceId:string;v
     return <article key={m.key} className={styles.kpi} title={m.source}>
      <h3>{m.label}</h3>
      <p className={styles.kpiValue}>{formatAuto(m.value,m.format,currency,true)}</p>
-     {m.change!=null?<p className={good?styles.good:styles.bad}><span aria-hidden="true">{m.change>=0?'▲':'▼'}</span> {Math.abs(m.change*100).toFixed(1)}% <span className={styles.muted}>vs previous period ({good?'better':'worse'})</span></p>:<p className={styles.muted}>{m.source}</p>}
+     {m.change!=null?<p className={good?styles.good:styles.bad}><span aria-hidden="true">{m.change>=0?'▲':'▼'}</span> {Math.abs(m.change*100).toFixed(1)}% <span className={styles.muted}>vs {m.previous==null?'previous period':formatAuto(m.previous,m.format,currency,true)}{result.comparison?(` (${fmtDate(result.comparison.start)} to ${fmtDate(result.comparison.end)})`):''} ({good?'better':'worse'})</span></p>:<p className={styles.muted}>{m.source}</p>}
     </article>;
    })}
   </section>

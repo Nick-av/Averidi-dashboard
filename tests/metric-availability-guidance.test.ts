@@ -50,3 +50,19 @@ test('unavailable metrics offer guided data cleaning, business-rule confirmation
  const metrics=read('../src/app/workspaces/[workspaceId]/metrics/page.tsx');
  assert.match(metrics,/Clean dataset with Averidi/);
 });
+
+test('Sales insights state the verified metric, comparison periods and denominator behind every finding',()=>{
+ const model=read('../src/components/sales/sales-model.ts');
+ assert.match(model,/Current period/);
+ assert.match(model,/Previous period/);
+ assert.match(model,/Source fields/);
+ assert.match(model,/accounts for/);
+ assert.match(model,/÷/);
+ assert.match(model,/records with a/);
+ assert.match(model,/metric\?\.status!=='READY'/);
+ assert.match(model,/point\.missing/);
+ assert.match(model,/comparison\.current===revenue\.value/);
+ const dashboard=read('../src/components/auto/AutoDashboard.tsx');
+ assert.match(dashboard,/formatAuto\(m\.previous,m\.format,currency,true\)/);
+ assert.match(dashboard,/result\.comparison\.start/);
+});
