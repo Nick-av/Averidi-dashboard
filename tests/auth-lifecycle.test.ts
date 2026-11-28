@@ -1,6 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {randomUUID} from 'node:crypto';
+import {randomUUID,randomBytes,scryptSync} from 'node:crypto';
+import {hashPassword,verifyPassword,passwordHashNeedsUpgrade} from '../src/server/local-credentials';
 import {dashboardDb} from '../src/server/db';
 import {issueDashboardBrowserSession,verifyDashboardBrowserSession,rotateDashboardBrowserSession,revokeAllDashboardSessions,cleanupDashboardAuthentication} from '../src/server/browser-session';
 
@@ -29,4 +30,17 @@ test('locally owned password-account sessions rotate once, revoke and expire',as
   if(oldSecret===undefined)delete process.env.DASHBOARD_SESSION_SECRET;else process.env.DASHBOARD_SESSION_SECRET=oldSecret;
   if(oldVersion===undefined)delete process.env.DASHBOARD_SESSION_VERSION;else process.env.DASHBOARD_SESSION_VERSION=oldVersion;
  }
+});
+
+test('password hashes use hardened scrypt and transparently upgrade existing accounts',async()=>{
+ const password='Existing-account-password-123';
+ const salt=randomBytes(16),legacyKey=scryptSync(password,salt,64);
+ const legacy='scrypt$'+salt.toString('hex')+'$'+legacyKey.toString('hex');
+ assert.equal(await verifyPassword(password,legacy),true);
+ assert.equal(passwordHashNeedsUpgrade(legacy),true);
+ const upgraded=await hashPassword(password);
+ assert.match(upgraded,/^scrypt\\$65536\\$8\\$1\\$/);
+ assert.equal(passwordHashNeedsUpgrade(upgraded),false);
+ assert.equal(await verifyPassword(password,upgraded),true);
+ assert.equal(await verifyPassword('incorrect',upgraded),false);
 });
