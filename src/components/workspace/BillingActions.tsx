@@ -24,7 +24,7 @@ export default function BillingActions({workspaceId,onChange}:{workspaceId:strin
   url.searchParams.delete('paypal');window.history.replaceState({},'',url.toString());
   void (async()=>{
    setBusy(true);setError('');
-   try{await dashboardRequest(base+'/refresh',{method:'POST',body:'{}'});setNotice('Returned from PayPal. Subscription status has been refreshed from the provider.');resource.reload();onChange();}
+   try{if(paypalReturn==='cancelled'){await dashboardRequest(base+'/paypal/checkout',{method:'DELETE',body:'{}'});setNotice('PayPal checkout was cancelled.');}else{await dashboardRequest(base+'/refresh',{method:'POST',body:'{}'});setNotice('Returned from PayPal. Subscription status has been refreshed from the provider.');}resource.reload();onChange();}
    catch(e){setError(e instanceof Error?e.message:'Unable to verify the PayPal return.');}
    finally{setBusy(false);}
   })();
