@@ -8,6 +8,7 @@ import {billingConfig,checkoutRecoverySchema} from './contracts';
 import {billingLock,reconcileLocked} from './service';
 import {stripeTransport,subscriptionSchema,type BillingTransport} from './stripe';
 import {checkoutId,checkoutSnapshot,providerPrice,hostedBillingUrl,selfServiceStripeTransport,type SelfServiceTransport} from './self-service-provider';
+import {paypalSubscriptionSchema,paypalTransport} from './paypal';
 type Tx=Prisma.TransactionClient;
 const transactionOptions={timeout:25000,maxWait:10000};
 const purchase=z.object({planCode:z.string().regex(/^[A-Z][A-Z0-9_]{1,39}$/),discountCode:z.string().trim().toUpperCase().regex(/^[A-Z0-9][A-Z0-9_-]{2,63}$/).optional()}).strict();
@@ -41,6 +42,13 @@ async function currentCheckout(attempt:DashboardCheckoutAttempt,transport:SelfSe
 }
 async function terminalSubscription(tx:Tx,workspaceId:string,read:BillingTransport){
  const binding=await tx.dashboardBillingBinding.findUnique({where:{workspaceId},include:{customer:true}});if(!binding)return;
+ if(binding.customer.provider==='PAYPAL'){
+  const paypal=paypalSubscriptionSchema.safeParse(await paypalTransport('GET','/v1/billing/subscriptions/'+binding.externalSubscriptionId));
+  if(!paypal.success||paypal.data.id!==binding.externalSubscriptionId||paypal.data.subscriber?.payer_id!==binding.customer.externalCustomerId)throw Error('INVALID_BILLING_SNAPSHOT');
+  if(!['CANCELLED','EXPIRED'].includes(paypal.data.status))throw Error('BILLING_SUBSCRIPTION_EXISTS');
+  return;
+ }
+ if(binding.customer.provider!=='STRIPE')throw Error('BILLING_BINDING_CONFLICT');
  const p=subscriptionSchema.safeParse(await read('/subscriptions/'+binding.externalSubscriptionId));
  if(!p.success||p.data.id!==binding.externalSubscriptionId||p.data.customer!==binding.customer.externalCustomerId||p.data.livemode!==billingConfig().live)throw Error('INVALID_BILLING_SNAPSHOT');
  if(!['canceled','incomplete_expired'].includes(p.data.status))throw Error('BILLING_SUBSCRIPTION_EXISTS');
