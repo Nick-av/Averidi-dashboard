@@ -160,7 +160,8 @@ export async function startCustomerPaypalCheckout(actor:Actor,workspaceId:string
 export async function refreshPaypalBilling(actor:Actor,workspaceId:string,transport:PayPalTransport=paypalTransport){
  const pendingBefore=await db.dashboardCheckoutAttempt.findUnique({where:{workspaceId_activeKey:{workspaceId,activeKey:'ACTIVE'}}});
  const bindingBefore=await db.dashboardBillingBinding.findUnique({where:{workspaceId},include:{customer:true}});
- if(pendingBefore?.provider!=='PAYPAL'&&bindingBefore?.customer.provider!=='PAYPAL')return null;
+ if(pendingBefore&&pendingBefore.provider!=='PAYPAL')return null;
+ if(!pendingBefore&&bindingBefore?.customer.provider!=='PAYPAL')return null;
  settings();
  if(pendingBefore?.provider==='PAYPAL'&&!pendingBefore.externalSessionId){
   const req=requestData(pendingBefore);
