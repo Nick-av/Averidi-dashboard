@@ -78,4 +78,11 @@ test('native supervisor owns an exclusive kernel lock and authenticates its loop
   assert.equal((await hostRequest(host,{action:'status'})).maintenance,false);
  }finally{if(child&&child.exitCode===null){child.kill('SIGTERM');await new Promise(r=>child!.once('exit',r));}await f.cleanup();}
 });
-\ntest('production artifacts reject incomplete Next build output and missing readiness route',async()=>{\n const f=await fixture();try{\n  const release=await sealRelease(f.artifact,{version:'v1',revision:'a'.repeat(40)});\n  await rm(path.join(f.artifact,'.next/server/app/api/health/ready/route.js'));\n  await assert.rejects(verifyRelease(f.artifact,release.digest),/BUILD_OUTPUT_INCOMPLETE/);\n }finally{await f.cleanup();}\n});\n
+
+test('production artifacts reject incomplete Next build output and missing readiness route',async()=>{
+ const f=await fixture();try{
+  const release=await sealRelease(f.artifact,{version:'v1',revision:'a'.repeat(40)});
+  await rm(path.join(f.artifact,'.next/server/app/api/health/ready/route.js'));
+  await assert.rejects(verifyRelease(f.artifact,release.digest),/BUILD_OUTPUT_INCOMPLETE/);
+ }finally{await f.cleanup();}
+});
