@@ -43,7 +43,7 @@ export default function AdminBillingPage(){
    <h2>Create discount code</h2>
    <form onSubmit={save} style={{display:'flex',flexWrap:'wrap',gap:12,alignItems:'end'}}>
     <label style={{display:'grid',gap:6}}>Code<input required minLength={3} maxLength={64} pattern="[A-Za-z0-9][A-Za-z0-9_-]{2,63}" value={code} onChange={e=>setCode(e.target.value.toUpperCase())} disabled={busy}/></label>
-    <label style={{display:'grid',gap:6}}>Discount percentage<input required type="number" min="1" max="100" step="1" value={percentageOff} onChange={e=>setPercentageOff(e.target.value)} disabled={busy}/></label>
+    <label style={{display:'grid',gap:6}}>Discount percentage<input required type="number" min="1" max="99" step="1" value={percentageOff} onChange={e=>setPercentageOff(e.target.value)} disabled={busy}/></label>
     <button type="submit" disabled={busy||!code.trim()}>Create discount</button>
    </form>
   </section>
