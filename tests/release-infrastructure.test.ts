@@ -67,7 +67,7 @@ test('production configuration requires HTTPS origin, independent strong keys, s
 });
 test('native supervisor owns an exclusive kernel lock and authenticates its loopback control endpoint',async()=>{
  const f=await fixture();let child:ReturnType<typeof spawn>|undefined;try{
-  const host=path.join(f.root,'host');await initializeHost(host);await writeFile(path.join(host,'runtime.json'),JSON.stringify({port:39002,env:{DASHBOARD_DATABASE_URL:'postgresql://dashboard_runtime:test@127.0.0.1:5432/dashboard_test',DASHBOARD_STORAGE_ROOT:path.join(f.root,'storage')}}),{mode:0o600});
+  const host=path.join(f.root,'host');await initializeHost(host);await writeFile(path.join(host,'runtime.json'),JSON.stringify({port:39002,env:validEnv(path.join(f.root,'storage'))}),{mode:0o600});
   child=spawn(process.execPath,['scripts/dashboard-release.mjs','serve',host],{stdio:['ignore','pipe','pipe']});let output='';child.stdout?.on('data',d=>{output+=d});child.stderr?.on('data',d=>{output+=d});
   let ready=false;for(let i=0;i<50;i++){try{const result=await hostRequest(host,{action:'status'});assert.equal(result.current,null);assert.equal(result.running,false);ready=true;break;}catch{}if(child.exitCode!==null)throw Error(output);await delay(100);}assert.equal(ready,true,output);
   const control=JSON.parse(await readFile(path.join(host,'control.json'),'utf8'));
