@@ -30,3 +30,20 @@ test('custom metric inputs explain unavailable states and link to the relevant c
  assert.match(page,/Review in Studio/);
  assert.match(page,/Check data quality/);
 });
+
+
+test('unavailable metrics offer guided data cleaning, business-rule confirmation, or leaving the metric unavailable',()=>{
+ const dashboard=read('../src/components/auto/AutoDashboard.tsx');
+ assert.match(dashboard,/Clean this dataset/);
+ assert.match(dashboard,/engine-backed transformation workflow/);
+ assert.match(dashboard,/Confirm field meanings/);
+ assert.match(dashboard,/Leave this metric unavailable for now/);
+ const dataPage=read('../src/app/workspaces/[workspaceId]/data/page.tsx');
+ assert.match(dataPage,/<section id="clean-dataset">/);
+ assert.match(dataPage,/Create cleaned version/);
+ const sales=read('../src/components/sales/SalesInsights.tsx');
+ assert.match(sales,/Clean source data with Averidi/);
+ assert.match(sales,/preserves the original/);
+ const metrics=read('../src/app/workspaces/[workspaceId]/metrics/page.tsx');
+ assert.match(metrics,/Clean dataset with Averidi/);
+});

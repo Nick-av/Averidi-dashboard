@@ -150,9 +150,13 @@ export default function AutoDashboard({workspaceId,viewId}:{workspaceId:string;v
     <h3>{metric.label}</h3>
     <p><strong>Data needed:</strong> {metric.needs}.</p>
     <p><strong>Why it matters:</strong> This calculation depends on the listed input. Without usable inputs, showing a number could misrepresent your business.</p>
-    <p><strong>How to fix it:</strong> Add the missing information to your source, or review the column names and field meanings in Studio if the information is already present.</p>
+    <p><strong>What would you like to do?</strong></p>
+    <ul>
+     <li><Link href={root+'/data#clean-dataset'}>Clean this dataset</Link> — use Averidi’s guided, engine-backed transformation workflow. It creates a new version and keeps the original source version intact.</li>
+     <li><Link href={root+'/studio?section=data#business-rules'}>Confirm field meanings</Link> — if the information is already present but its meaning needs confirmation.</li>
+     <li><span>Leave this metric unavailable for now</span> — continue using the dashboard without an estimated or unsupported value. You can return to it later.</li>
+    </ul>
    </li>)}</ul>
-   <Link href={root+'/studio?section=data'}>Review data and field meanings in Studio</Link>
   </section>:null}
   {result.quality.invalidValuesExcluded>0?<section role="alert" className={styles.question} aria-label="Invalid source values">
    <h2>Some source values could not be used</h2>
