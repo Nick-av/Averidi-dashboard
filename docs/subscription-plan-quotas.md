@@ -1,6 +1,6 @@
 # Dashboard plan capacity policy
 
-Audit 181. Plan quotas are an optional, strictly validated `entitlements.quotas` object in the existing independently authenticated administrative plan API. No commercial limit, price or default plan is invented, and existing plan rows remain unchanged. Missing or null limits mean no plan ceiling; zero prevents additional capacity. Technical ingestion, request, query, list and worker safety limits still apply. Financial price mappings remain immutable.
+Plan quotas are an optional, strictly validated `entitlements.quotas` object in the existing independently authenticated administrative plan API. The Trial policy is provisioned by migration: one saved dashboard and up to two teams. New workspaces receive a Trial subscription linked to that plan, with the same one-calendar-month expiry used by the customer trial entitlement. Basic is deliberately not seeded with provider IDs: an administrator must configure the monthly and annual provider price mappings in the plan catalog before checkout can be enabled. Missing or null limits mean no plan ceiling; zero prevents additional capacity. Technical ingestion, request, query, list and worker safety limits still apply. Financial price mappings remain immutable.
 
 Supported integer keys are `seats`, `datasets`, `dashboards`, `connectors`, `reports`, `schedules`, `customMetrics`, `relationships`, `alerts`, `targets`, `teams`, `customRoles`, `shares` and `storedBytes`. Values must be nonnegative safe integers. Unknown keys, strings, fractions, negative and unsafe numbers are rejected. Quotas belong to the plan linked by the workspace subscription's `billingPlanId`, not a guessed match on a legacy plan-code string. Legacy unlinked subscriptions have no plan quotas. Limits apply independently to each workspace on the plan, not pooled across unrelated tenants or organizations.
 
@@ -11,6 +11,8 @@ For example, the existing plan PUT input can include:
 ```
 
 This excerpt is not a complete plan request; the established code/name/financial-mapping fields are still required. Only verified `dashboard:manage` administrators can change the catalog. Plan edits retain previous/new policy and actor in the existing administrative audit. No customer owner, frontend field or external product can grant itself capacity.
+
+The intended Basic policy is `{"seats":5,"dashboards":4}`: seats include the workspace Owner, and dashboards count saved dashboard view records. No Basic team ceiling is imposed because the commercial specification does not set one. Configure two distinct Basic plan records (monthly and annual) with the appropriate Stripe price IDs, USD currency, amount in minor units, and `month`/`year` intervals. The monthly amount is 1172 USD cents. The annual amount is an administrator-controlled discounted amount; do not derive or hardcode a percentage. Both records must carry the same Basic entitlements.
 
 ## Counting and enforcement
 
