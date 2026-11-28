@@ -9,7 +9,7 @@ import type {VerifiedDashboardActor as Actor} from '../../server/workspace-acces
 
 type Tx=Prisma.TransactionClient;
 const txOptions={timeout:25000,maxWait:10000};
-const requestSchema=z.object({planCode:z.string(),paypalPlanId:z.string(),currency:z.string().length(3),amountMinor:z.number().int().positive(),discountCode:z.string().nullable(),discountPercentage:z.number().int().min(0).max(99),discountedAmountMinor:z.number().int().positive()});
+const requestSchema=z.object({planCode:z.string(),paypalPlanId:z.string(),currency:z.string().length(3),amountMinor:z.number().int().positive(),discountCode:z.string().nullable(),discountPercentage:z.number().int().min(0).max(99),discountedAmountMinor:z.number().int().positive(),approvalUrl:z.string().url().optional()});
 const saleSchema=z.object({id:z.string().min(5).max(64),sale_id:z.string().min(5).max(64).optional(),billing_agreement_id:z.string().regex(/^I-[A-Z0-9]+$/).optional(),amount:z.object({total:z.string().regex(/^\d+(?:\.\d{1,3})?$/),currency:z.string().length(3)}),state:z.string().optional(),create_time:z.string().datetime({offset:true}).optional()}).passthrough();
 const eventSchema=z.object({id:z.string().min(8).max(128),event_type:z.string().min(1).max(120),resource:z.record(z.string(),z.unknown())}).passthrough();
 function settings(){
@@ -141,9 +141,10 @@ export async function startCustomerPaypalCheckout(actor:Actor,workspaceId:string
    return {status:'CANCELED',url:null};
   }
   const approve=sub.data.links?.find(x=>x.rel==='approve');
-  if(!approve)return {status:'PENDING',url:null};
-  const url=paypalApprovalUrl(approve.href,config.live);
-  await tx.dashboardCheckoutAttempt.update({where:{id:attempt.id},data:{externalSessionId:sub.data.id,status:'OPEN'}});
+  const approvalUrl=approve?.href??req.approvalUrl;
+  if(!approvalUrl)return {status:'PENDING',url:null};
+  const url=paypalApprovalUrl(approvalUrl,config.live);
+  await tx.dashboardCheckoutAttempt.update({where:{id:attempt.id},data:{externalSessionId:sub.data.id,status:'OPEN',request:{...req,approvalUrl:url}}});
   return {status:'OPEN',url};
  },txOptions);
 }
