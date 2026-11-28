@@ -10,7 +10,7 @@ import {stripeTransport,subscriptionSchema,type BillingTransport} from './stripe
 import {checkoutId,checkoutSnapshot,providerPrice,hostedBillingUrl,selfServiceStripeTransport,type SelfServiceTransport} from './self-service-provider';
 type Tx=Prisma.TransactionClient;
 const transactionOptions={timeout:25000,maxWait:10000};
-const purchase=z.object({planCode:z.string().regex(/^[A-Z][A-Z0-9_]{1,39}$/)}).strict();
+const purchase=z.object({planCode:z.string().regex(/^[A-Z][A-Z0-9_]{1,39}$/),discountCode:z.string().trim().toUpperCase().regex(/^[A-Z0-9][A-Z0-9_-]{2,63}$/).optional()}).strict();
 export function customerBillingSettings(){
  if(process.env.DASHBOARD_BILLING_SELF_SERVICE_ENABLED!=='true')throw Error('BILLING_SELF_SERVICE_DISABLED');
  const config=billingConfig();let origin:URL;try{origin=new URL(process.env.DASHBOARD_PUBLIC_ORIGIN??'');}catch{throw Error('BILLING_NOT_CONFIGURED');}
@@ -84,14 +84,21 @@ export async function startCustomerCheckout(actor:Actor,workspaceId:string,input
  // Commit the reservation BEFORE any provider write, so failed/ambiguous network calls retain their key and parameters.
  const id=await db.$transaction(async tx=>{await setAuditActor(tx,actor,'APPLICATION');
   await billingLock(tx,workspaceId);await owner(tx,actor,workspaceId);
+  const discount=p.data.discountCode?await tx.dashboardBillingDiscount.findUnique({where:{code:p.data.discountCode}}):null;
+  if(p.data.discountCode&&(!discount?.active||!discount.stripePromotionCodeId))throw Error('BILLING_DISCOUNT_UNAVAILABLE');
+  const requestedPromotion=discount?.stripePromotionCodeId??undefined;
   const pending=await tx.dashboardCheckoutAttempt.findUnique({where:{workspaceId_activeKey:{workspaceId,activeKey:'ACTIVE'}},include:{plan:true}});
-  if(pending){if(pending.plan.code!==p.data.planCode)throw Error('BILLING_CHECKOUT_IN_PROGRESS');return pending.id;}
+  if(pending){
+   const pendingPromotion=fields(pending)['discounts[0][promotion_code]'];
+   if(pending.plan.code!==p.data.planCode||pendingPromotion!==requestedPromotion)throw Error('BILLING_CHECKOUT_IN_PROGRESS');
+   return pending.id;
+  }
   const subscription=await tx.dashboardSubscription.findUnique({where:{workspaceId}});if(subscription?.accessSuspended)throw Error('BILLING_ACCESS_HELD');
   const binding=await tx.dashboardBillingBinding.findUnique({where:{workspaceId}});
   if(binding)await terminalSubscription(tx,workspaceId,read);else if(subscription?.status==='ACTIVE'&&subscription.currentPeriodEnd&&subscription.currentPeriodEnd>new Date())throw Error('BILLING_SUBSCRIPTION_EXISTS');
   const plan=await tx.dashboardBillingPlan.findUnique({where:{code:p.data.planCode}});if(!eligible(plan))throw Error('BILLING_PLAN_UNAVAILABLE');await validatePrice(plan,transport,config.live);
   const customer=await tx.dashboardBillingCustomer.findUnique({where:{workspaceId_provider:{workspaceId,provider:'STRIPE'}}}),attemptId=randomUUID(),expires=Math.floor(Date.now()/1000)+3600,url=returnUrl(config.origin,workspaceId);
-  const request:Record<string,string>={mode:'subscription',allow_promotion_codes:'true',client_reference_id:attemptId,'metadata[dashboardProduct]':'averidi-dashboard','metadata[dashboardCheckoutAttemptId]':attemptId,'subscription_data[metadata][dashboardProduct]':'averidi-dashboard','subscription_data[metadata][dashboardWorkspaceId]':workspaceId,'line_items[0][price]':plan.externalPriceId!,'line_items[0][quantity]':'1',success_url:url+'?checkout=returned',cancel_url:url+'?checkout=canceled',expires_at:String(expires),'expand[0]':'line_items',...(customer?{customer:customer.externalCustomerId}:{})};
+  const request:Record<string,string>={mode:'subscription',client_reference_id:attemptId,'metadata[dashboardProduct]':'averidi-dashboard','metadata[dashboardCheckoutAttemptId]':attemptId,'subscription_data[metadata][dashboardProduct]':'averidi-dashboard','subscription_data[metadata][dashboardWorkspaceId]':workspaceId,'line_items[0][price]':plan.externalPriceId!,'line_items[0][quantity]':'1',success_url:url+'?checkout=returned',cancel_url:url+'?checkout=canceled',expires_at:String(expires),'expand[0]':'line_items',...(customer?{customer:customer.externalCustomerId}:{}),...(requestedPromotion?{'discounts[0][promotion_code]':requestedPromotion}:{})};
   await tx.dashboardCheckoutAttempt.create({data:{id:attemptId,workspaceId,planId:plan.id,activeKey:'ACTIVE',request,expiresAt:new Date(expires*1000)}});await audit(tx,actor,workspaceId,'BILLING_CHECKOUT_REQUESTED',attemptId);return attemptId;
  },transactionOptions);
  return db.$transaction(async tx=>{await setAuditActor(tx,actor,'APPLICATION');
