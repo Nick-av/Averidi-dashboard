@@ -15,7 +15,7 @@ Email is used only for verification and recovery. Customer identity records, pas
 
 ## Session security
 
-- New passwords use scrypt with N=65,536, r=8, p=1 and a 64-byte derived key; salts are random and unique. Existing scrypt hashes remain verifiable and are upgraded after the next successful login.
+- New passwords use scrypt with N=131,072, r=8, p=1 and a 64-byte derived key; salts are random and unique. Existing scrypt hashes remain verifiable and are upgraded after the next successful login.
 - Password comparisons use constant-time comparison. Plaintext passwords are never persisted.
 - Verification and reset tokens contain 256 bits of randomness, are stored only as SHA-256 hashes, expire and are consumed once. Verification links expire after 24 hours; reset links expire after 30 minutes. Issuing a replacement invalidates older outstanding links.
 - Login, registration, verification resend, password-reset request and reset confirmation have database-backed rate limits. Client IP attribution is accepted only from a configured trusted ingress header; never trust client-supplied forwarding headers.
