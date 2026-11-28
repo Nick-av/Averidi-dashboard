@@ -16,8 +16,10 @@ export async function savePlan(input:unknown,actor:AdminActor){
  return db.$transaction(async tx=>{await setAuditActor(tx,actor,'APPLICATION');
   await billingLock(tx,"plan:"+value.code);
   const previous=await tx.dashboardBillingPlan.findUnique({where:{code:value.code}});
-  // A provider price has immutable financial semantics. Retire a code and create a new one to change its mapping.
-  if(previous&&[previous.externalPriceId,previous.currency,previous.amountMinor,previous.billingInterval].some((v,i)=>v!==[value.externalPriceId,value.currency,value.amountMinor,value.billingInterval][i]))throw Error('BILLING_PLAN_IMMUTABLE');
+  // Allow an unmapped catalog entry to receive its first complete provider price.
+  // Once mapped, financial terms are immutable: retire the plan code to change them.
+  const previousHasPrice=!!previous?.externalPriceId;
+  if(previousHasPrice&&[previous!.externalPriceId,previous!.currency,previous!.amountMinor,previous!.billingInterval].some((v,i)=>v!==[value.externalPriceId,value.currency,value.amountMinor,value.billingInterval][i]))throw Error('BILLING_PLAN_IMMUTABLE');
   const plan=await tx.dashboardBillingPlan.upsert({where:{code:value.code},create:value,update:value});
   await audit(tx,actor,'ADMIN_BILLING_PLAN',null,{previous,next:plan});return plan;
  });
