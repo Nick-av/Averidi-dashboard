@@ -23,6 +23,7 @@ export async function saveBillingDiscount(input:unknown,actor:{issuer:string;sub
   return discount;
  });
  let couponId=row.stripeCouponId,promotionCodeId=row.stripePromotionCodeId;
+ if(promotionCodeId&&!row.active&&value.active)throw Error('BILLING_DISCOUNT_IMMUTABLE');
  if(!couponId){
   const coupon=stripeCouponSnapshot.safeParse(await transport('POST','/coupons',{duration:'forever',percent_off:String(value.percentageOff),name:value.code,'metadata[dashboardDiscountCode]':value.code},'dashboard-discount-coupon:'+row.id));
   if(!coupon.success)throw Error('BILLING_PROVIDER_UNAVAILABLE');
@@ -30,11 +31,11 @@ export async function saveBillingDiscount(input:unknown,actor:{issuer:string;sub
  }
  if(!promotionCodeId){
   const promotion=stripePromotionSnapshot.safeParse(await transport('POST','/promotion_codes',{coupon:couponId,code:value.code,active:String(value.active)},'dashboard-discount-promotion:'+row.id));
-  if(!promotion.success||promotion.data.coupon!==couponId||promotion.data.code!==value.code)throw Error('BILLING_PROVIDER_UNAVAILABLE');
+  if(!promotion.success||(typeof promotion.data.coupon==='string'?promotion.data.coupon:promotion.data.coupon.id)!==couponId||promotion.data.code!==value.code)throw Error('BILLING_PROVIDER_UNAVAILABLE');
   promotionCodeId=promotion.data.id;
- }else{
-  const promotion=stripePromotionSnapshot.safeParse(await transport('POST','/promotion_codes/'+promotionCodeId,{active:String(value.active)},'dashboard-discount-state:'+row.id+':'+String(value.active)));
-  if(!promotion.success||promotion.data.id!==promotionCodeId||promotion.data.code!==value.code||promotion.data.coupon!==couponId||promotion.data.active!==value.active)throw Error('BILLING_PROVIDER_UNAVAILABLE');
+ }else if(row.active!==value.active){
+  const promotion=stripePromotionSnapshot.safeParse(await transport('POST','/promotion_codes/'+promotionCodeId,{active:'false'},'dashboard-discount-state:'+row.id+'-inactive'));
+  if(!promotion.success||promotion.data.id!==promotionCodeId||promotion.data.code!==value.code||(typeof promotion.data.coupon==='string'?promotion.data.coupon:promotion.data.coupon.id)!==couponId||promotion.data.active!==false)throw Error('BILLING_PROVIDER_UNAVAILABLE');
  }
  return db.$transaction(async tx=>{
   await setAuditActor(tx,actor,'APPLICATION');
