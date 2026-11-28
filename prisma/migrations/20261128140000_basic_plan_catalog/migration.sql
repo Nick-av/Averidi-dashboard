@@ -1,5 +1,5 @@
 -- Basic has two billing intervals. Provider prices are attached by an administrator;
--- keep both entries inactive until their dedicated Stripe price IDs are validated.
+-- keep both entries inactive until their Stripe Price IDs and/or PayPal Plan IDs are validated.
 INSERT INTO "DashboardBillingPlan"
   ("id", "code", "name", "entitlements", "active", "createdAt", "updatedAt", "currency", "amountMinor", "billingInterval")
 VALUES
