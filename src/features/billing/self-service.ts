@@ -73,6 +73,7 @@ async function applyCheckout(tx:Tx,attempt:DashboardCheckoutAttempt,raw:unknown,
  if(attempt.activeKey!=='ACTIVE')throw Error('BILLING_CHECKOUT_CONFLICT');
  const existing=await tx.dashboardBillingBinding.findUnique({where:{workspaceId:attempt.workspaceId}});
  if(existing&&existing.externalSubscriptionId!==s.subscription)await terminalSubscription(tx,attempt.workspaceId,read);
+ if(await tx.dashboardBillingCustomer.findFirst({where:{provider:'STRIPE',externalCustomerId:s.customer,workspaceId:{not:attempt.workspaceId}}}))throw Error('BILLING_ACCOUNT_MISMATCH');
  const customer=await tx.dashboardBillingCustomer.upsert({where:{workspaceId_provider:{workspaceId:attempt.workspaceId,provider:'STRIPE'}},create:{workspaceId:attempt.workspaceId,provider:'STRIPE',externalCustomerId:s.customer},update:{}});
  if(customer.externalCustomerId!==s.customer)throw Error('BILLING_ACCOUNT_MISMATCH');
  await tx.dashboardBillingBinding.upsert({where:{workspaceId:attempt.workspaceId},create:{workspaceId:attempt.workspaceId,customerId:customer.id,externalSubscriptionId:s.subscription},update:{customerId:customer.id,externalSubscriptionId:s.subscription,reconciledAt:null}});
