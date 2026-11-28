@@ -90,7 +90,7 @@ export async function startCustomerCheckout(actor:Actor,workspaceId:string,input
   const pending=await tx.dashboardCheckoutAttempt.findUnique({where:{workspaceId_activeKey:{workspaceId,activeKey:'ACTIVE'}},include:{plan:true}});
   if(pending){
    const pendingPromotion=fields(pending)['discounts[0][promotion_code]'];
-   if(pending.plan.code!==p.data.planCode||pendingPromotion!==requestedPromotion)throw Error('BILLING_CHECKOUT_IN_PROGRESS');
+   if(pending.plan.code!==p.data.planCode||(p.data.discountCode&&pendingPromotion!==requestedPromotion))throw Error('BILLING_CHECKOUT_IN_PROGRESS');
    return pending.id;
   }
   const subscription=await tx.dashboardSubscription.findUnique({where:{workspaceId}});if(subscription?.accessSuspended)throw Error('BILLING_ACCESS_HELD');
