@@ -539,7 +539,7 @@ export default function DashboardStudioPage() {
       {!canUpload?<p role="status">Your workspace role does not allow uploads. Ask a workspace owner or an editor with data access to upload this file.</p>:null}
       <form onSubmit={uploadData} style={{display:"grid",gap:10,margin:"16px 0",padding:12,border:"1px solid #ccd4de",borderRadius:8}}>
         <h3 style={{margin:0}}>Add your business data</h3>
-        <fieldset disabled={!canUpload||uploadBusy||!!processingUpload} style={{border:0,padding:0,margin:0,minWidth:0,display:"grid",gap:10}}><legend style={{fontWeight:600}}>File and destination</legend>
+        <fieldset disabled={!canUpload||uploadBusy||!!processingUpload} style={{border:0,padding:0,margin:0,minWidth:0,display:"grid",gap:10}}><legend style={{fontWeight:600}}>Choose a file</legend>
         <label>Where to save your data
           <select value={uploadDatasetId} onChange={event=>{setUploadDatasetId(event.target.value);setUploadMode("REPLACE");setRecordIdentityField("");}} disabled={uploadBusy} style={{display:"block",width:"100%",padding:8}}>
             <option value="">Upload new business data</option>
@@ -550,7 +550,7 @@ export default function DashboardStudioPage() {
           <input required maxLength={120} value={uploadName} onChange={event=>setUploadName(event.target.value)} disabled={uploadBusy} placeholder="e.g. Monthly sales" style={{display:"block",width:"100%",padding:8}}/>
         </label>:null}
         <label>CSV, JSON or Excel (.xlsx) file
-          <small>Accepted formats: CSV, JSON, and unencrypted XLSX. Default limits: 25 MiB, 50,000 rows, 100 columns.</small>
+          <small>Accepted formats: CSV, JSON, and unencrypted XLSX. We detect the file format and preview its contents automatically. Default limits: 25 MiB, 50,000 rows, 100 columns.</small>
           <input required={!uploadFile} type="file" accept=".csv,.json,.xlsx" disabled={uploadBusy||previewBusy} onChange={event=>{setUploadFile(event.target.files?.[0]??null);setUploadWorksheet('');setCsvDelimiter("auto");setUploadWorksheets([]);setUploadPreview(null);setPreserveTextFields([]);setUploadStage("IDLE");setUploadMessage('');}} style={{display:"block",marginTop:6}}/>
         </label>
         {uploadFile?<p role="status">Selected file: <strong>{uploadFile.name}</strong>. Your file stays selected while you use Studio.</p>:null}
@@ -578,7 +578,7 @@ export default function DashboardStudioPage() {
           <small>{uploadMode==="APPEND"?"Matching identical records are skipped; changed overlaps are rejected.":"The uploaded file must be the complete authoritative record set; records missing from it will be removed after verification."}</small>
         </label>:null}</details>
         <div style={{display:"flex",gap:10,flexWrap:"wrap"}}>
-          <button type="button" onClick={previewUpload} disabled={!canUpload||!uploadFile||previewBusy||uploadBusy}>{previewBusy?"Checking…":"Recheck file"}</button>
+          <button type="button" onClick={previewUpload} disabled={!canUpload||!uploadFile||previewBusy||uploadBusy}>{previewBusy?"Checking…":"Preview file again"}</button>
           <button type="submit" disabled={!canUpload||uploadBusy||previewBusy||!uploadFile||!uploadPreview}>{uploadBusy?"Uploading…":processingUpload?"Processing data…":"Upload my data"}</button>
         </div>
         </fieldset>
@@ -604,6 +604,7 @@ export default function DashboardStudioPage() {
         {uploadStage!=="IDLE"?<p role="status" aria-live="polite">Upload status: {uploadStage==="REGISTERING"?"Preparing dataset":uploadStage==="TRANSFERRING"?"Sending file":uploadStage==="QUEUED"?"Received; background processing queued":"Upload failed; your file remains selected for retry"}</p>:null}
         {uploadMessage?<p role="status">{uploadMessage}</p>:null}
       </form>
+      </>:null}
       <details style={{padding:12,border:"1px solid #ccd4de",borderRadius:8,margin:"12px 0"}}>
         <summary>Advanced: previous uploads and restoring data</summary>
         <p>Only successfully profiled versions can be restored. Pending uploads are not active.</p>
