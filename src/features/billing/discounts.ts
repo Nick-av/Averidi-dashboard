@@ -37,7 +37,7 @@ export async function saveBillingDiscount(input:unknown,actor:{issuer:string;sub
   promotionCodeId=promotion.data.id;
  }
  if(!value.active){
-  const disabled=stripePromotionSnapshot.safeParse(await transport('POST','/promotion_codes/'+promotionCodeId,{active:'false'},'dashboard-discount-state:'+row.id+'-inactive'));
+  const disabled=stripePromotionSnapshot.safeParse(await transport('POST','/promotion_codes/'+promotionCodeId,{active:'false'},'dashboard-discount-state:'+row.id+'-'+randomUUID()));
   if(!disabled.success||disabled.data.id!==promotionCodeId||disabled.data.code!==value.code||(typeof disabled.data.promotion.coupon==='string'?disabled.data.promotion.coupon:disabled.data.promotion.coupon.id)!==couponId||disabled.data.active!==false)throw Error('BILLING_PROVIDER_UNAVAILABLE');
  }
  return db.$transaction(async tx=>{
