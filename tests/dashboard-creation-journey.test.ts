@@ -148,3 +148,12 @@ test('financial and row-structure confirmations explain their effect and require
  assert.match(studio,/profit and gross-margin calculations remain unavailable/);
  assert.match(studio,/ruleChoiceLabel\(field\.key,choice\)/);
 });
+
+
+test('discount confirmation explains line-level versus repeated order-level discounts without assuming blanks are zero',()=>{
+ const studio=read('../src/app/workspaces/[workspaceId]/studio/page.tsx');
+ assert.match(studio,/A zero discount is valid, but a blank value is not treated as zero/);
+ assert.match(studio,/order-level discount of 10 is repeated on both product rows/);
+ assert.match(studio,/it would be deducted twice/);
+ assert.match(studio,/same level as each data row/);
+});
