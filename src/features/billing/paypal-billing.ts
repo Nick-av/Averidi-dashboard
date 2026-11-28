@@ -156,8 +156,8 @@ export async function refreshPaypalBilling(actor:Actor,workspaceId:string,transp
   if(!binding&&(!attempt||attempt.provider!=='PAYPAL'))return null;
   if(attempt?.provider==='PAYPAL'&&attempt.externalSessionId){
    const remote=await retrieveSubscription(attempt.externalSessionId,transport);
-   if(remote.status==='ACTIVE'){await reconcileSubscription(tx,workspaceId,attempt,remote,transport);return {status:'COMPLETED',url:null};}
-   return {status:remote.status==='CANCELLED'?'CANCELED':'PENDING',url:null};
+   await reconcileSubscription(tx,workspaceId,attempt,remote,transport);
+   return {status:remote.status==='ACTIVE'?'COMPLETED':remote.status==='CANCELLED'||remote.status==='EXPIRED'?'CANCELED':'PENDING',url:null};
   }
   if(binding?.customer.provider!=='PAYPAL')return null;
   const remote=await retrieveSubscription(binding.externalSubscriptionId,transport);
