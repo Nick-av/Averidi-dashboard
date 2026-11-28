@@ -28,7 +28,7 @@ function decimalMinor(value:string,currency:string){
  const digits=currencies[currency as keyof typeof currencies];if(digits===undefined)throw Error('BILLING_PLAN_UNAVAILABLE');
  const n=Number(value)*10**digits;if(!Number.isSafeInteger(Math.round(n))||Math.abs(n-Math.round(n))>0.00001)throw Error('INVALID_BILLING_SNAPSHOT');return Math.round(n);
 }
-function addPeriod(start:Date,interval:string){const end=new Date(start);if(interval==='month')end.setUTCMonth(end.getUTCMonth()+1);else if(interval==='year')end.setUTCFullYear(end.getUTCFullYear()+1);else throw Error('INVALID_BILLING_SNAPSHOT');return end;}
+function addPeriod(start:Date,interval:string){const end=new Date(start),day=end.getUTCDate();end.setUTCDate(1);if(interval==='month')end.setUTCMonth(end.getUTCMonth()+1);else if(interval==='year')end.setUTCFullYear(end.getUTCFullYear()+1);else throw Error('INVALID_BILLING_SNAPSHOT');const last=new Date(Date.UTC(end.getUTCFullYear(),end.getUTCMonth()+1,0)).getUTCDate();end.setUTCDate(Math.min(day,last));return end;}
 function money(minor:number,currency:string){
  const digits=currencies[currency as keyof typeof currencies];if(digits===undefined)throw Error('BILLING_PLAN_UNAVAILABLE');
  return (minor/10**digits).toFixed(digits);
@@ -75,11 +75,12 @@ async function reconcileSubscription(tx:Tx,workspaceId:string,attempt:DashboardC
   await tx.dashboardBillingBinding.upsert({where:{workspaceId},create:{workspaceId,customerId:customer.id,externalSubscriptionId:sub.id,providerStatus:sub.status},update:{customerId:customer.id,externalSubscriptionId:sub.id,providerStatus:sub.status,cancelAtPeriodEnd:false,reconciledAt:new Date()}});
   const data={planCode:plan.code,billingPlanId:plan.id,status,currentPeriodEnd:currentEnd};
   const record=await tx.dashboardSubscription.upsert({where:{workspaceId},create:{workspaceId,...data},update:data});
-  if(attempt.status!=='COMPLETED')await tx.dashboardCheckoutAttempt.update({where:{id:attempt.id},data:{status:status==='ACTIVE'?'COMPLETED':attempt.status,activeKey:status==='ACTIVE'?null:attempt.activeKey}});
+  if(attempt.status!=='COMPLETED')await tx.dashboardCheckoutAttempt.update({where:{id:attempt.id},data:{status:['ACTIVE','SUSPENDED'].includes(sub.status)?'COMPLETED':['CANCELLED','EXPIRED'].includes(sub.status)?'EXPIRED':attempt.status,activeKey:['ACTIVE','SUSPENDED','CANCELLED','EXPIRED'].includes(sub.status)?null:attempt.activeKey}});
   await audit(tx,workspaceId,'BILLING_PAYPAL_RECONCILED',sub.id);
   return {binding:true,subscription:record,customerId:customer.id,subscriptionId:sub.id,periodEnd:currentEnd,plan};
  }
  if(status==='CANCELED'){
+  if(previousBinding?.customer.provider==='PAYPAL')await tx.dashboardBillingBinding.update({where:{workspaceId},data:{providerStatus:sub.status,cancelAtPeriodEnd:false,reconciledAt:new Date()}});
   await tx.dashboardSubscription.upsert({where:{workspaceId},create:{workspaceId,status:'CANCELED',currentPeriodEnd:currentEnd,billingPlanId:plan.id,planCode:plan.code},update:{status:'CANCELED',currentPeriodEnd:currentEnd,billingPlanId:plan.id,planCode:plan.code}});
   await tx.dashboardCheckoutAttempt.updateMany({where:{id:attempt.id},data:{status:'EXPIRED',activeKey:null}});
  }
@@ -196,9 +197,12 @@ export async function cancelPaypalSubscription(actor:Actor,workspaceId:string,tr
   await billingLock(tx,workspaceId);await owner(tx,actor,workspaceId);
   const binding=await tx.dashboardBillingBinding.findUnique({where:{workspaceId},include:{customer:true}});
   if(!binding||binding.customer.provider!=='PAYPAL')throw Error('BILLING_BINDING_NOT_FOUND');
-  const result=await transport('POST','/v1/billing/subscriptions/'+binding.externalSubscriptionId+'/cancel',{reason:'Customer requested cancellation'},createHash('sha256').update('paypal-cancel:'+binding.externalSubscriptionId).digest('hex').slice(0,36));
-  if(!result||typeof result!=='object')throw Error('BILLING_PROVIDER_UNAVAILABLE');
-  const remote=await retrieveSubscription(binding.externalSubscriptionId,transport);
+  let remote=await retrieveSubscription(binding.externalSubscriptionId,transport);
+  if(!['CANCELLED','EXPIRED'].includes(remote.status)){
+   const result=await transport('POST','/v1/billing/subscriptions/'+binding.externalSubscriptionId+'/cancel',{reason:'Customer requested cancellation'},createHash('sha256').update('paypal-cancel:'+binding.externalSubscriptionId).digest('hex').slice(0,36));
+   if(!result||typeof result!=='object')throw Error('BILLING_PROVIDER_UNAVAILABLE');
+   remote=await retrieveSubscription(binding.externalSubscriptionId,transport);
+  }
   const attempt=await tx.dashboardCheckoutAttempt.findFirst({where:{workspaceId,provider:'PAYPAL',externalSessionId:binding.externalSubscriptionId},include:{plan:true}});
   if(!attempt)throw Error('BILLING_BINDING_NOT_FOUND');
   await reconcileSubscription(tx,workspaceId,attempt,remote,transport);
