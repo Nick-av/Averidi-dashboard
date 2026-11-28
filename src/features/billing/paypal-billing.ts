@@ -137,8 +137,8 @@ export async function startCustomerPaypalCheckout(actor:Actor,workspaceId:string
   const req=requestData(attempt);
   const cycle=await validatePaypalPlan(attempt.plan,transport);
   const amount=money(req.discountedAmountMinor,req.currency);
-  const body={plan_id:req.paypalPlanId,custom_id:attempt.id,quantity:'1',plan:{billing_cycles:[{sequence:cycle.sequence,pricing_scheme:{fixed_price:{value:amount,currency_code:req.currency}}}]},application_context:{brand_name:'Averidi',user_action:'SUBSCRIBE_NOW',shipping_preference:'NO_SHIPPING',return_url:returnUrl(config.origin,workspaceId,'returned'),cancel_url:returnUrl(config.origin,workspaceId,'cancelled')}};
-  if(!attempt.externalSessionId&&Date.now()-attempt.createdAt.getTime()>44*24*3600_000)throw Error('BILLING_CHECKOUT_RECOVERY_REQUIRED');
+  const body={plan_id:req.paypalPlanId,custom_id:attempt.id,quantity:'1',plan:{billing_cycles:[{sequence:cycle.sequence,total_cycles:cycle.total_cycles??0,pricing_scheme:{fixed_price:{value:amount,currency_code:req.currency}}}]},application_context:{brand_name:'Averidi',user_action:'SUBSCRIBE_NOW',shipping_preference:'NO_SHIPPING',return_url:returnUrl(config.origin,workspaceId,'returned'),cancel_url:returnUrl(config.origin,workspaceId,'cancelled')}};
+  if(!attempt.externalSessionId&&Date.now()-attempt.createdAt.getTime()>68*3600_000)throw Error('BILLING_CHECKOUT_RECOVERY_REQUIRED');
   const raw=attempt.externalSessionId?await retrieveSubscription(attempt.externalSessionId,transport):await transport('POST','/v1/billing/subscriptions',body,attempt.id);
   const sub=attempt.externalSessionId?paypalSubscriptionSchema.safeParse(raw):paypalCreateSchema.safeParse(raw);
   if(!sub.success||sub.data.plan_id!==req.paypalPlanId||sub.data.custom_id!==attempt.id)throw Error('INVALID_BILLING_SNAPSHOT');
