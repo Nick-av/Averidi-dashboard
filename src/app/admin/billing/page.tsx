@@ -89,7 +89,7 @@ export default function AdminBillingPage(){
    <h2>Existing discount codes</h2>
    {items.length===0?<p>No discount codes have been created.</p>:<div style={{overflowX:'auto'}}><table style={{width:'100%',borderCollapse:'collapse'}}>
     <thead><tr><th scope="col" style={{textAlign:'left'}}>Code</th><th scope="col">Discount</th><th scope="col">Status</th><th scope="col">Action</th></tr></thead>
-    <tbody>{items.map(item=><tr key={item.id}><td>{item.code}</td><td style={{textAlign:'center'}}>{item.percentageOff}%</td><td style={{textAlign:'center'}}>{item.active?'Active':'Inactive'}</td><td style={{textAlign:'center'}}>{item.active?<button type="button" disabled={busy} onClick={()=>void deactivate(item)}>Deactivate</button>:<span>—</span>}</td></tr>)}</tbody>
+    <tbody>{items.map(item=><tr key={item.id}><td>{item.code}</td><td style={{textAlign:'center'}}>{item.percentageOff}%</td><td style={{textAlign:'center'}}>{item.active?'Active':'Inactive'}</td><td style={{textAlign:'center'}}><button type="button" disabled={busy} onClick={()=>void deactivate(item)}>{item.active?'Deactivate':'Retry provider sync'}</button></td></tr>)}</tbody>
    </table></div>}
   </section>
  </main>;
