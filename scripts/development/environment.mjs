@@ -13,7 +13,6 @@ export async function privateDirectory(folder){
  await chmod(folder,0o700);
 }
 export async function privateJson(filename,value,{create=false}={}){
- // A generated configuration is never permitted to follow a symlink.
  try{const info=await lstat(filename);if(!info.isFile()||info.isSymbolicLink())throw Error('Unsafe development configuration file.');}catch(error){if(error.code!=='ENOENT')throw error;}
  await writeFile(filename,JSON.stringify(value,null,2)+'\n',{mode:0o600,flag:create?'wx':'w'});await chmod(filename,0o600);
 }
@@ -26,7 +25,7 @@ export function developmentRuntime(settings,root,source=process.env){
  const url=new URL(settings.databaseUrl);
  if(url.protocol!=='postgresql:'||url.hostname!=='127.0.0.1'||url.pathname!=='/dashboard_dev'||decodeURIComponent(url.username)!=='dashboard_development_runtime'||!url.password||!url.port||url.hash||url.search!=='?schema=public')throw Error('Only the isolated development database/runtime role is allowed.');
  if(!/^[a-f0-9]{96}$/.test(settings.sessionSecret)||!/^[a-f0-9]{64}$/.test(settings.connectorKey))throw Error('Invalid development secrets.');
- return {...cleanDevelopmentEnvironment(source),...disabled,DASHBOARD_DATABASE_URL:url.toString(),DASHBOARD_MIGRATION_DATABASE_URL:'',DASHBOARD_OIDC_ISSUER:'',DASHBOARD_OIDC_AUDIENCE:'',DASHBOARD_OIDC_CLIENT_ID:'',DASHBOARD_OIDC_JWKS_URL:'',DASHBOARD_OIDC_AUTHORIZATION_URL:'',DASHBOARD_OIDC_TOKEN_URL:'',DASHBOARD_OIDC_REDIRECT_URL:'',DASHBOARD_STORAGE_ROOT:path.join(root,'.local/development/storage'),DASHBOARD_STORAGE_BACKEND:'local',DASHBOARD_SESSION_SECRET:settings.sessionSecret,DASHBOARD_CONNECTOR_ENCRYPTION_KEY:settings.connectorKey,DASHBOARD_SESSION_VERSION:'1',DASHBOARD_WORKER_ENABLED:'true',DASHBOARD_WORKER_POLL_MS:'1000',DASHBOARD_RELEASE_MODE:'OFF',DASHBOARD_BETA_WORKSPACE_IDS:'',DASHBOARD_PUBLIC_ORIGIN:'https://localhost:8443'};
+ return {...cleanDevelopmentEnvironment(source),...disabled,DASHBOARD_DATABASE_URL:url.toString(),DASHBOARD_MIGRATION_DATABASE_URL:'',DASHBOARD_STORAGE_ROOT:path.join(root,'.local/development/storage'),DASHBOARD_STORAGE_BACKEND:'local',DASHBOARD_SESSION_SECRET:settings.sessionSecret,DASHBOARD_CONNECTOR_ENCRYPTION_KEY:settings.connectorKey,DASHBOARD_SESSION_VERSION:'1',DASHBOARD_WORKER_ENABLED:'true',DASHBOARD_WORKER_POLL_MS:'1000',DASHBOARD_RELEASE_MODE:'OFF',DASHBOARD_BETA_WORKSPACE_IDS:'',DASHBOARD_PUBLIC_ORIGIN:'https://localhost:3000'};
 }
 export async function readDevelopmentSettings(root){
  const filename=path.join(root,'.local/development/runtime.json');const info=await lstat(filename);

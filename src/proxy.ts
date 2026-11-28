@@ -27,15 +27,15 @@ function releaseResponse(request:NextRequest) {
   if(pathname==="/api/auth/logout"||pathname==="/api/auth/logout-all")return NextResponse.next();
   if(pathname==="/api/custom-source-oauth/callback"&&request.method==="GET"&&config.mode!=="OFF")return NextResponse.next();
   if(pathname==="/api/connectors/callback"&&request.method==="GET"&&config.mode!=="OFF")return NextResponse.next();
-  // Token exchange must be reachable by an already-allowlisted identity.
-  // Authorization is verified by the session API; its availability is not entitlement.
-  if((pathname==="/api/auth/refresh" || pathname==="/api/auth/session" || pathname==="/api/auth/me" || pathname==="/api/auth/login" || pathname==="/api/auth/callback") && config.mode!=="OFF")return NextResponse.next();
+  // Local sign-in and session endpoints are available in released environments.
+  // Customer identity is verified from the Dashboard's own password/session records.
+  if((pathname==="/api/auth/refresh" || pathname==="/api/auth/me" || pathname==="/api/auth/login") && config.mode!=="OFF")return NextResponse.next();
   // Credential handlers remain responsible for origin, validation and email checks.
   // Allow authentication in BETA without releasing any additional workspace.
   if(config.mode!=="OFF" && ["/api/auth/signup","/api/auth/password-login","/api/auth/verify","/api/auth/resend-verification","/api/auth/password-reset"].includes(pathname) && request.method==="POST")return NextResponse.next();
   if(config.mode==="OFF")return NextResponse.json({error:"DASHBOARD_NOT_RELEASED"},{status:503});
   if(config.mode==="BETA") {
-    if(["/","/studio","/workspaces","/organizations","/settings","/settings/erase","/activity"].includes(pathname) && request.method==="GET")return NextResponse.next();
+    if(["/","/studio","/workspaces","/organizations","/settings","/settings/erase","/activity","/login","/signup","/forgot-password","/verify","/reset-password"].includes(pathname) && request.method==="GET")return NextResponse.next();
     if(pathname==="/api/workspaces" && request.method==="GET")return NextResponse.next();
     if(pathname==="/api/invitations/accept" && request.method==="POST")return NextResponse.next();
     // Authenticated organization metadata has no implicit workspace entitlement.

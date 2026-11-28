@@ -35,7 +35,7 @@ test('actual Chromium local password login, scoped sessions, refresh, revocation
   await page.goto(base+'/login');await page.getByRole('heading',{name:'Sign in to Averidi Dashboard'}).waitFor();
   await page.getByLabel('Email',{exact:true}).fill(email);await page.getByLabel('Password',{exact:true}).fill(password);await page.getByRole('button',{name:'Sign in',exact:true}).click();await page.waitForURL(base+'/workspaces');
   const cookie=(await context.cookies()).find(c=>c.name===DASHBOARD_SESSION_COOKIE);
-  assert.ok(cookie?.httpOnly&&cookie.secure);assert.equal(cookie.path,'/dashboard/app');assert.equal(cookie.sameSite,'Lax');assert.equal(cookie.domain,'localhost');
+  assert.ok(cookie);assert.ok(cookie.httpOnly&&cookie.secure);assert.equal(cookie.path,'/dashboard/app');assert.equal(cookie.sameSite,'Lax');assert.equal(cookie.domain,'localhost');
   assert.ok(!(await context.cookies(origin+'/')).some(c=>c.name===DASHBOARD_SESSION_COOKIE),'Dashboard session must not reach website root');
   assert.equal((await context.request.get(base+'/api/auth/me')).status(),200);
   const isolated=await browser.newContext({ignoreHTTPSErrors:false});contexts.push(isolated);assert.equal((await isolated.request.get(base+'/api/auth/me')).status(),401);

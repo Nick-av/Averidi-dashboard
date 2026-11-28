@@ -29,8 +29,8 @@ if [[ ! -f .local/development/runtime.json ]]; then
   npm run dev:setup
 fi
 
-# This setup is safe to rerun: it reuses the persisted preview identity and
-# workspace ID, brings the identity/TLS containers up, and reconciles the seed.
+# This setup is safe to rerun: it reuses the persisted local preview account
+# and workspace. No external identity service or TLS sidecar is installed.
 # Secrets and local runtime state remain in the ignored .local/ directory.
 npm run dev:codespaces:setup
 
