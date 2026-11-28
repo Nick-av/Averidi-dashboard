@@ -1,9 +1,14 @@
 /** Cookie-authenticated mutations must originate from this Dashboard application. */
 export function dashboardPublicOrigin(request:Request):string {
  const configured=process.env.DASHBOARD_PUBLIC_ORIGIN;
- if(!configured)return new URL(request.url).origin;
- const url=new URL(configured);
- if(url.protocol!=="https:"||url.username||url.password)throw new Error("Invalid Dashboard public origin.");
+ if(!configured){
+  if(process.env.NODE_ENV==="production")throw new Error("DASHBOARD_PUBLIC_ORIGIN must be configured in production.");
+  return new URL(request.url).origin;
+ }
+ let url:URL;
+ try{url=new URL(configured);}catch{throw new Error("Invalid Dashboard public origin.");}
+ if(url.protocol!=="https:"||url.username||url.password||url.pathname!=="/"||url.search||url.hash)
+  throw new Error("Invalid Dashboard public origin.");
  return url.origin;
 }
 export function dashboardSameOrigin(request:Request){
