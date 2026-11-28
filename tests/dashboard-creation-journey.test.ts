@@ -67,6 +67,9 @@ test('dashboard preparation uses one primary action for confirmation, validation
  const analysis=read('../src/components/studio/DatasetAnalysis.tsx');
  const studio=read('../src/app/workspaces/[workspaceId]/studio/page.tsx');
  assert.match(analysis,/Prepare my dashboard/);
+ assert.match(analysis,/Dashboard preparation stages/);
+ assert.match(analysis,/Validate your data/);
+ assert.match(analysis,/Generate your dashboard/);
  assert.match(analysis,/await onPrepare\(\)/);
  assert.match(analysis,/template:preferredTemplate/);
  assert.doesNotMatch(analysis,/Check my data|Create my dashboard|Create \{t\.name\.toLowerCase\(\)\}/);

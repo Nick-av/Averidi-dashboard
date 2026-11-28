@@ -43,7 +43,12 @@ export default function DatasetAnalysis({workspaceId,datasetId,versionId,reloadK
   finally{setBusy(false);}
  }
  return <section id="calculate-metrics" tabIndex={-1} aria-label="Calculate and generate dashboard" style={{marginTop:20}}>
-  <h3>Prepare your dashboard</h3><p>We’ll check your data, calculate what it supports, and explain anything that needs your attention.</p>
+  <h3>Prepare your dashboard</h3><p>We’ll save your confirmed business details, validate the data, explain anything missing and generate the selected dashboard when it is ready.</p>
+  <ol aria-label="Dashboard preparation stages" style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(180px,1fr))',gap:10,paddingLeft:22}}>
+   <li>Confirm business details <small style={{display:'block'}}>Saved first when you select Prepare my dashboard.</small></li>
+   <li>Validate your data <small style={{display:'block'}}>{job?.status==='QUEUED'?'Waiting':job?.status==='RUNNING'?'In progress':job?.status==='COMPLETED'?'Complete':job?.status==='FAILED'||job?.status==='CANCELLED'?'Needs attention':'Next step'}</small></li>
+   <li>Generate your dashboard <small style={{display:'block'}}>{job?.result?.viewId?'Created':job?.result?.templateUnavailable?'More information required':job?.status==='COMPLETED'?'Reviewing result':'After successful validation'}</small></li>
+  </ol>
   {preferredTemplate&&canCreate?<button type="button" className="av-button-primary" disabled={!canCalculate||busy||['QUEUED','RUNNING'].includes(job?.status??'')} onClick={()=>void calculate()}>{busy?'Preparing…':'Prepare my dashboard'}</button>:null}
   {!canCalculate?<p role="status">Your workspace role does not allow data checks. Ask an administrator for data analysis access.</p>:null}
   {job?<p role="status" aria-live="polite">{job.status==='QUEUED'?'Step 2 of 3: Waiting to check your data':job.status==='RUNNING'?'Step 2 of 3: Validating your data':job.status==='COMPLETED'&&job.result?.templateUnavailable?'Data checks complete: the selected dashboard needs more information':job.status==='COMPLETED'?'Step 3 of 3: Dashboard generation completed':'Data checks need attention'}{job.progress>0&&job.progress<100?' ('+job.progress+'%)':''}</p>:null}

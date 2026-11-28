@@ -249,7 +249,7 @@ export default function DashboardStudioPage() {
         if(stopped)return;
         const version=data.versions.find(item=>item.id===processingUpload!.versionId);
         if(!version){setUploadMessage("The uploaded version could not be found. Refresh the dataset list.");setUploadStage("FAILED");setProcessingUpload(null);return;}
-        if(version.status==="READY"){setSelectedDataset(processingUpload!.datasetId);setHistoryDatasetId(processingUpload!.datasetId);setUploadMessage("Data is ready. Select Create a dashboard to choose a dashboard type and review the calculation details.");setUploadStage("IDLE");setProcessingUpload(null);setReloadKey(key=>key+1);return;}
+        if(version.status==="READY"){setSelectedDataset(processingUpload!.datasetId);setHistoryDatasetId(processingUpload!.datasetId);setUploadMessage("Data is ready. Select Prepare my dashboard to validate it and generate your selected dashboard.");setUploadStage("IDLE");setProcessingUpload(null);setReloadKey(key=>key+1);return;}
         if(version.status==="FAILED"||version.status==="REJECTED"||version.status==="CANCELLED"){setUploadMessage("Dataset processing failed. Review its version history before retrying.");setUploadStage("FAILED");setProcessingUpload(null);return;}
       }catch(error){if(!stopped)setUploadMessage(error instanceof Error?error.message:"Unable to check processing status.");}
       if(!stopped)timer=setTimeout(check,2500);
