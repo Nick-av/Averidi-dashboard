@@ -69,10 +69,10 @@ function crc32(value:Buffer){
 export async function verifyPaypalWebhook(raw:Buffer,headers:Headers){
  const config=paypalConfig();
  const authAlgo=headers.get('paypal-auth-algo')??'',certUrl=headers.get('paypal-cert-url')??'',transmissionId=headers.get('paypal-transmission-id')??'',transmissionSig=headers.get('paypal-transmission-sig')??'',transmissionTime=headers.get('paypal-transmission-time')??'';
- if(!/^SHA256withRSA$/.test(authAlgo)||!/^[A-Za-z0-9-]{8,128}$/.test(transmissionId)||! /^[A-Za-z0-9+/]{80,4096}={0,2}$/.test(transmissionSig)||!/^\\d{4}-\\d\\d-\\d\\dT/.test(transmissionTime))throw Error('INVALID_BILLING_SIGNATURE');
+ if(!/^SHA256withRSA$/.test(authAlgo)||!/^[A-Za-z0-9-]{8,128}$/.test(transmissionId)||! /^[A-Za-z0-9+/]{80,4096}={0,2}$/.test(transmissionSig)||!/^\d{4}-\d\d-\d\dT/.test(transmissionTime))throw Error('INVALID_BILLING_SIGNATURE');
  let certificateUrl:URL;try{certificateUrl=new URL(certUrl);}catch{throw Error('INVALID_BILLING_SIGNATURE');}
  const expectedHosts=config.live?['api.paypal.com','api-m.paypal.com']:['api.sandbox.paypal.com','api-m.sandbox.paypal.com'];
- if(certificateUrl.protocol!=='https:'||!expectedHosts.includes(certificateUrl.hostname)||certificateUrl.port||certificateUrl.username||certificateUrl.password||certificateUrl.search||certificateUrl.hash||!/^\\/v1\\/notifications\\/certs\\/[A-Za-z0-9-]+$/.test(certificateUrl.pathname))throw Error('INVALID_BILLING_SIGNATURE');
+ if(certificateUrl.protocol!=='https:'||!expectedHosts.includes(certificateUrl.hostname)||certificateUrl.port||certificateUrl.username||certificateUrl.password||certificateUrl.search||certificateUrl.hash||!/^\/v1\/notifications\/certs\/[A-Za-z0-9-]+$/.test(certificateUrl.pathname))throw Error('INVALID_BILLING_SIGNATURE');
  let response:Response;try{response=await fetch(certificateUrl.toString(),{redirect:'error',signal:AbortSignal.timeout(5000),cache:'no-store'});}catch{throw Error('INVALID_BILLING_SIGNATURE');}
  if(!response.ok)throw Error('INVALID_BILLING_SIGNATURE');
  const certificate=await response.text();if(certificate.length>65536||!certificate.includes('-----BEGIN CERTIFICATE-----'))throw Error('INVALID_BILLING_SIGNATURE');
