@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import {dashboardSecurityHeaders} from "./src/server/security-headers";
 import {dashboardMaxUploadBodyBytes} from './src/engines/ingestion/limits';
 
 // Serve independently under the canonical www.averidi.com/dashboard/app path.
@@ -6,6 +7,7 @@ import {dashboardMaxUploadBodyBytes} from './src/engines/ingestion/limits';
 const config: NextConfig = {
   basePath: "/dashboard/app",
   poweredByHeader: false,
+  headers: async () => dashboardSecurityHeaders(process.env.NODE_ENV === "production"),
   // Native spreadsheet parsing keeps optional ZIP-provider adapters out of bundling.
   serverExternalPackages: ["@duckdb/node-api","@duckdb/node-bindings","exceljs-hardened","pdfkit","svg-to-pdfkit","@resvg/resvg-js","sharp"],
   // Clean acceptance builds intentionally discard persistent compiler output.
