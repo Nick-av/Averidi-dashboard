@@ -53,6 +53,8 @@ test('Studio offers file upload and connected data as alternative entry paths',(
  assert.match(studio,/Connect a data source/);
  assert.match(studio,/dataEntryMethod==='upload'/);
  assert.match(studio,/dataEntryMethod==='connect'/);
+ assert.match(studio,/file\.name\.replace/);
+ assert.match(studio,/We detect the file format and preview the contents automatically/);
  assert.match(studio,/\/connectors/);
  assert.match(studio,/<summary>Advanced: destination<\/summary>/);
  assert.match(studio,/<summary>Advanced: how to update existing data<\/summary>/);
