@@ -63,6 +63,8 @@ test('production configuration requires HTTPS origin, independent strong keys, s
   const config=await validateProductionConfiguration(host);assert.equal(config.runtimeRole,'dashboard_runtime');assert.equal(config.migrationRole,'dashboard_migrations');
   await writeFile(path.join(host,'migration.json'),JSON.stringify({DASHBOARD_MIGRATION_DATABASE_URL:'postgresql://dashboard_runtime:owner@127.0.0.1:5432/dashboard_test?schema=public'}),{mode:0o600});
   await assert.rejects(validateProductionConfiguration(host),/RELEASE_MIGRATION_DATABASE_REJECTED/);
+  await writeFile(path.join(host,'migration.json'),JSON.stringify({DASHBOARD_MIGRATION_DATABASE_URL:'postgresql://dashboard_migrations:REPLACE_WITH_MIGRATION_PASSWORD@127.0.0.1:5432/dashboard_test?schema=public'}),{mode:0o600});
+  await assert.rejects(validateProductionConfiguration(host),/RELEASE_MIGRATION_DATABASE_REJECTED/);
  }finally{await f.cleanup();}
 });
 test('native supervisor owns an exclusive kernel lock and authenticates its loopback control endpoint',async()=>{
