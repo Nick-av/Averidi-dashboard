@@ -49,7 +49,7 @@ test('verification fingerprints public assets and untracked runtime additions wh
  try{
   await exec('git',['init','--quiet',root]);await mkdir(path.join(root,'public'));await mkdir(path.join(root,'src'));await mkdir(path.join(root,'docs'));
   await writeFile(path.join(root,'public/sample.csv'),'fictional,1');await writeFile(path.join(root,'src/page.ts'),'export {};');await writeFile(path.join(root,'docs/note.md'),'review');
-  const before=await sourceFingerprint(root);assert.equal(before.files,2);
+  const before=await sourceFingerprint(root);assert.equal(before.files,2);assert.deepEqual(before.paths,['public/sample.csv','src/page.ts']);
   await writeFile(path.join(root,'public/sample.csv'),'fictional,2');const changed=await sourceFingerprint(root);assert.notEqual(changed.sha256,before.sha256);
   await writeFile(path.join(root,'docs/note.md'),'updated review');assert.deepEqual(await sourceFingerprint(root),changed);
   await writeFile(path.join(root,'public/new.csv'),'new fictional asset');const addition=await sourceFingerprint(root);assert.equal(addition.files,3);assert.notEqual(addition.sha256,changed.sha256);
