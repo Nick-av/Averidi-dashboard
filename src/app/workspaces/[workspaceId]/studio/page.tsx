@@ -76,6 +76,7 @@ export default function DashboardStudioPage() {
   const workspaceId=params.workspaceId;
   const [views,setViews]=useState<View[]>([]);
   const [datasets,setDatasets]=useState<Dataset[]>([]);
+  const [dataEntryMethod,setDataEntryMethod]=useState<"upload"|"connect">("upload");
   const [uploadDatasetId,setUploadDatasetId]=useState("");
   const [uploadName,setUploadName]=useState("");
   const [uploadFile,setUploadFile]=useState<File|null>(null);
@@ -529,6 +530,12 @@ export default function DashboardStudioPage() {
     {studioSection==='data'&&selectedTemplate?<>
     <section id="workspace-data" tabIndex={-1} aria-label="Workspace datasets" style={{margin:"20px 0",padding:16,border:"1px solid #ccd4de",borderRadius:10}}>
       <h2>Your business data</h2>
+      <div aria-label="Choose how to add data" style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(220px,1fr))',gap:12,margin:'16px 0'}}>
+        <button type="button" aria-pressed={dataEntryMethod==='upload'} onClick={()=>setDataEntryMethod('upload')} style={{padding:16,textAlign:'left',border:dataEntryMethod==='upload'?'2px solid #174f76':'1px solid #ccd4de',borderRadius:10,background:dataEntryMethod==='upload'?'#eef5fc':'#fff',color:'inherit'}}><strong>Upload data</strong><span style={{display:'block',marginTop:6}}>Choose a CSV, JSON or Excel file from your device.</span></button>
+        <button type="button" aria-pressed={dataEntryMethod==='connect'} onClick={()=>setDataEntryMethod('connect')} style={{padding:16,textAlign:'left',border:dataEntryMethod==='connect'?'2px solid #174f76':'1px solid #ccd4de',borderRadius:10,background:dataEntryMethod==='connect'?'#eef5fc':'#fff',color:'inherit'}}><strong>Connect a data source</strong><span style={{display:'block',marginTop:6}}>Import data from a supported external account, such as Google Sheets or Shopify.</span></button>
+      </div>
+      {dataEntryMethod==='connect'?<section aria-label="Connect a data source" style={{padding:16,border:'1px solid #ccd4de',borderRadius:10}}><h3>Connect your business data</h3><p>Connect an external source, authorize access and refresh its data. When the import is ready, return here and select it from your workspace datasets.</p><a className="av-button-primary" href={"/dashboard/app/workspaces/"+encodeURIComponent(workspaceId)+"/connectors"}>Open data connections</a><p><a href={"/dashboard/app/workspaces/"+encodeURIComponent(workspaceId)+"/studio?section=data"}>Return to data setup</a></p></section>:null}
+      {dataEntryMethod==='upload'?<>
       {!canUpload?<p role="status">Your workspace role does not allow uploads. Ask a workspace owner or an editor with data access to upload this file.</p>:null}
       <form onSubmit={uploadData} style={{display:"grid",gap:10,margin:"16px 0",padding:12,border:"1px solid #ccd4de",borderRadius:8}}>
         <h3 style={{margin:0}}>Add your business data</h3>
