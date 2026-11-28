@@ -28,6 +28,7 @@ function decimalMinor(value:string,currency:string){
  const digits=currencies[currency as keyof typeof currencies];if(digits===undefined)throw Error('BILLING_PLAN_UNAVAILABLE');
  const n=Number(value)*10**digits;if(!Number.isSafeInteger(Math.round(n))||Math.abs(n-Math.round(n))>0.00001)throw Error('INVALID_BILLING_SNAPSHOT');return Math.round(n);
 }
+function addPeriod(start:Date,interval:string){const end=new Date(start);if(interval==='month')end.setUTCMonth(end.getUTCMonth()+1);else if(interval==='year')end.setUTCFullYear(end.getUTCFullYear()+1);else throw Error('INVALID_BILLING_SNAPSHOT');return end;}
 function money(minor:number,currency:string){
  const digits=currencies[currency as keyof typeof currencies];if(digits===undefined)throw Error('BILLING_PLAN_UNAVAILABLE');
  return (minor/10**digits).toFixed(digits);
@@ -206,6 +207,7 @@ export async function cancelPaypalSubscription(actor:Actor,workspaceId:string,tr
  },txOptions);
 }
 export async function processPaypalWebhook(raw:Buffer,headers:Headers,transport:PayPalTransport=paypalTransport){
+ if(process.env.DASHBOARD_BILLING_ENABLED!=='true')throw Error('BILLING_DISABLED');
  if(raw.length>1024*1024)throw Error('INVALID_BILLING_EVENT');
  let parsedEvent:unknown;try{parsedEvent=JSON.parse(raw.toString('utf8'));}catch{throw Error('INVALID_BILLING_EVENT');}
  await verifyPaypalWebhook(parsedEvent,headers,transport);
@@ -253,10 +255,12 @@ export async function processPaypalWebhook(raw:Buffer,headers:Headers,transport:
       const old=await tx.dashboardInvoice.findUnique({where:{provider_externalInvoiceId:{provider:'PAYPAL',externalInvoiceId:sale.data.id}}});
       if(old&&(old.workspaceId!==workspaceId||old.customerId!==record.customerId||old.subscriptionId!==subscription.id))throw Error('BILLING_ACCOUNT_MISMATCH');
       const previousInvoice=await tx.dashboardInvoice.findFirst({where:{workspaceId,provider:'PAYPAL'},orderBy:{periodEnd:'desc'}});
-      if(!remote.billing_info?.next_billing_time)throw Error('INVALID_BILLING_SNAPSHOT');
-      const periodEnd=new Date(remote.billing_info.next_billing_time);
+      const req=requestData(attempt!);
+      if(sale.data.amount.currency!==req.currency||decimalMinor(sale.data.amount.total,sale.data.amount.currency)!==req.discountedAmountMinor)throw Error('BILLING_ACCOUNT_MISMATCH');
+      const periodStart=previousInvoice?.periodEnd??paidAt;
+      const periodEnd=remote.billing_info?.next_billing_time?new Date(remote.billing_info.next_billing_time):addPeriod(periodStart,req.planCode.endsWith('ANNUAL')?'year':'month');
       const amount=new Prisma.Decimal(sale.data.amount.total);
-      await tx.dashboardInvoice.upsert({where:{provider_externalInvoiceId:{provider:'PAYPAL',externalInvoiceId:sale.data.id}},create:{workspaceId,provider:'PAYPAL',externalInvoiceId:sale.data.id,customerId:record.customerId,subscriptionId:subscription.id,currency:sale.data.amount.currency,amount,status:'PAID',periodStart:previousInvoice?.periodEnd??paidAt,periodEnd,paidAt},update:{currency:sale.data.amount.currency,amount,status:'PAID',periodEnd,paidAt}});
+      await tx.dashboardInvoice.upsert({where:{provider_externalInvoiceId:{provider:'PAYPAL',externalInvoiceId:sale.data.id}},create:{workspaceId,provider:'PAYPAL',externalInvoiceId:sale.data.id,customerId:record.customerId,subscriptionId:subscription.id,currency:sale.data.amount.currency,amount,status:'PAID',periodStart,periodEnd,paidAt},update:{currency:sale.data.amount.currency,amount,status:'PAID',periodEnd,paidAt}});
      }else{
       await tx.dashboardInvoice.updateMany({where:{provider:'PAYPAL',externalInvoiceId:sale.data.id,workspaceId},data:{status:event.data.event_type==='PAYMENT.SALE.REFUNDED'?'REFUNDED':'REVERSED'}});
      }
