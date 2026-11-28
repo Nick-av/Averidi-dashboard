@@ -50,8 +50,10 @@ test("a signed user cannot cross workspace membership, relational or storage bou
   assert.equal((await db.dashboardMembership.findUnique({where:{userId_workspaceId:{userId:user.id,workspaceId:workspaceA.id}}}))?.role,"OWNER");
   assert.equal(await db.dashboardMembership.findUnique({where:{userId_workspaceId:{userId:user.id,workspaceId:workspaceB.id}}}),null);
  }finally{
-  if(workspaceA&&workspaceB)await db.dashboardWorkspace.deleteMany({where:{id:{in:[workspaceA.id,workspaceB.id]}}});
-  if(user&&ownerB)await db.dashboardUser.deleteMany({where:{id:{in:[user.id,ownerB.id]}}});
+  const workspaceIds=[workspaceA?.id,workspaceB?.id].filter((id):id is string=>Boolean(id));
+  if(workspaceIds.length)await db.dashboardWorkspace.deleteMany({where:{id:{in:workspaceIds}}});
+  const userIds=[user?.id,ownerB?.id].filter((id):id is string=>Boolean(id));
+  if(userIds.length)await db.dashboardUser.deleteMany({where:{id:{in:userIds}}});
   for(const key of Object.keys(process.env))if(!(key in previous))delete process.env[key];
   Object.assign(process.env,previous);
   await rm(root,{recursive:true,force:true});
