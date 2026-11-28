@@ -2,7 +2,6 @@ import {randomUUID} from 'node:crypto';
 import {z} from 'zod';
 import {setAuditActor} from '../audit/context';
 import {dashboardDb as db} from '../../server/db';
-import {billingConfig} from './contracts';
 import {stripeCouponSnapshot,stripePromotionSnapshot,selfServiceStripeTransport,type SelfServiceTransport} from './self-service-provider';
 const inputSchema=z.object({
  code:z.string().trim().toUpperCase().regex(/^[A-Z0-9][A-Z0-9_-]{2,63}$/),
@@ -10,7 +9,6 @@ const inputSchema=z.object({
  active:z.boolean(),
 }).strict();
 export async function saveBillingDiscount(input:unknown,actor:{issuer:string;subject:string},transport:SelfServiceTransport=selfServiceStripeTransport){
- billingConfig();
  const parsed=inputSchema.safeParse(input);if(!parsed.success)throw Error('INVALID_BILLING_DISCOUNT');
  const value=parsed.data;
  const row=await db.$transaction(async tx=>{
