@@ -11,3 +11,18 @@ SET "name" = EXCLUDED."name",
     "entitlements" = EXCLUDED."entitlements",
     "active" = true,
     "updatedAt" = CURRENT_TIMESTAMP;
+
+-- Existing workspaces created under the account-level Trial receive the same
+-- one-calendar-month subscription binding; paid or manually managed subscriptions are preserved.
+INSERT INTO "DashboardSubscription"
+  ("id", "workspaceId", "planCode", "status", "currentPeriodEnd", "updatedAt", "billingPlanId")
+SELECT
+  'trial-' || w."id", w."id", 'TRIAL', 'ACTIVE',
+  w."trialStartedAt" + INTERVAL '1 month', CURRENT_TIMESTAMP, p."id"
+FROM "DashboardWorkspace" w
+CROSS JOIN "DashboardBillingPlan" p
+WHERE p."code" = 'TRIAL'
+  AND w."trialStartedAt" IS NOT NULL
+  AND NOT EXISTS (
+    SELECT 1 FROM "DashboardSubscription" s WHERE s."workspaceId" = w."id"
+  );
