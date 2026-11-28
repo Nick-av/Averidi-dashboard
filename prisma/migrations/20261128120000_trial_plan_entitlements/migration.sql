@@ -12,6 +12,16 @@ SET "name" = EXCLUDED."name",
     "active" = true,
     "updatedAt" = CURRENT_TIMESTAMP;
 
+-- Link legacy Trial subscriptions to the quota-bearing catalog row.
+UPDATE "DashboardSubscription" s
+SET "billingPlanId" = p."id",
+    "currentPeriodEnd" = COALESCE(s."currentPeriodEnd", COALESCE(w."trialStartedAt", w."createdAt") + INTERVAL '1 month')
+FROM "DashboardBillingPlan" p, "DashboardWorkspace" w
+WHERE p."code" = 'TRIAL'
+  AND s."workspaceId" = w."id"
+  AND s."planCode" = 'TRIAL'
+  AND s."billingPlanId" IS NULL;
+
 -- Existing workspaces created under the account-level Trial receive the same
 -- one-calendar-month subscription binding; paid or manually managed subscriptions are preserved.
 INSERT INTO "DashboardSubscription"
