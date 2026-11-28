@@ -104,6 +104,7 @@ export async function startCustomerCheckout(actor:Actor,workspaceId:string,input
   if(pending){
    if(pending.provider!=='STRIPE')throw Error('BILLING_CHECKOUT_IN_PROGRESS');
    const pendingPromotion=fields(pending)['discounts[0][promotion_code]'];
+   if(pendingPromotion&&!await tx.dashboardBillingDiscount.findFirst({where:{stripePromotionCodeId:pendingPromotion,active:true}}))throw Error('BILLING_DISCOUNT_UNAVAILABLE');
    if(pending.plan.code!==p.data.planCode||(p.data.discountCode&&pendingPromotion!==requestedPromotion))throw Error('BILLING_CHECKOUT_IN_PROGRESS');
    return pending.id;
   }
