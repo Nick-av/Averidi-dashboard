@@ -27,8 +27,14 @@ test('Sales dashboards do not suppress the shared workspace navigation shell',()
  assert.doesNotMatch(sales,/useSalesWorkspaceChrome|setSalesChrome/);
 });
 
+test('Studio identifies an existing dashboard as an edit task',()=>{
+ const studio=read('../src/app/workspaces/[workspaceId]/studio/page.tsx');
+ assert.match(studio,/<h1>\{!showSetup&&view\?'Edit dashboard':'Dashboard Studio'<\/h1>/);
+});
+
 test('automatic dashboards label their existing customization workflow as edit mode',()=>{
  const automatic=read('../src/components/auto/AutoDashboard.tsx');
  assert.match(automatic,/>Edit dashboard<\/button>/);
+ assert.match(automatic,/customising\?'Edit mode':'View mode'/);
  assert.match(automatic,/<h2>Edit dashboard<\/h2>/);
 });

@@ -119,7 +119,7 @@ export default function AutoDashboard({workspaceId,viewId}:{workspaceId:string;v
  return <div className={styles.page}>
   <header className={styles.header}>
    <div>
-    <p className={styles.eyebrow}><Link href={root}>My dashboards</Link> / {result.title}</p>
+    <p className={styles.eyebrow}><Link href={root}>My dashboards</Link> / {result.title} · {customising?'Edit mode':'View mode'}</p>
     <h1>{data.view.name}</h1>
     <p className={styles.sub}>{result.description} Data: <strong>{data.dataset.name}</strong>{result.dateRange?<> · {fmtDate(result.dateRange.start)} to {fmtDate(result.dateRange.end)}</>:null} · {result.filteredRows.toLocaleString()} of {result.rowCount.toLocaleString()} rows</p>
    </div>

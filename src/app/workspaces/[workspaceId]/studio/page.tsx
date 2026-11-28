@@ -505,7 +505,7 @@ export default function DashboardStudioPage() {
   if((selectedTemplate as string|null)==='SALES')return <SalesSetup workspaceId={workspaceId} onExit={()=>{setSelectedTemplate(null);const url=new URL(window.location.href);url.searchParams.delete('sales');window.history.replaceState(null,'',url);openSection('create');}}/>;
   return <main style={{maxWidth:1080,margin:"0 auto",padding:"32px 20px",fontFamily:"system-ui,sans-serif"}}>
     <header className="av-studio-header" style={{gap:16}}>
-      <div><h1>New dashboard</h1><p>Upload your data or use data you already added, then choose the dashboard you want.</p></div>
+      <div><h1>{!showSetup&&view?'Edit dashboard':'Dashboard Studio'}</h1><p>{!showSetup&&view?'Make changes to this dashboard. Changes are saved automatically.':'Upload your data or use data you already added, then choose the dashboard you want.'}</p></div>
       {!showSetup?<><p role="status" style={{flexBasis:"100%",order:3}}>{autosavePaused?"Autosave paused. Your edits are retained. Review the error, then retry Save changes or reload after a conflict.":saving?"Saving dashboard automatically…":view&&dirtyIds.includes(view.id)?"Changes will save automatically after you pause editing.":"Dashboard changes save automatically."}</p><button type="button" disabled={!view||view.canEdit===false||saving||loading||loadError||!dirtyIds.includes(view.id)} onClick={()=>void saveChanges()}>{saving?"Saving…":"Save changes"}</button></>:null}
     </header>
     <nav className="av-studio-tabs" aria-label="Studio actions" style={{display:'flex',gap:8,flexWrap:'wrap'}}>
