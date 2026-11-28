@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {computeAutoDashboard,parseNumber,parseDate,dayToIso,detectAutoCurrency,currencyOfText} from '../src/engines/auto/auto-dashboards';
+import {orderAutoMetrics} from '../src/features/auto/dashboard-customization';
 
 const cols=(rows:Record<string,unknown>[])=>Object.keys(rows[0]).map(name=>({name,dataType:'TEXT'}));
 const value=(r:ReturnType<typeof computeAutoDashboard>,key:string)=>r.metrics.find(m=>m.key===key)?.value;
@@ -313,4 +314,10 @@ test('fix 7: ambiguous dates like 03/04/2026 are flagged, and the customer\'s an
  // Files with ISO dates are untouched.
  const iso=[{Date:'2026-03-04',Revenue:'1'},{Date:'2026-03-05',Revenue:'1'}];
  assert.equal(computeAutoDashboard({category:'FINANCE',columns:cols(iso),rows:iso}).dateOrder,null);
+});
+
+test('saved automatic dashboard order is restored and newly available metrics are appended',()=>{
+ const metrics=[{key:'REVENUE',label:'Revenue'},{key:'ORDERS',label:'Orders'},{key:'PROFIT',label:'Profit'}];
+ assert.deepEqual(orderAutoMetrics(metrics,['PROFIT','REVENUE']).map(m=>m.key),['PROFIT','REVENUE','ORDERS']);
+ assert.deepEqual(orderAutoMetrics(metrics,['MISSING','ORDERS']).map(m=>m.key),['ORDERS','REVENUE','PROFIT']);
 });

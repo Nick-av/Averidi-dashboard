@@ -4,6 +4,7 @@ import Link from 'next/link';
 import {dashboardAuthenticatedFetch} from '../../lib/dashboard-authenticated-fetch';
 import {useWorkspacePermission} from '../workspace/WorkspacePermissions';
 import type {AutoFormat,AutoResult,AutoSettings} from '../../engines/auto/auto-dashboards';
+import {orderAutoMetrics} from '../../features/auto/dashboard-customization';
 import styles from './AutoDashboard.module.css';
 
 type Definition={schemaVersion:1;template:string;templateVersion:number;name:string;widgets:unknown[];sectionTitles?:Record<string,string>;auto:AutoSettings&{engine:'AUTO';category:'MARKETING'|'FINANCE'|'OPERATIONS'}};
@@ -71,8 +72,13 @@ export default function AutoDashboard({workspaceId,viewId}:{workspaceId:string;v
  useEffect(()=>{void load();},[load]);
 
  const result=data?.result;const settings=data?.view.definition.auto;
+ const savedOrderedMetrics=useMemo(()=>orderAutoMetrics(result?.metrics??[],settings?.order),[result?.metrics,settings?.order]);
+ const savedCustomization=useMemo(()=>({hidden:settings?.hidden??[],order:savedOrderedMetrics.map(m=>m.key),breakdown:settings?.breakdown??result?.breakdown?.field??null,shareChart:settings?.shareChart??'DONUT' as const}),[settings,savedOrderedMetrics,result?.breakdown?.field]);
+ const displayMetrics=useMemo(()=>orderAutoMetrics(result?.metrics??[],customising?draft?.order:savedCustomization.order),[result?.metrics,customising,draft?.order,savedCustomization.order]);
  const hidden=new Set((customising?draft?.hidden:settings?.hidden)??[]);
- const visibleMetrics=(result?.metrics??[]).filter(m=>!hidden.has(m.key));
+ const visibleMetrics=displayMetrics.filter(m=>!hidden.has(m.key));
+ const customizationDirty=!!(customising&&draft&&JSON.stringify(draft)!==JSON.stringify(savedCustomization));
+ useEffect(()=>{if(!customizationDirty)return;const warn=(event:BeforeUnloadEvent)=>{event.preventDefault();event.returnValue='';};window.addEventListener('beforeunload',warn);return()=>window.removeEventListener('beforeunload',warn);},[customizationDirty]);
  const currency=result?.currency??'USD';
  const filterOptions=result?.dimensions.find(d=>d.field===filterField)?.values??[];
 
@@ -97,7 +103,7 @@ export default function AutoDashboard({workspaceId,viewId}:{workspaceId:string;v
    if(response.ok){setSaved('Date order saved for this dashboard.');setDateOrderChoice('');}
   }catch{/* the choice still applies on this screen */}
  }
- function startCustomising(){if(!result||!settings)return;setDraft({hidden:settings.hidden??[],order:result.metrics.map(m=>m.key),breakdown:settings.breakdown??result.breakdown?.field??null,shareChart:settings.shareChart??'DONUT'});setCustomising(true);setSaved('');}
+ function startCustomising(){if(!result||!settings)return;setDraft({...savedCustomization,hidden:[...savedCustomization.hidden],order:[...savedCustomization.order]});setCustomising(true);setSaved('');}
  function move(key:string,step:-1|1){setDraft(d=>{if(!d)return d;const order=[...(d.order??[])];const i=order.indexOf(key),j=i+step;if(i<0||j<0||j>=order.length)return d;[order[i],order[j]]=[order[j],order[i]];return {...d,order};});}
  function exportCsv(){
   if(!result)return;const lines:string[][]=[['Metric','Value','Previous period','Change','How it is calculated']];
@@ -179,7 +185,7 @@ export default function AutoDashboard({workspaceId,viewId}:{workspaceId:string;v
     {result.dimensions.length?<label>Break down by<select value={draft.breakdown??''} onChange={e=>setDraft(d=>d?{...d,breakdown:e.target.value||null}:d)}>{result.dimensions.map(d=><option key={d.field} value={d.field}>{d.field}</option>)}</select></label>:null}
     <label>Share chart<select value={draft.shareChart??'DONUT'} onChange={e=>setDraft(d=>d?{...d,shareChart:e.target.value as 'DONUT'|'BAR'}:d)}><option value="DONUT">Donut</option><option value="BAR">Bars</option></select></label>
    </div>
-   <div className={styles.actions}><button type="button" className={styles.primary} disabled={saving} onClick={()=>void save()}>{saving?'Saving…':'Save layout'}</button><button type="button" onClick={()=>{setCustomising(false);setDraft(null);}}>Cancel</button></div>
+   <div className={styles.actions}><button type="button" className={styles.primary} disabled={saving} onClick={()=>void save()}>{saving?'Saving…':'Save layout'}</button><button type="button" disabled={saving} onClick={()=>{if(customizationDirty&&!window.confirm('Discard your unsaved dashboard changes?'))return;setCustomising(false);setDraft(null);}}>Cancel</button></div>
   </section>:null}
 
   {result.dateOrder&&(result.dateOrder.status==='ASSUMED'||result.dateOrder.status==='MIXED')?<section role="group" aria-label="Date format question" className={styles.question}>
@@ -198,7 +204,7 @@ export default function AutoDashboard({workspaceId,viewId}:{workspaceId:string;v
   </section>:null}
   {result.metrics.length===0?<section id="dashboard-results" className={styles.empty}><h2>We couldn't build this dashboard from this file</h2>{result.notes.map(n=><p key={n}>{n}</p>)}<Link href={root+'/studio?create=1'}>Try another file</Link></section>:<>
   <section id="dashboard-results" className={styles.kpis} aria-label="Key numbers">
-   {(customising&&draft?(draft.order??[]).map(k=>result.metrics.find(m=>m.key===k)!).filter(m=>m&&!hidden.has(m.key)):visibleMetrics).map(m=>{
+   {visibleMetrics.map(m=>{
     const good=m.change==null?null:(m.change>=0)===(m.better==='UP');
     return <article key={m.key} className={styles.kpi} title={m.source}>
      <h3>{m.label}</h3>
