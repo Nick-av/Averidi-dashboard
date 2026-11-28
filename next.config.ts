@@ -9,7 +9,9 @@ const config: NextConfig = {
   // Native spreadsheet parsing keeps optional ZIP-provider adapters out of bundling.
   serverExternalPackages: ["@duckdb/node-api","@duckdb/node-bindings","exceljs-hardened","pdfkit","svg-to-pdfkit","@resvg/resvg-js","sharp"],
   // Clean acceptance builds intentionally discard persistent compiler output.
-  experimental:{proxyClientMaxBodySize:dashboardMaxUploadBodyBytes(),
+  experimental: {
+    agentUpgrade: "security",
+    proxyClientMaxBodySize: dashboardMaxUploadBodyBytes(),
     ...(process.env.DASHBOARD_VERIFICATION_NO_BUILD_CACHE==='true'?{turbopackFileSystemCacheForBuild:false}:{})},
   // Permit only this development Codespace's exact forwarded app hostname.
   ...(process.env.NODE_ENV!=="production"&&process.env.CODESPACES==="true"&&
