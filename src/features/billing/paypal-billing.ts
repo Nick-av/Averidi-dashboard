@@ -190,10 +190,7 @@ export async function cancelCustomerPaypalCheckout(actor:Actor,workspaceId:strin
   await billingLock(tx,workspaceId);await owner(tx,actor,workspaceId);
   const attempt=await tx.dashboardCheckoutAttempt.findUnique({where:{workspaceId_activeKey:{workspaceId,activeKey:'ACTIVE'}}});
   if(!attempt||attempt.provider!=='PAYPAL')return {status:'EXPIRED',url:null};
-  if(!attempt.externalSessionId){
-   await tx.dashboardCheckoutAttempt.update({where:{id:attempt.id},data:{status:'EXPIRED',activeKey:null}});
-   return {status:'EXPIRED',url:null};
-  }
+  if(!attempt.externalSessionId)throw Error('BILLING_CHECKOUT_RECOVERY_REQUIRED');
   let remote=await retrieveSubscription(attempt.externalSessionId,transport);
   if(!['CANCELLED','EXPIRED'].includes(remote.status)){
    await transport('POST','/v1/billing/subscriptions/'+attempt.externalSessionId+'/cancel',{reason:'Customer cancelled pending checkout'},createHash('sha256').update('paypal-cancel-pending:'+attempt.id).digest('hex').slice(0,36));
