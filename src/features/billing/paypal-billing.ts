@@ -71,7 +71,7 @@ async function reconcileSubscription(tx:Tx,workspaceId:string,attempt:DashboardC
  else if(sub.status==='CANCELLED'||sub.status==='EXPIRED')status='CANCELED';
  const previousBinding=await tx.dashboardBillingBinding.findUnique({where:{workspaceId},include:{customer:true}});
  if(previousBinding&&previousBinding.externalSubscriptionId!==sub.id){const current=await tx.dashboardSubscription.findUnique({where:{workspaceId}});if(!['CANCELED','INACTIVE'].includes(current?.status??''))throw Error('BILLING_BINDING_CONFLICT');}
- if(sub.subscriber?.payer_id){
+ if(sub.subscriber?.payer_id&&(attempt.status==='COMPLETED'||['ACTIVE','SUSPENDED','APPROVED'].includes(sub.status))){
   const customer=await tx.dashboardBillingCustomer.upsert({where:{workspaceId_provider:{workspaceId,provider:'PAYPAL'}},create:{workspaceId,provider:'PAYPAL',externalCustomerId:sub.subscriber.payer_id},update:{}});
   if(customer.externalCustomerId!==sub.subscriber.payer_id)throw Error('BILLING_ACCOUNT_MISMATCH');
   await tx.dashboardBillingBinding.upsert({where:{workspaceId},create:{workspaceId,customerId:customer.id,externalSubscriptionId:sub.id,providerStatus:sub.status},update:{customerId:customer.id,externalSubscriptionId:sub.id,providerStatus:sub.status,cancelAtPeriodEnd:false,reconciledAt:new Date()}});
