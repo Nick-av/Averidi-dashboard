@@ -56,3 +56,16 @@ test('primary navigation exposes only customer tasks and keeps administration un
  for(const label of ["Workspace settings","Connections","Members","Billing","Roles and permissions","Advanced tools"])assert.match(settings,new RegExp(label));
  assert.match(navigation,/item\('\/overview','Overview'\)/);
 });
+
+
+test('workspace chooser presents create and join as equally visible choices',()=>{
+ const chooser=read('../src/app/workspaces/page.tsx');
+ assert.match(chooser,/<section aria-label="Workspace choices"/);
+ assert.match(chooser,/<h2 id="create-workspace-heading">Create a workspace<\/h2>/);
+ assert.match(chooser,/<h2 id="join-workspace-heading">Join a workspace<\/h2>/);
+ assert.doesNotMatch(chooser,/<details[^>]*>[\s\S]*Join a workspace/);
+ assert.match(chooser,/Your invitation assigns your workspace role/);
+ assert.match(chooser,/not to the owner’s other workspaces/);
+ assert.match(chooser,/\/studio\?create=1/);
+ assert.match(chooser,/\/overview/);
+});
