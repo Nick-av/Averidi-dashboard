@@ -1,0 +1,42 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+
+const read=(path:string)=>readFileSync(new URL(path,import.meta.url),'utf8');
+
+test('all dashboard types share the same six-step creation journey',()=>{
+ const journey=read('../src/components/studio/DashboardJourney.tsx');
+ for(const step of ['Choose business objective','Add data','Review data','Confirm data meaning','Generate dashboard','View dashboard'])assert.ok(journey.includes(step),step);
+ const studio=read('../src/app/workspaces/[workspaceId]/studio/page.tsx');
+ const sales=read('../src/components/sales/SalesSetup.tsx');
+ assert.match(studio,/DashboardJourney currentStep=\{journeyStep\}/);
+ assert.match(sales,/<DashboardJourney objective="Sales"/);
+});
+
+test('Marketing, Finance and Operations use the shared Studio preparation and confirmation flow',()=>{
+ const studio=read('../src/app/workspaces/[workspaceId]/studio/page.tsx');
+ assert.doesNotMatch(studio,/AutoSetup|AUTO_SETUP/);
+ assert.match(studio,/DatasetAnalysis preferredTemplate=\{studioSection==='create'\?selectedTemplate:null\}/);
+ assert.match(studio,/saveFieldConfirmations/);
+ assert.match(studio,/saveMetricRules/);
+});
+
+test('Studio opens at objective selection and presents the steps in customer order',()=>{
+ const studio=read('../src/app/workspaces/[workspaceId]/studio/page.tsx');
+ assert.match(studio,/useState<'data'\|'create'\|'view'>\('create'\)/);
+ assert.match(studio,/\[\['create','Choose objective'\],\['data','Add data'\],\['view','View dashboard'\]\]/);
+});
+
+test('workspace home offers one entry point into dashboard creation instead of separate upload and create paths',()=>{
+ const home=read('../src/app/workspaces/[workspaceId]/page.tsx');
+ assert.match(home,/studio\?create=1/);
+ assert.doesNotMatch(home,/studio\?section=data/);
+ assert.doesNotMatch(home,/>Upload data<\/Link>/);
+});
+
+test('Sales retains its specialized business questions while sharing the customer journey',()=>{
+ const sales=read('../src/components/sales/SalesSetup.tsx');
+ assert.match(sales,/<DashboardJourney objective="Sales"/);
+ assert.match(sales,/requiredQuestions\.length>0\?3:4/);
+ assert.match(sales,/A few details your file cannot tell us/);
+});

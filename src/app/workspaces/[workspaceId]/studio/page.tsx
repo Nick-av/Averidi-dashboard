@@ -7,21 +7,18 @@ import {useWorkspacePermission} from '../../../../components/workspace/Workspace
 
 import { useEffect, useState, useRef, useCallback } from "react";
 import { useParams } from "next/navigation";
-import OnboardingGuide from '../../../../components/studio/OnboardingGuide';
 import type {OnboardingAnalysis} from '../../../../features/onboarding/progress';
 import SalesSetup from '../../../../components/sales/SalesSetup';
 import DatasetAnalysis from '../../../../components/studio/DatasetAnalysis';
 import DashboardCanvas from '../../../../components/studio/DashboardCanvas';
 import {DASHBOARD_TEMPLATES,type DashboardTemplateKey,type DashboardConfig,type DashboardWidget} from '../../../../engines/generation/dashboard-templates';
-import AutoSetup,{type AutoSetupCategory} from '../../../../components/auto/AutoSetup';
-// Phase 1 offers four dashboard types; the others remain available to existing saved dashboards.
+import DashboardJourney from '../../../../components/studio/DashboardJourney';
 const OFFERED_TEMPLATES:{key:DashboardTemplateKey;name:string;description:string}[]=[
  {key:'SALES',name:'Sales',description:'Revenue, orders, average order value, profit and top products, customers and regions.'},
  {key:'MARKETING',name:'Marketing',description:'Spend, impressions, clicks, conversions and return on ad spend by channel and campaign.'},
  {key:'FINANCIAL',name:'Finance',description:'Revenue, costs, profit and margins over time and by segment, product or region.'},
  {key:'OPERATIONS',name:'Operations',description:'Volumes, lead and delivery times, costs and defect rates by supplier, carrier or location.'},
 ];
-const AUTO_SETUP:Record<string,AutoSetupCategory|undefined>={MARKETING:'MARKETING',FINANCIAL:'FINANCE',OPERATIONS:'OPERATIONS'};
 
 type Widget=DashboardWidget;
 type Definition=DashboardConfig;
@@ -105,7 +102,7 @@ export default function DashboardStudioPage() {
   const [datasetError,setDatasetError]=useState("");
   const [selectedDataset,setSelectedDataset]=useState("");
   const [selectedTemplate,setSelectedTemplate]=useState<DashboardTemplateKey|null>(null);
-  const [studioSection,setStudioSection]=useState<'data'|'create'|'view'>('data');
+  const [studioSection,setStudioSection]=useState<'data'|'create'|'view'>('create');
   const showSetup=studioSection!=='view';
   function openSection(section:'data'|'create'|'view'){
     setStudioSection(section);
@@ -115,7 +112,7 @@ export default function DashboardStudioPage() {
     window.history.pushState(null,'',url);
   }
   useEffect(()=>{
-    const sync=()=>{const query=new URLSearchParams(window.location.search);const section=query.get('section');setStudioSection(section==='view'||section==='create'||section==='data'?section:query.has('create')?'create':query.has('view')?'view':'data');};
+    const sync=()=>{const query=new URLSearchParams(window.location.search);const section=query.get('section');setStudioSection(section==='view'||section==='create'||section==='data'?section:query.has('create')?'create':query.has('view')?'view':'create');};
     if(new URLSearchParams(window.location.search).has('sales'))setSelectedTemplate('SALES');
     {const auto=new URLSearchParams(window.location.search).get('auto');if(auto==='MARKETING'||auto==='FINANCIAL'||auto==='OPERATIONS')setSelectedTemplate(auto);}
     sync();window.addEventListener('popstate',sync);return()=>window.removeEventListener('popstate',sync);
@@ -500,23 +497,26 @@ export default function DashboardStudioPage() {
     }));
   }
 
-  const autoCategory=AUTO_SETUP[(selectedTemplate as string|null)??''];
-  if(autoCategory)return <AutoSetup workspaceId={workspaceId} category={autoCategory} onExit={()=>{setSelectedTemplate(null);const url=new URL(window.location.href);url.searchParams.delete('auto');window.history.replaceState(null,'',url);openSection('create');}}/>;
   if((selectedTemplate as string|null)==='SALES')return <SalesSetup workspaceId={workspaceId} onExit={()=>{setSelectedTemplate(null);const url=new URL(window.location.href);url.searchParams.delete('sales');window.history.replaceState(null,'',url);openSection('create');}}/>;
+  const journeyDataset=datasets.find(dataset=>dataset.id===selectedDataset);
+  const missingMeanings=!!journeyDataset&&(journeyDataset.suggestedMappings??[]).some(mapping=>!journeyDataset.confirmedMappings.some(confirmed=>confirmed.sourceField===mapping.sourceField));
+  const journeyStep=!showSetup?5:!selectedTemplate?0:uploadBusy||!!processingUpload||!!uploadFile?2:!selectedDataset?1:journeyDataset?.status!=='READY'?2:journeyDataset.metricConfirmationRequired||missingMeanings?3:journeyDataset.analysisStatus==='READY'?4:3;
+  const journeyObjective=DASHBOARD_TEMPLATES.find(template=>template.key===selectedTemplate)?.name;
   return <main style={{maxWidth:1080,margin:"0 auto",padding:"32px 20px",fontFamily:"system-ui,sans-serif"}}>
     <header className="av-studio-header" style={{gap:16}}>
       <div><h1>{!showSetup&&view?'Edit dashboard':'Dashboard Studio'}</h1><p>{!showSetup&&view?'Make changes to this dashboard. Changes are saved automatically.':'Upload your data or use data you already added, then choose the dashboard you want.'}</p></div>
       {!showSetup?<><p role="status" style={{flexBasis:"100%",order:3}}>{autosavePaused?"Autosave paused. Your edits are retained. Review the error, then retry Save changes or reload after a conflict.":saving?"Saving dashboard automatically…":view&&dirtyIds.includes(view.id)?"Changes will save automatically after you pause editing.":"Dashboard changes save automatically."}</p><button type="button" disabled={!view||view.canEdit===false||saving||loading||loadError||!dirtyIds.includes(view.id)} onClick={()=>void saveChanges()}>{saving?"Saving…":"Save changes"}</button></>:null}
     </header>
     <nav className="av-studio-tabs" aria-label="Studio actions" style={{display:'flex',gap:8,flexWrap:'wrap'}}>
-      {([['data','Upload data'],['create','Create a dashboard'],['view','View dashboard']] as const).map(([section,label])=><button key={section} type="button" aria-pressed={studioSection===section} onClick={()=>openSection(section)} style={{padding:'11px 18px',borderRadius:9,border:'1px solid #174f76',background:studioSection===section?'#174f76':'#fff',color:studioSection===section?'#fff':'#174f76',fontWeight:700}}>{label}</button>)}
+      {([['create','Choose objective'],['data','Add data'],['view','View dashboard']] as const).map(([section,label])=><button key={section} type="button" aria-pressed={studioSection===section} onClick={()=>openSection(section)} style={{padding:'11px 18px',borderRadius:9,border:'1px solid #174f76',background:studioSection===section?'#174f76':'#fff',color:studioSection===section?'#fff':'#174f76',fontWeight:700}}>{label}</button>)}
     </nav>
-    {showSetup?<section className="av-studio-setup" aria-label={studioSection==='data'?'Upload and review data':'Dashboard setup'} style={{padding:20,border:'1px solid #d6e1eb',borderRadius:14,background:'#fafcff',marginTop:12}}><h2>{studioSection==='data'?'Upload your business data':'Create a dashboard'}</h2>
-    <p>{studioSection==='data'?'Start with a CSV, Excel, or JSON file. Your saved dashboards stay available in View dashboard.':'Choose a dashboard type, select ready data below, then review and create your dashboard.'}</p>
+    {showSetup?<DashboardJourney currentStep={journeyStep} objective={journeyObjective}/>:null}
+    {showSetup?<section className="av-studio-setup" aria-label={studioSection==='data'?'Upload and review data':'Dashboard setup'} style={{padding:20,border:'1px solid #d6e1eb',borderRadius:14,background:'#fafcff',marginTop:12}}><h2>{studioSection==='data'?'Add your business data':'Choose your business objective'}</h2>
+    <p>{studioSection==='data'?'Add a file or choose data you already uploaded. We’ll review it before using it in a dashboard.':'Choose what you want to understand. Next, add your data, review it and confirm its meaning before generating your dashboard.'}</p>
     {(studioSection==='create'||studioSection==='data'&&!selectedTemplate)?<>
     <section aria-label="Choose dashboard type" style={{marginTop:24,padding:20,border:'1px solid #ccd4de',borderRadius:12}}>
-      <h2>Choose the dashboard you want to create</h2>
-      <p>Pick what you want to see. Next you'll upload a file or choose data you already added.</p>
+      <h2>What would you like to understand about your business?</h2>
+      <p>Choose an objective. You’ll use the same guided setup for every dashboard type.</p>
       <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(190px,1fr))',gap:12}}>
         {OFFERED_TEMPLATES.map(template=><button key={template.key} type="button" aria-pressed={selectedTemplate===template.key} onClick={()=>{setSelectedTemplate(template.key);const url=new URL(window.location.href);if(template.key==='SALES')url.searchParams.set('sales','1');else url.searchParams.set('auto',template.key);window.history.replaceState(null,'',url);}} style={{padding:16,textAlign:'left',border:selectedTemplate===template.key?'2px solid #174f76':'1px solid #ccd4de',borderRadius:10,background:selectedTemplate===template.key?'#eef5fc':'transparent',color:'inherit',cursor:'pointer'}}>
           <strong>{template.name}</strong><span style={{display:'block',marginTop:8}}>{template.description}</span>
@@ -525,7 +525,6 @@ export default function DashboardStudioPage() {
       {selectedTemplate?<p role="status">Selected: {DASHBOARD_TEMPLATES.find(t=>t.key===selectedTemplate)?.name}. Add your data below to continue.</p>:null}
     </section>
     </>:null}
-    {studioSection==='create'&&selectedTemplate?<OnboardingGuide dataset={datasetForReview} analysis={onboardingAnalysis} views={views} loading={datasetsLoading||loading} error={!!datasetError||loadError} workspaceId={workspaceId}/>:null}
     {selectedTemplate?<>
     <section id="workspace-data" tabIndex={-1} aria-label="Workspace datasets" style={{margin:"20px 0",padding:16,border:"1px solid #ccd4de",borderRadius:10}}>
       <h2>Your business data</h2>

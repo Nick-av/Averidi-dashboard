@@ -23,8 +23,7 @@ export default function WorkspaceHome(){
  return <main className="av-page" style={{minHeight:'65vh'}}>
    <header className="av-page-header">
      <div><h1>My Dashboards</h1><p>Open your dashboards to see your business performance, or create a new one.</p></div>
-     {canUpload?<Link href={pageRoot+'/studio?section=data'} className="av-button-primary">Upload data</Link>:null}
-     {canCreate?<Link href={pageRoot+'/studio?create=1'} className="av-button-primary">Create a dashboard</Link>:null}
+     {canCreate||canUpload?<Link href={pageRoot+'/studio?create=1'} className="av-button-primary">{canCreate?'Create a dashboard':'Start dashboard setup'}</Link>:null}
    </header>
    {loading?<section className="av-card" role="status" aria-live="polite"><h2>Loading your dashboards</h2><p>We’re retrieving your saved dashboards and checking access.</p></section>:null}
    {error?<section className="av-card" role="alert"><h2>Dashboards could not be loaded</h2><p>{error}</p><button type="button" onClick={()=>{setError('');setLoading(true);setRetry(value=>value+1);}}>Try again</button></section>:null}
