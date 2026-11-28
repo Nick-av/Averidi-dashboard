@@ -29,5 +29,5 @@ export async function sourceFingerprint(root){
  const files=execFileSync('git',['ls-files','--cached','--others','--exclude-standard','-z'],{cwd:root}).toString().split('\0').filter(Boolean);
  const selected=[...new Set(files)].filter(p=>/^(?:src\/|public\/|scripts\/|tests\/|prisma\/|contracts\/|infrastructure\/|compose\.yaml$|\.github\/|package(?:-lock)?\.json$|next\.config\.ts$|tsconfig\.json$)/.test(p)).sort();
  const hash=createHash('sha256');for(const file of selected){hash.update(file+'\0');hash.update(await readFile(path.join(root,file)));hash.update('\0');}
- return {algorithm:'sha256',sha256:hash.digest('hex'),files:selected.length,paths:selected};
+ return {algorithm:'sha256',sha256:hash.digest('hex'),files:selected.length};
 }
