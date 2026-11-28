@@ -66,4 +66,6 @@ Before enabling live billing, verify all of the following in PayPal sandbox:
 7. Duplicate webhook deliveries are idempotent, and invalid signatures do not change billing records.
 8. Customer cancellation and billing refresh work from the Dashboard.
 
+If a subscription-create request has an ambiguous network result and no PayPal subscription ID can be recovered within 23 hours, the Dashboard stops automatic retries to avoid creating a duplicate subscription after the provider's idempotency window. Support must reconcile the attempt against the PayPal merchant account using the Dashboard checkout reference before another checkout is started.
+
 Live credentials, PayPal Plan IDs, webhook ID and sandbox acceptance are deployment configuration, not values to commit to the repository.
