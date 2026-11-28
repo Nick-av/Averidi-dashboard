@@ -18,14 +18,44 @@ async function privateJson(file){const s=await lstat(file);if(!s.isFile()||s.isS
 export async function runtimeSettings(root){
  const config=settings.parse(await privateJson(path.join(root,'runtime.json')));
  for(const key of Object.keys(config.env))if(!/^DASHBOARD_[A-Z0-9_]+$/.test(key)||/DASHBOARD_(?:MIGRATION|DEV_|TEST_|BROWSER|PG_BIN)/.test(key))throw Error('RELEASE_RUNTIME_KEY_REJECTED');
- if(config.env.DASHBOARD_EXTERNAL_INTEGRATIONS_ENABLED==='true'||config.env.DASHBOARD_ADMIN_BRIDGE_ENABLED==='true')throw Error('RELEASE_EXTERNAL_INTEGRATION_REJECTED');
- const database=new URL(config.env.DASHBOARD_DATABASE_URL??'');
- if(!['postgres:','postgresql:'].includes(database.protocol)||!database.hostname||!database.username||!database.password||/^(averidi|averidi_dev|sales_solutions|analyst|postgres|template0|template1)$/i.test(decodeURIComponent(database.pathname.slice(1))))throw Error('RELEASE_DATABASE_REJECTED');
- if((config.env.DASHBOARD_STORAGE_BACKEND??'local')==='local'){
-  const storage=config.env.DASHBOARD_STORAGE_ROOT;if(!storage||!path.isAbsolute(storage)||within(path.resolve(storage),root)||path.resolve(storage)===path.parse(storage).root)throw Error('RELEASE_STORAGE_REJECTED');
- }
+ validateProductionRuntimeEnv(config.env,root);
  const env={PATH:process.env.PATH,NODE_ENV:'production',NEXT_TELEMETRY_DISABLED:'1',CHECKPOINT_DISABLE:'1',...config.env,DASHBOARD_MIGRATION_DATABASE_URL:'',DASHBOARD_EXTERNAL_INTEGRATIONS_ENABLED:'false',DASHBOARD_ADMIN_BRIDGE_ENABLED:'false',DASHBOARD_WORKER_ENABLED:'true',DASHBOARD_RELEASE_MODE:config.env.DASHBOARD_RELEASE_MODE??'OFF'};
  return {...config,env};
+}
+export function validateProductionRuntimeEnv(env,hostDirectory){
+ const required=["DASHBOARD_DATABASE_URL","DASHBOARD_STORAGE_BACKEND","DASHBOARD_STORAGE_ROOT","DASHBOARD_PUBLIC_URL","DASHBOARD_PUBLIC_ORIGIN","DASHBOARD_SESSION_SECRET","DASHBOARD_SESSION_VERSION","DASHBOARD_EMAIL_API_KEY","DASHBOARD_EMAIL_FROM","DASHBOARD_STORAGE_BACKUP_KEY","DASHBOARD_RELEASE_MODE","DASHBOARD_EXTERNAL_INTEGRATIONS_ENABLED","DASHBOARD_ADMIN_BRIDGE_ENABLED","DASHBOARD_BILLING_ENABLED","DASHBOARD_BILLING_SELF_SERVICE_ENABLED","DASHBOARD_DATA_CONNECTORS_ENABLED"];
+ if(required.some(key=>typeof env[key]!=="string"||!env[key].trim()))throw Error("RELEASE_REQUIRED_SETTING_MISSING");
+ const publicUrl=new URL(env.DASHBOARD_PUBLIC_URL),origin=new URL(env.DASHBOARD_PUBLIC_ORIGIN);
+ const validOrigin=url=>url.protocol==="https:"&&!!url.hostname&&!url.username&&!url.password&&url.pathname==="/"&&!url.search&&!url.hash;
+ if(!validOrigin(publicUrl)||!validOrigin(origin)||publicUrl.origin!==origin.origin)throw Error("RELEASE_PUBLIC_ORIGIN_REJECTED");
+ if(!/^[a-f0-9]{64}$/.test(env.DASHBOARD_SESSION_SECRET)||!/^[a-f0-9]{64}$/.test(env.DASHBOARD_STORAGE_BACKUP_KEY))throw Error("RELEASE_SECRET_FORMAT_REJECTED");
+ if(!/^[1-9][0-9]*$/.test(env.DASHBOARD_SESSION_VERSION))throw Error("RELEASE_SESSION_VERSION_REJECTED");
+ if(!/^re_[A-Za-z0-9_]+$/.test(env.DASHBOARD_EMAIL_API_KEY))throw Error("RELEASE_EMAIL_CREDENTIAL_REJECTED");
+ const sender=(env.DASHBOARD_EMAIL_FROM.match(/<([^<>]+)>/)?.[1]??env.DASHBOARD_EMAIL_FROM).trim();
+ if(!/^[A-Za-z0-9.!#$%&'*+/=?^`{|}~-]+@[A-Za-z0-9](?:[A-Za-z0-9.-]*[A-Za-z0-9])?\.[A-Za-z]{2,}$/.test(sender))throw Error("RELEASE_EMAIL_SENDER_REJECTED");
+ if(!["OFF","BETA","GENERAL"].includes(env.DASHBOARD_RELEASE_MODE))throw Error("RELEASE_MODE_REQUIRED");
+ if(env.DASHBOARD_RELEASE_MODE==="BETA"&&!(env.DASHBOARD_BETA_WORKSPACE_IDS??"").trim())throw Error("RELEASE_BETA_ALLOWLIST_REQUIRED");
+ for(const key of ["DASHBOARD_EXTERNAL_INTEGRATIONS_ENABLED","DASHBOARD_ADMIN_BRIDGE_ENABLED","DASHBOARD_BILLING_ENABLED","DASHBOARD_BILLING_SELF_SERVICE_ENABLED","DASHBOARD_DATA_CONNECTORS_ENABLED"])if(env[key]!=="false")throw Error("RELEASE_FEATURE_MUST_REMAIN_DISABLED");
+ if(!["local","object"].includes(env.DASHBOARD_STORAGE_BACKEND))throw Error("RELEASE_STORAGE_BACKEND_REJECTED");
+ if(env.DASHBOARD_STORAGE_BACKEND==="local"){
+  const storage=path.resolve(env.DASHBOARD_STORAGE_ROOT);
+  if(!path.isAbsolute(env.DASHBOARD_STORAGE_ROOT)||within(storage,hostDirectory)||storage===path.parse(storage).root)throw Error("RELEASE_STORAGE_REJECTED");
+ }else{
+  const endpoint=new URL(env.DASHBOARD_OBJECT_ENDPOINT??"");
+  if(endpoint.protocol!=="https:"||!env.DASHBOARD_OBJECT_BUCKET||!env.DASHBOARD_OBJECT_REGION||!env.DASHBOARD_OBJECT_ACCESS_KEY_ID||!env.DASHBOARD_OBJECT_SECRET_ACCESS_KEY)throw Error("RELEASE_OBJECT_STORAGE_CONFIG_REJECTED");
+ }
+ const database=new URL(env.DASHBOARD_DATABASE_URL);
+ if(!["postgres:","postgresql:"].includes(database.protocol)||!database.hostname||!database.username||!database.password||/^(averidi|averidi_dev|sales_solutions|analyst|postgres|template0|template1)$/i.test(decodeURIComponent(database.pathname.slice(1))))throw Error("RELEASE_DATABASE_REJECTED");
+ if(env.DASHBOARD_RATE_LIMIT_TRUST_PROXY==="true"&&env.DASHBOARD_RATE_LIMIT_IP_HEADER!=="x-dashboard-client-ip")throw Error("RELEASE_TRUSTED_PROXY_HEADER_REJECTED");
+ return {publicOrigin:origin.origin,database:decodeURIComponent(database.pathname.slice(1)),storageBackend:env.DASHBOARD_STORAGE_BACKEND,releaseMode:env.DASHBOARD_RELEASE_MODE};
+}
+export async function validateProductionConfiguration(folder){
+ const root=await hostRoot(folder),config=await runtimeSettings(root);
+ const migration=await privateJson(path.join(root,"migration.json"));
+ if(Object.keys(migration).length!==1||typeof migration.DASHBOARD_MIGRATION_DATABASE_URL!=="string")throw Error("RELEASE_MIGRATION_CONFIG_REJECTED");
+ const runtimeUrl=new URL(config.env.DASHBOARD_DATABASE_URL),ownerUrl=new URL(migration.DASHBOARD_MIGRATION_DATABASE_URL);
+ if(!["postgres:","postgresql:"].includes(ownerUrl.protocol)||runtimeUrl.hostname!==ownerUrl.hostname||runtimeUrl.port!==ownerUrl.port||runtimeUrl.pathname!==ownerUrl.pathname||(runtimeUrl.searchParams.get("schema")??"public")!==(ownerUrl.searchParams.get("schema")??"public")||runtimeUrl.username===ownerUrl.username||!ownerUrl.password)throw Error("RELEASE_MIGRATION_DATABASE_REJECTED");
+ return {product:"averidi-dashboard",runtime:validateProductionRuntimeEnv(config.env,root),migrationDatabase:decodeURIComponent(ownerUrl.pathname.slice(1)),runtimeRole:decodeURIComponent(runtimeUrl.username),migrationRole:decodeURIComponent(ownerUrl.username)};
 }
 async function state(root){try{return stateSchema.parse(await privateJson(path.join(root,'state.json')));}catch(e){if(e.code!=='ENOENT')throw e;return {format:1,current:null,previous:null,migrationDigest:null,maintenance:false};}}
 function start(command,args,cwd,env,ipc=false){
