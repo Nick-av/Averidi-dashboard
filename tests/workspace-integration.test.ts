@@ -7,7 +7,7 @@ import {createWorkspaceInvitation,acceptWorkspaceInvitation,revokeWorkspaceInvit
 
 test("workspaces isolate members, invite once and preserve the last owner",async()=>{
  const suffix=randomUUID();
- const users=await Promise.all(["owner","invitee","outsider"].map(x=>dashboardDb.dashboardUser.create({data:{externalSubject:"test|"+x+"|"+suffix}})));
+ const users=await Promise.all(["owner","invitee","outsider"].map(x=>dashboardDb.dashboardUser.create({data:{externalSubject:"test|"+x+"|"+suffix,email:x+"-"+suffix+"@example.test",emailVerifiedAt:new Date()}})));
  const actors=users.map(u=>({userId:u.id,issuer:"test",subject:suffix}));
  let workspaceId="";
  try{
@@ -16,8 +16,8 @@ test("workspaces isolate members, invite once and preserve the last owner",async
   if(!result.ok)throw Error("workspace create failed");
   workspaceId=result.workspace.id;
   assert.equal((await listActorWorkspaces(actors[1])).length,0);
-  assert.equal((await createWorkspaceInvitation(actors[2],workspaceId,"EDITOR")).ok,false);
-  const invite=await createWorkspaceInvitation(actors[0],workspaceId,"EDITOR");
+  assert.equal((await createWorkspaceInvitation(actors[2],workspaceId,"EDITOR",users[0].email!)).ok,false);
+  const invite=await createWorkspaceInvitation(actors[0],workspaceId,"EDITOR",users[1].email!);
   assert.equal(invite.ok,true);
   if(!invite.ok)throw Error("invitation creation failed");
   assert.equal((await acceptWorkspaceInvitation(actors[1],invite.token)).ok,true);
@@ -27,7 +27,7 @@ test("workspaces isolate members, invite once and preserve the last owner",async
   assert.equal((await changeWorkspaceMemberRole(actors[0],workspaceId,actors[0].userId,"VIEWER")).ok,false);
   assert.equal((await removeWorkspaceMember(actors[0],workspaceId,actors[1].userId)).ok,true);
   assert.equal((await listActorWorkspaces(actors[1])).length,0);
-  const other=await createWorkspaceInvitation(actors[0],workspaceId,"VIEWER");
+  const other=await createWorkspaceInvitation(actors[0],workspaceId,"VIEWER",users[2].email!);
   if(!other.ok)throw Error("invitation creation failed");
   assert.equal((await revokeWorkspaceInvitation(actors[0],workspaceId,other.invitation.id)).ok,true);
   assert.equal((await acceptWorkspaceInvitation(actors[1],other.token)).ok,false);
@@ -40,7 +40,7 @@ test("workspaces isolate members, invite once and preserve the last owner",async
 
 test("concurrent owner demotions never leave a workspace ownerless",async()=>{
  const suffix=randomUUID();
- const users=await Promise.all(["a","b"].map(x=>dashboardDb.dashboardUser.create({data:{externalSubject:"race|"+x+"|"+suffix}})));
+ const users=await Promise.all(["a","b"].map(x=>dashboardDb.dashboardUser.create({data:{externalSubject:"race|"+x+"|"+suffix,email:x+"-"+suffix+"@example.test",emailVerifiedAt:new Date()}})));
  const actors=users.map(u=>({userId:u.id,issuer:"race",subject:suffix}));
  let workspaceId="";
  try{
@@ -48,7 +48,7 @@ test("concurrent owner demotions never leave a workspace ownerless",async()=>{
   assert.equal(created.ok,true);
   if(!created.ok)throw Error("Workspace creation failed.");
   workspaceId=created.workspace.id;
-  const invite=await createWorkspaceInvitation(actors[0],workspaceId,"EDITOR");
+  const invite=await createWorkspaceInvitation(actors[0],workspaceId,"EDITOR",users[1].email!);
   assert.equal(invite.ok,true);
   if(!invite.ok)throw Error("Invitation creation failed.");
   assert.equal((await acceptWorkspaceInvitation(actors[1],invite.token)).ok,true);
@@ -74,7 +74,7 @@ test("cross-workspace actors cannot change membership or issue invitations",asyn
  const created=await Promise.all(actors.map(actor=>createActorWorkspace(actor,{name:"Isolation "+suffix.slice(0,8)})));
  const ids=created.map(result=>{if(!result.ok)throw Error("Workspace creation failed.");return result.workspace.id;});
  try{
-  assert.equal((await createWorkspaceInvitation(actors[1],ids[0],"EDITOR")).ok,false);
+  assert.equal((await createWorkspaceInvitation(actors[1],ids[0],"EDITOR",users[0].email!)).ok,false);
   assert.equal((await changeWorkspaceMemberRole(actors[1],ids[0],actors[0].userId,"VIEWER")).ok,false);
   assert.equal((await removeWorkspaceMember(actors[1],ids[0],actors[0].userId)).ok,false);
   assert.equal((await listActorWorkspaces(actors[0])).some(x=>x.workspace.id===ids[1]),false);
