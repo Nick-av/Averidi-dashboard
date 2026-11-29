@@ -1,7 +1,7 @@
 import {createHash} from 'node:crypto';
 import {SignJWT,createRemoteJWKSet,jwtVerify,type CryptoKey,type KeyObject} from 'jose';
 import {dashboardEventSchema,signedEventClaimsSchema,type DashboardEvent} from '../../contracts/integration';
-import {validateDashboardOidcConfig,type DashboardOidcConfig} from '../../server/oidc-config';
+import {validateDashboardJwtIssuerConfig,type DashboardJwtIssuerConfig} from '../../server/jwt-issuer-config';
 /** Offline-ready event codec. It neither sends events nor changes subscriptions or identities. */
 export async function signDashboardEvent(input:unknown,key:CryptoKey|KeyObject|Uint8Array,kid:string,issuer:string,audience:string){
  const event=dashboardEventSchema.parse(input),now=Math.floor(Date.now()/1000);
@@ -9,8 +9,8 @@ export async function signDashboardEvent(input:unknown,key:CryptoKey|KeyObject|U
  if(!/^[A-Za-z0-9_-]{1,128}$/.test(kid))throw Error('INVALID_EVENT_KEY');
  return new SignJWT(claims).setProtectedHeader({alg:'RS256',typ:'JWT',kid}).sign(key);
 }
-export function createDashboardEventVerifier(input:DashboardOidcConfig){
- const config=validateDashboardOidcConfig(input),keys=createRemoteJWKSet(new URL(config.jwksUrl));
+export function createDashboardEventVerifier(input:DashboardJwtIssuerConfig){
+ const config=validateDashboardJwtIssuerConfig(input),keys=createRemoteJWKSet(new URL(config.jwksUrl));
  return async(token:string):Promise<DashboardEvent>=>{
   if(token.length>16384)throw Error('INVALID_EVENT');
   try{
