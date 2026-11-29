@@ -11,7 +11,7 @@ test('successful local sign-in restores only the authenticated user’s saved wo
  assert.match(login,/saved\.workspaceId/);
  assert.match(login,/saved\.viewId/);
  assert.match(login,/a-zA-Z0-9_-\{1,128\}/);
- assert.match(login,/restored\|\|'/dashboard/app/workspaces'/);
+ assert.match(login,/restored\|\|'\/dashboard\/app\/workspaces'/);
 });
 
 test('workspace home provides recent dashboard and dataset shortcuts and resumes incomplete setup',()=>{
