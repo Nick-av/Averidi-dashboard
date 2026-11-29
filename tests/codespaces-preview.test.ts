@@ -6,7 +6,7 @@ import path from 'node:path';
 import {codespacesPreviewLaunch} from '../scripts/development/codespaces-launcher.mjs';
 import {standaloneCodespacesOrigin} from '../scripts/development/standalone.mjs';
 
-const fixture={CODESPACES:'true',CODESPACE_NAME:'dashboard-preview-test-only',GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN:'app.github.dev',NODE_ENV:'development'};
+const fixture={CODESPACES:'true',CODESPACE_NAME:'dashboard-preview-test-only',GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN:'app.github.dev',NODE_ENV:'development'} as const;
 test('Codespaces preview uses the local Dashboard login and a single private preview workspace',async()=>{
  const root=await mkdtemp(path.join(tmpdir(),'dashboard-codespaces-local-'));
  try{
