@@ -44,6 +44,14 @@ test("governed inventory and marketing metrics are valid in persisted dashboard 
  assert.equal(definitionSchema.safeParse({...inventory,widgets:[{...valid.widgets[0],metricKey:"UNVERIFIED_INVENTORY"}]}).success,false);
 });
 
+test("automatic dashboard section visibility and layout order are validated",()=>{
+ const automatic={schemaVersion:1,template:"MARKETING",templateVersion:1,name:"Campaign performance",widgets:[],auto:{engine:"AUTO",category:"MARKETING",panelOrder:["TABLE","TREND","SHARE"],hiddenPanels:["BREAKDOWN"]}};
+ assert.equal(definitionSchema.safeParse(automatic).success,true);
+ assert.equal(definitionSchema.safeParse({...automatic,auto:{...automatic.auto,panelOrder:["TREND","TREND"]}}).success,false);
+ assert.equal(definitionSchema.safeParse({...automatic,auto:{...automatic.auto,hiddenPanels:["SHARE","SHARE"]}}).success,false);
+ assert.equal(definitionSchema.safeParse({...automatic,auto:{...automatic.auto,panelOrder:["UNKNOWN"]}}).success,false);
+});
+
 test("automatic dashboard custom labels are persisted while calculation settings remain governed",()=>{
  const automatic={schemaVersion:1,template:"MARKETING",templateVersion:1,name:"Campaign performance",widgets:[],auto:{engine:"AUTO",category:"MARKETING",hidden:["SPEND"],order:["LEADS","SPEND"],labels:{SPEND:"Campaign investment"}}};
  assert.equal(definitionSchema.safeParse(automatic).success,true);

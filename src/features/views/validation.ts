@@ -33,6 +33,8 @@ export const definitionSchema = z.object({
     category: z.enum(["MARKETING","FINANCE","OPERATIONS"]),
     hidden: z.array(z.string().min(1).max(40)).max(40).optional(),
     order: z.array(z.string().min(1).max(40)).max(40).optional(),
+    hiddenPanels: z.array(z.enum(["TREND","BREAKDOWN","SHARE","TABLE"])).max(4).optional(),
+    panelOrder: z.array(z.enum(["TREND","BREAKDOWN","SHARE","TABLE"])).max(4).optional(),
     breakdown: z.string().min(1).max(200).nullable().optional(),
     shareChart: z.enum(["DONUT","BAR"]).optional(),
     trend: z.array(z.string().min(1).max(40)).max(2).nullable().optional(),
@@ -46,6 +48,8 @@ export const definitionSchema = z.object({
   }
   if (data.auto && data.widgets.length) ctx.addIssue({code:"custom",message:"Automatic dashboards do not use governed widgets."});
   if (data.auto?.labels && Object.keys(data.auto.labels).length>40) ctx.addIssue({code:"custom",message:"Too many automatic dashboard widget labels."});
+  if (data.auto?.panelOrder && new Set(data.auto.panelOrder).size!==data.auto.panelOrder.length) ctx.addIssue({code:"custom",message:"Duplicate automatic dashboard section ordering."});
+  if (data.auto?.hiddenPanels && new Set(data.auto.hiddenPanels).size!==data.auto.hiddenPanels.length) ctx.addIssue({code:"custom",message:"Duplicate hidden automatic dashboard sections."});
   if (data.auto && data.template !== ({MARKETING:"MARKETING",FINANCE:"FINANCIAL",OPERATIONS:"OPERATIONS"} as const)[data.auto.category]) ctx.addIssue({code:"custom",message:"Automatic dashboard category must match its template."});
   if (new Set(data.widgets.map(x=>x.id)).size !== data.widgets.length)
     ctx.addIssue({code:"custom",message:"Duplicate widget identifiers."});

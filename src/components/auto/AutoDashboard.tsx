@@ -7,7 +7,8 @@ import type {AutoFormat,AutoResult,AutoSettings} from '../../engines/auto/auto-d
 import {orderAutoMetrics} from '../../features/auto/dashboard-customization';
 import styles from './AutoDashboard.module.css';
 
-type AutoDashboardSettings=AutoSettings&{labels?:Record<string,string>};
+type AutoPanelKey='TREND'|'BREAKDOWN'|'SHARE'|'TABLE';
+type AutoDashboardSettings=AutoSettings&{labels?:Record<string,string>;panelOrder?:AutoPanelKey[];hiddenPanels?:AutoPanelKey[]};
 type Definition={schemaVersion:1;template:string;templateVersion:number;name:string;widgets:unknown[];sectionTitles?:Record<string,string>;auto:AutoDashboardSettings&{engine:'AUTO';category:'MARKETING'|'FINANCE'|'OPERATIONS'}};
 type Payload={view:{id:string;name:string;datasetId:string;updatedAt:string;definition:Definition};dataset:{id:string;name:string;version:number;updatedAt:string};result:AutoResult};
 
@@ -74,10 +75,22 @@ export default function AutoDashboard({workspaceId,viewId}:{workspaceId:string;v
 
  const result=data?.result;const settings=data?.view.definition.auto;
  const savedOrderedMetrics=useMemo(()=>orderAutoMetrics(result?.metrics??[],settings?.order),[result?.metrics,settings?.order]);
- const savedCustomization=useMemo(()=>({hidden:settings?.hidden??[],order:savedOrderedMetrics.map(m=>m.key),breakdown:settings?.breakdown??result?.breakdown?.field??null,shareChart:settings?.shareChart??'DONUT' as const,labels:settings?.labels??{}}),[settings,savedOrderedMetrics,result?.breakdown?.field]);
+ const availablePanels=useMemo(()=>[
+  ...(result?.trend? [{key:'TREND' as const,label:'Trends'}]:[]),
+  ...(result?.breakdown? [{key:'BREAKDOWN' as const,label:'Breakdown'}]:[]),
+  ...(result?.share&&result.share.items.length>1? [{key:'SHARE' as const,label:'Share chart'}]:[]),
+  ...(result?.table&&result.table.rows.length? [{key:'TABLE' as const,label:'Details table'}]:[]),
+ ],[result?.trend,result?.breakdown,result?.share,result?.table]);
+ const savedPanelOrder=useMemo(()=>orderAutoMetrics(availablePanels,settings?.panelOrder).map(panel=>panel.key),[availablePanels,settings?.panelOrder]);
+ const savedCustomization=useMemo(()=>({hidden:settings?.hidden??[],order:savedOrderedMetrics.map(m=>m.key),breakdown:settings?.breakdown??result?.breakdown?.field??null,shareChart:settings?.shareChart??'DONUT' as const,labels:settings?.labels??{},panelOrder:savedPanelOrder,hiddenPanels:settings?.hiddenPanels??[]}),[settings,savedOrderedMetrics,result?.breakdown?.field,savedPanelOrder]);
  const displayMetrics=useMemo(()=>orderAutoMetrics(result?.metrics??[],customising?draft?.order:savedCustomization.order),[result?.metrics,customising,draft?.order,savedCustomization.order]);
  const hidden=new Set((customising?draft?.hidden:settings?.hidden)??[]);
  const visibleMetrics=displayMetrics.filter(m=>!hidden.has(m.key));
+ const hiddenPanels=new Set((customising?draft?.hiddenPanels:settings?.hiddenPanels)??[]);
+ const showBreakdown=Boolean(result?.breakdown&&!hiddenPanels.has('BREAKDOWN'));
+ const showShare=Boolean(result?.share&&result.share.items.length>1&&!hiddenPanels.has('SHARE'));
+ const displayPanelOrder=customising?orderAutoMetrics(availablePanels,draft?.panelOrder).map(panel=>panel.key):savedPanelOrder;
+ const panelRank=new Map(displayPanelOrder.map((key,index)=>[key,index]));
  const customizationDirty=!!(customising&&draft&&JSON.stringify({name:draftName.trim(),settings:draft})!==JSON.stringify({name:data?.view.name??'',settings:savedCustomization}));
  const labelForMetric=(key:string,defaultLabel:string)=>((customising?draft?.labels:settings?.labels)?.[key]?.trim()||defaultLabel);
  useEffect(()=>{if(!customizationDirty)return;const warn=(event:BeforeUnloadEvent)=>{event.preventDefault();event.returnValue='';};window.addEventListener('beforeunload',warn);return()=>window.removeEventListener('beforeunload',warn);},[customizationDirty]);
@@ -107,8 +120,9 @@ export default function AutoDashboard({workspaceId,viewId}:{workspaceId:string;v
    if(response.ok){setSaved('Date order saved for this dashboard.');setDateOrderChoice('');}
   }catch{/* the choice still applies on this screen */}
  }
- function startCustomising(){if(!result||!settings)return;setDraft({...savedCustomization,hidden:[...savedCustomization.hidden],order:[...savedCustomization.order],labels:{...savedCustomization.labels}});setDraftName(data?.view.name??'');setCustomising(true);setSaved('');}
+ function startCustomising(){if(!result||!settings)return;setDraft({...savedCustomization,hidden:[...savedCustomization.hidden],order:[...savedCustomization.order],labels:{...savedCustomization.labels},panelOrder:[...savedCustomization.panelOrder],hiddenPanels:[...savedCustomization.hiddenPanels]});setDraftName(data?.view.name??'');setCustomising(true);setSaved('');}
  function move(key:string,step:-1|1){setDraft(d=>{if(!d)return d;const order=[...(d.order??[])];const i=order.indexOf(key),j=i+step;if(i<0||j<0||j>=order.length)return d;[order[i],order[j]]=[order[j],order[i]];return {...d,order};});}
+ function movePanel(key:AutoPanelKey,step:-1|1){setDraft(d=>{if(!d)return d;const order=[...orderAutoMetrics(availablePanels,d.panelOrder).map(panel=>panel.key)];const i=order.indexOf(key),j=i+step;if(i<0||j<0||j>=order.length)return d;[order[i],order[j]]=[order[j],order[i]];return {...d,panelOrder:order};});}
  function exportCsv(){
   if(!result)return;const lines:string[][]=[['Metric','Value','Previous period','Change','How it is calculated']];
   for(const m of visibleMetrics)lines.push([labelForMetric(m.key,m.label),String(m.value),m.previous==null?'':String(m.previous),m.change==null?'':(m.change*100).toFixed(1)+'%',m.source]);
@@ -181,11 +195,15 @@ export default function AutoDashboard({workspaceId,viewId}:{workspaceId:string;v
   {customising&&draft?<section className={styles.customise} aria-label="Customise dashboard">
    <h2>Edit dashboard</h2>
    <label>Dashboard name<input value={draftName} maxLength={120} required onChange={e=>setDraftName(e.target.value)} /></label>
-   <p>Choose which numbers to show, rename them and set their order. Changes are saved for everyone who views this dashboard.</p>
+   <p>Choose which numbers and sections to show, rename numbers and set their order. Changes are saved for everyone who views this dashboard.</p>
    <ol className={styles.cardList}>{(draft.order??[]).map((key,i)=>{const m=result.metrics.find(x=>x.key===key);if(!m)return null;return <li key={key}>
     <div><label><input type="checkbox" checked={!(draft.hidden??[]).includes(key)} onChange={e=>setDraft(d=>d?{...d,hidden:e.target.checked?(d.hidden??[]).filter(k=>k!==key):[...(d.hidden??[]),key]}:d)}/> Show metric</label><label>Widget name<input value={draft.labels?.[key]??m.label} maxLength={80} onChange={e=>setDraft(d=>d?{...d,labels:{...(d.labels??{}),[key]:e.target.value}}:d)}/></label></div>
     <span><button type="button" aria-label={`Move ${m.label} up`} disabled={i===0} onClick={()=>move(key,-1)}>↑</button><button type="button" aria-label={`Move ${m.label} down`} disabled={i===(draft.order??[]).length-1} onClick={()=>move(key,1)}>↓</button></span>
    </li>;})}</ol>
+   {availablePanels.length?<div><h3>Dashboard sections</h3><ol className={styles.cardList}>{orderAutoMetrics(availablePanels,draft.panelOrder).map((panel,i)=><li key={panel.key}>
+    <label><input type="checkbox" checked={!(draft.hiddenPanels??[]).includes(panel.key)} onChange={e=>setDraft(d=>d?{...d,hiddenPanels:e.target.checked?(d.hiddenPanels??[]).filter(k=>k!==panel.key):[...(d.hiddenPanels??[]),panel.key]}:d)}/> Show {panel.label}</label>
+    <span><button type="button" aria-label={`Move ${panel.label} up`} disabled={i===0} onClick={()=>movePanel(panel.key,-1)}>↑</button><button type="button" aria-label={`Move ${panel.label} down`} disabled={i===availablePanels.length-1} onClick={()=>movePanel(panel.key,1)}>↓</button></span>
+   </li>)}</ol></div>:null}
    <div className={styles.customRow}>
     {result.dimensions.length?<label>Break down by<select value={draft.breakdown??''} onChange={e=>setDraft(d=>d?{...d,breakdown:e.target.value||null}:d)}>{result.dimensions.map(d=><option key={d.field} value={d.field}>{d.field}</option>)}</select></label>:null}
     <label>Share chart<select value={draft.shareChart??'DONUT'} onChange={e=>setDraft(d=>d?{...d,shareChart:e.target.value as 'DONUT'|'BAR'}:d)}><option value="DONUT">Donut</option><option value="BAR">Bars</option></select></label>
@@ -220,25 +238,24 @@ export default function AutoDashboard({workspaceId,viewId}:{workspaceId:string;v
   </section>
 
   <div className={styles.grid}>
-   {result.trend?result.trend.metrics.map((metric,index)=><section key={metric.key} className={styles.panel+' '+(result.trend!.metrics.length===1?styles.wide:'')}>
+   {result.trend&&!hiddenPanels.has('TREND')?result.trend.metrics.map((metric,index)=><section key={metric.key} style={{order:panelRank.get('TREND')??0}} className={styles.panel+' '+(result.trend!.metrics.length===1?styles.wide:'')}>
     <h2>{labelForMetric(metric.key,metric.label)} over time</h2>
     <LineChart points={result.trend!.points.map(p=>({label:p.label,value:p.values[index]}))} color={SERIES[index]} format={v=>formatAuto(v,metric.format,currency)} axisFormat={v=>formatAuto(v,metric.format,currency,true,1000)} wide={result.trend!.metrics.length===1}/>
    </section>):null}
-   {result.breakdown?<section className={styles.panel+' '+(!(result.share&&result.share.items.length>1)?styles.wide:'')}>
+   {showBreakdown?<section style={{order:panelRank.get('BREAKDOWN')??0}} className={styles.panel+' '+(!showShare?styles.wide:'')}>
     <h2>{labelForMetric(result.breakdown.metric.key,result.breakdown.metric.label)} by {result.breakdown.field}</h2>
     <BarList items={result.breakdown.items} format={v=>formatAuto(v,result.breakdown!.metric.format,currency,true)} color={SERIES[0]}/>
    </section>:null}
-   {result.share&&result.share.items.length>1?<section className={styles.panel+' '+(!result.breakdown?styles.wide:'')}>
+   {showShare?<section style={{order:panelRank.get('SHARE')??0}} className={styles.panel+' '+(!showBreakdown?styles.wide:'')}>
     <h2>Share of {labelForMetric(result.share.metric.key,result.share.metric.label).toLowerCase()} by {result.share.field}</h2>
     {shareChart==='BAR'?<BarList items={result.share.items} format={v=>formatAuto(v,result.share!.metric.format,currency,true)} color={SERIES[1]} percent/>:<Donut items={result.share.items} format={v=>formatAuto(v,result.share!.metric.format,currency,true)}/>}
    </section>:null}
-  </div>
-
-  {result.table&&result.table.rows.length?<section className={styles.panel+' '+styles.tablePanel}>
+  {result.table&&result.table.rows.length&&!hiddenPanels.has('TABLE')?<section style={{order:panelRank.get('TABLE')??0}} className={styles.panel+' '+styles.tablePanel+' '+styles.wide}>
    <h2>{result.table.field} details</h2>
    <div className={styles.tableWrap}><table><thead><tr><th scope="col">{result.table.field}</th>{result.table.columns.map(c=><th key={c.key} scope="col">{labelForMetric(c.key,c.label)}</th>)}</tr></thead>
     <tbody>{result.table.rows.map(r=><tr key={r.label}><th scope="row">{r.label}</th>{r.values.map((v,i)=><td key={i}>{formatAuto(v,result.table!.columns[i].format,currency)}</td>)}</tr>)}</tbody></table></div>
   </section>:null}
+  </div>
 
   <details className={styles.details}>
    <summary>How these numbers are calculated</summary>
