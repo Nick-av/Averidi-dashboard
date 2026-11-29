@@ -28,7 +28,7 @@ export default function WorkspaceHome(){
    {loading?<section className="av-card" role="status" aria-live="polite"><h2>Loading your dashboards</h2><p>We’re retrieving your saved dashboards and checking access.</p></section>:null}
    {error?<section className="av-card" role="alert"><h2>Dashboards could not be loaded</h2><p>{error}</p><button type="button" onClick={()=>{setError('');setLoading(true);setRetry(value=>value+1);}}>Try again</button></section>:null}
    {!loading&&!error&&views.length===0?<section className="av-card">
-     <h2>No dashboards yet</h2><p>Choose the dashboard you'd like to build, then upload or select the necessary data.</p>
+     <h2>Your first dashboard starts here</h2><p>This workspace does not have a dashboard yet. Choose a business objective, then upload a file or connect a data source. Your dashboard will use your own data; no sample business results are shown.</p>
      {canCreate?<Link className="av-button-primary" href={pageRoot+'/studio?create=1'}>Create my first dashboard</Link>:<p>Ask a workspace editor to create and share a dashboard with you.</p>}
      </section>:null}
    {!loading&&!error&&views.length>0?<><p role="status">{views.length} saved dashboard{views.length===1?'':'s'} available to you. Choose a dashboard to view your results.</p><section aria-label="Saved dashboards" className="av-card-grid">
