@@ -88,11 +88,12 @@ export default function AutoDashboard({workspaceId,viewId}:{workspaceId:string;v
   if(!data||!draft)return;setSaving(true);setSaved('');
   try{
    if(!draftName.trim())throw Error('Enter a dashboard name before saving.');
+   if(Object.values(draft.labels??{}).some(label=>!label.trim()))throw Error('Widget names cannot be empty.');
    const definition={...data.view.definition,name:draftName.trim(),auto:{...data.view.definition.auto,...draft}};
    const response=await dashboardAuthenticatedFetch(api,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({definition,expectedUpdatedAt:data.view.updatedAt})});
    const body=await response.json().catch(()=>({}));
-   if(!response.ok)throw Error(body.error==='INVALID_VERSION'||response.status===409?'Someone else changed this dashboard. Reload and try again.':'Your layout could not be saved. Try again.');
-   setCustomising(false);setDraft(null);setSaved('Layout saved.');await load();
+   if(!response.ok)throw Error(body.error==='INVALID_VERSION'||response.status===409?'Someone else changed this dashboard. Reload and try again.':body.error==='INVALID_VIEW'?'Check that the dashboard and widget names are valid.':'Your dashboard changes could not be saved. Try again.');
+   setCustomising(false);setDraft(null);setSaved('Dashboard changes saved.');await load();
   }catch(e){setSaved(e instanceof Error?e.message:'Your layout could not be saved.');}
   finally{setSaving(false);}
  }
