@@ -49,14 +49,14 @@ test('unavailable metrics do not generate claims and zero-baseline comparisons d
  const unavailable=fixture({analysis:{
   outcomes:[{key:'REVENUE',status:'UNAVAILABLE',value:null,reason:'Missing revenue',definition:{label:'Revenue'},lineage:{fields:[],rowCount:0}}],
   comparison:{REVENUE:{current:null,previous:0,absolute:null,percentage:null}},
-  comparisonPeriods:{current:{start:'2026-02-01',end:'2026-02-28'},previous:{start:'2026-01-04',end:'2026-01-31}},
+  comparisonPeriods:{current:{start:'2026-02-01',end:'2026-02-28'},previous:{start:'2026-01-04',end:'2026-01-31'}},
  }});
  const noRevenue=salesInsights(unavailable);
  assert.equal(noRevenue.some(item=>item.icon===0),false);
  const zeroBaseline=fixture({analysis:{
   outcomes:[{key:'REVENUE',status:'READY',value:20,reason:null,definition:{label:'Revenue',format:'CURRENCY'},lineage:{fields:['Net Sales'],rowCount:2,currency:'USD'}}],
   comparison:{REVENUE:{current:20,previous:0,absolute:20,percentage:null}},
-  comparisonPeriods:{current:{start:'2026-02-01',end:'2026-02-28'},previous:{start:'2026-01-04',end:'2026-01-31}},
+  comparisonPeriods:{current:{start:'2026-02-01',end:'2026-02-28'},previous:{start:'2026-01-04',end:'2026-01-31'}},
  }});
  const finding=salesInsights(zeroBaseline).find(item=>item.icon===0);
  assert.ok(finding);
