@@ -5,7 +5,7 @@ import {useWorkspacePermission} from '../../../../components/workspace/Workspace
 
 export default function WorkspaceOverview(){
  const {workspaceId}=useParams<{workspaceId:string}>();
- const root='/dashboard/app/workspaces/'+encodeURIComponent(workspaceId);
+ const root='/workspaces/'+encodeURIComponent(workspaceId);
  const canSeeData=useWorkspacePermission('datasets.read');
  const canSeeReports=useWorkspacePermission('reports.read');
  const canSeeMonitoring=useWorkspacePermission('monitoring.read');
