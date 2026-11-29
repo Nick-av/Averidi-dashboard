@@ -14,6 +14,7 @@ import DashboardCanvas from '../../../../components/studio/DashboardCanvas';
 import {DASHBOARD_TEMPLATES,type DashboardTemplateKey,type DashboardConfig,type DashboardWidget} from '../../../../engines/generation/dashboard-templates';
 import DashboardSetupFrame from '../../../../components/studio/DashboardSetupFrame';
 import DashboardDataPreview from '../../../../components/studio/DashboardDataPreview';
+import {datasetVersionChangeLabel,datasetVersionImportModeLabel,datasetVersionRecordCount,datasetVersionSourceLabel,datasetVersionStatusLabel} from '../../../../features/datasets/version-history';
 const OFFERED_TEMPLATES:{key:DashboardTemplateKey;name:string;description:string}[]=[
  {key:'SALES',name:'Sales',description:'Revenue, orders, average order value, profit and top products, customers and regions.'},
  {key:'MARKETING',name:'Marketing',description:'Spend, impressions, clicks, conversions and return on ad spend by channel and campaign.'},
@@ -77,11 +78,7 @@ function ruleChoiceLabel(key:string,choice:string){
  return choice.replaceAll("_"," ");
 }
 type DatasetVersion={id:string;version:number;status:string;importMode:string;rowCount:number|null;sourceFormat:string;createdAt:string;importSummary:Record<string,unknown>|null};
-function versionSourceLabel(version:DatasetVersion){const name=version.importSummary?.sourceFileName;return typeof name==='string'&&name.trim()?name:`${version.sourceFormat} file`;}
-function versionChangeLabel(version:DatasetVersion){const summary=version.importSummary??{};const count=(key:string)=>typeof summary[key]==='number'&&Number.isFinite(summary[key])?Number(summary[key]):null;
- if(version.importMode==='APPEND'){const added=count('addedRows'),skipped=count('duplicateRowsSkipped');return [added===null?null:`${added.toLocaleString()} added`,skipped===null?null:`${skipped.toLocaleString()} identical duplicates skipped`].filter(Boolean).join(' · ')||'Records appended';}
- if(version.importMode==='SYNCHRONIZE'){const added=count('addedRows'),updated=count('updatedRows'),removed=count('removedRows');return [added===null?null:`${added.toLocaleString()} added`,updated===null?null:`${updated.toLocaleString()} updated`,removed===null?null:`${removed.toLocaleString()} removed`].filter(Boolean).join(' · ')||'Snapshot synchronized';}
- return 'Previous records replaced after validation';}
+
 
 const readWorkspaceResource=dashboardAuthenticatedFetch;
 
@@ -214,7 +211,7 @@ export default function DashboardStudioPage() {
     if(uploadDatasetId){
       const datasetName=datasets.find(item=>item.id===uploadDatasetId)?.name??'this dataset';
       const effect=uploadMode==='REPLACE'?'Replace all current records with the uploaded file after it passes validation. The previous verified version remains in history.':uploadMode==='APPEND'?'Add records that are not already present. Identical records are skipped; an existing record with changed values is rejected rather than counted twice.':'Treat this file as the complete, authoritative record set. New and changed records are applied, and records missing from this file are removed from the active version.';
-      const confirmation=`Update ${datasetName} using ${uploadFile.name} (${uploadPreview.rowCount.toLocaleString()} uploaded records)?\\n\\n${effect}\\n\\nThe current version remains active until processing succeeds. Earlier verified versions can be restored while retained.`;
+      const confirmation=`Update ${datasetName} using ${uploadFile.name} (${uploadPreview.rowCount.toLocaleString()} uploaded records)?\n\n${effect}\n\nThe current version remains active until processing succeeds. Earlier verified versions can be restored while retained.`;
       if(!window.confirm(confirmation))return;
     }
     setUploadBusy(true);setUploadPercent(null);setUploadStage("REGISTERING");setUploadMessage("");
@@ -346,7 +343,9 @@ export default function DashboardStudioPage() {
 
   async function restoreVersion(){
     if(!historyDatasetId||!rollbackTarget||rollbackBusy)return;
-    if(!window.confirm("Restore this previously verified dataset version? Any pending import will be cancelled."))return;
+    const target=versionHistory.find(version=>version.id===rollbackTarget);
+    if(!target||target.status!=="READY")return;
+    if(!window.confirm(`Restore Version ${target.version} as the active dataset? Dashboards will use its records after restoration. The current version remains in history, and any pending import will be cancelled.`))return;
     setRollbackBusy(true);setHistoryMessage("");
     try{
       const response=await dashboardAuthenticatedFetch(`${workspaceApi}/datasets/${encodeURIComponent(historyDatasetId)}/rollback`,{
@@ -700,7 +699,7 @@ export default function DashboardStudioPage() {
         {versionHistory.length>0?<div role="region" aria-label="Dataset version history" tabIndex={0} style={{overflowX:"auto",marginTop:12}}><table><thead><tr><th scope="col">Version</th><th scope="col">Status</th><th scope="col">Source file</th><th scope="col">Update type</th><th scope="col">Records</th><th scope="col">Changes</th><th scope="col">Uploaded</th></tr></thead>
           <tbody>{versionHistory.map(version=><tr key={version.id}>
             <td>{version.version}{activeHistoryVersionId===version.id?" (active)":""}</td>
-            <td>{version.status}</td><td>{versionSourceLabel(version)}</td><td>{version.importMode}</td><td>{version.rowCount?.toLocaleString()??(typeof version.importSummary?.inputRows==='number'?`${version.importSummary.inputRows.toLocaleString()} submitted · processing`:'Pending')}</td><td>{versionChangeLabel(version)}</td><td>{new Date(version.createdAt).toLocaleString(presentation?.locale??'en-US',presentation?{timeZone:presentation.timezone}:undefined)}</td>
+            <td>{datasetVersionStatusLabel(version.status)}</td><td>{datasetVersionSourceLabel(version.importSummary,version.sourceFormat)}</td><td>{datasetVersionImportModeLabel(version.importMode)}</td><td>{datasetVersionRecordCount(version.rowCount,version.importSummary)}</td><td>{datasetVersionChangeLabel(version.importMode,version.importSummary)}</td><td>{new Date(version.createdAt).toLocaleString(presentation?.locale??'en-US',presentation?{timeZone:presentation.timezone}:undefined)}</td>
           </tr>)}</tbody></table></div>:<p>No versions recorded yet.</p>}
         {versionHistory.some(version=>version.status==="READY")?<div style={{display:"flex",gap:8,alignItems:"center",flexWrap:"wrap",marginTop:12}}>
           <label>Verified version

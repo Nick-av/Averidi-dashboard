@@ -15,6 +15,7 @@ import {readWorkspaceObject,writeWorkspaceObject,deleteUncommittedWorkspaceUploa
 import {dashboardMaxFileBytes,prepareDashboardFile,DashboardIngestValidationError,DashboardWorksheetSelectionError} from "../../../../../../../engines/ingestion/ingest";
 import {prepareDashboardAppend} from "../../../../../../../features/datasets/append";
 import {prepareDashboardSynchronization} from "../../../../../../../features/datasets/synchronize";
+import {sanitizeDatasetSourceFileName} from "../../../../../../../features/datasets/version-history";
 
 type Ctx={params:Promise<{workspaceId:string;datasetId:string}>};
 const headers={"Cache-Control":"no-store"};
@@ -107,7 +108,7 @@ export async function POST(request:Request,context:Ctx){
    summary={mode:"REPLACE",inputRows:incoming.rows.length,rawContentHash:String((incoming.profile.provenance as {rawContentHash:string}).rawContentHash),processedContentHash:incoming.contentHash,preserveTextFields,...(csvDelimiter?{csvDelimiter}:{})};
   }
   // Store only the basename-like label for customer-facing version history; never a path.
-  const sourceFileName=file.name.replace(/[\\/\\u0000-\\u001f\\u007f]/g,"").slice(0,255)||"Uploaded file";
+  const sourceFileName=sanitizeDatasetSourceFileName(file.name);
   summary={...summary,sourceFileName};
  }catch(error){
   if(error instanceof DashboardIngestValidationError)return NextResponse.json({error:"INVALID_DATASET",message:error.message.slice(0,2000),...(error instanceof DashboardWorksheetSelectionError?{worksheets:error.worksheets.slice(0,100)}:{})},{status:422,headers});
