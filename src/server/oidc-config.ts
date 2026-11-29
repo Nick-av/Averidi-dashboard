@@ -4,7 +4,7 @@ export type DashboardOidcConfig = Readonly<{
   jwksUrl: string;
 }>;
 
-function requireHttpsEndpoint(value: string, field: string, allowQuery: boolean): string {
+function requireHttpsEndpoint(value: string, allowQuery: boolean): string {
   if (typeof value !== "string" || value.length > 2048) {
     throw new Error("OIDC_CONFIGURATION_INVALID");
   }
@@ -36,8 +36,8 @@ export function validateDashboardOidcConfig(input: DashboardOidcConfig): Dashboa
     throw new Error("OIDC_CONFIGURATION_INVALID");
   }
 
-  const issuer = requireHttpsEndpoint(input.issuer, "issuer", false);
-  const jwksUrl = requireHttpsEndpoint(input.jwksUrl, "jwksUrl", true);
+  const issuer = requireHttpsEndpoint(input.issuer, false);
+  const jwksUrl = requireHttpsEndpoint(input.jwksUrl, true);
   const audience =
     typeof input.audience === "string" ? input.audience.trim() : "";
 
