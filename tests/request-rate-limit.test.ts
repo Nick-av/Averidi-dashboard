@@ -52,10 +52,8 @@ test('authenticated browser mutations reject cross-origin and missing-Origin req
  const saved={...process.env};
  Object.assign(process.env,{DASHBOARD_RELEASE_MODE:'GENERAL',DASHBOARD_PUBLIC_ORIGIN:'https://dashboard.test'});
  try{
-  for(const headers of [
-   {origin:'https://attacker.test',cookie:`${DASHBOARD_SESSION_COOKIE}=signed-session`},
-   {cookie:`${DASHBOARD_SESSION_COOKIE}=signed-session`},
-  ]){
+  for(const origin of ['https://attacker.test',null]){
+   const headers=new Headers({cookie:`${DASHBOARD_SESSION_COOKIE}=signed-session`});if(origin)headers.set('origin',origin);
    const request=new NextRequest('https://dashboard.test/dashboard/app/api/workspaces',{method:'POST',headers});
    const response=await proxy(request);
    assert.equal(response.status,403);
