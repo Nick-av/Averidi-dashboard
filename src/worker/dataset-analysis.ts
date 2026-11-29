@@ -10,6 +10,7 @@ import {ANALYSIS_ENGINE_VERSION,analyzeDashboardData} from '../engines/analysis/
 import type {DashboardProcessorJob} from './processors';
 import {queueDatasetAlerts} from '../features/monitoring/service';
 import {columnarEnabled,publishColumnarFrame} from '../engines/columnar/engine';
+import {reportDashboardJobProgress} from './job-claim';
 export const datasetAnalysisPayloadSchema=z.object({datasetId:z.string().min(1).max(128),versionId:z.string().min(1).max(128),semanticRevision:z.number().int().nonnegative(),template:z.enum(['SALES','EXECUTIVE','CUSTOMER','FINANCIAL','PRODUCT','MARKETING','OPERATIONS','INVENTORY','CUSTOM']).optional()}).strict();
 export async function processDatasetAnalysisJob(job:DashboardProcessorJob,signal?:AbortSignal){
  signal?.throwIfAborted();
@@ -17,16 +18,20 @@ export async function processDatasetAnalysisJob(job:DashboardProcessorJob,signal
  if(!parsed.success||!job.leaseToken)throw Error('INVALID_JOB_PAYLOAD');
  const p=parsed.data,input=await loadAnalysisInput(job.workspaceId,p.datasetId,p.versionId);
  if(input.version.semanticRevision!==p.semanticRevision)throw Error('SUPERSEDED_ANALYSIS');
+ await reportDashboardJobProgress(job.id,job.leaseToken,20);
  const prepared=await prepareAnalysisInput(input);
  signal?.throwIfAborted();
+ await reportDashboardJobProgress(job.id,job.leaseToken,35);
  const result=analyzeDashboardData(prepared,p.versionId,input.confirmation);
  signal?.throwIfAborted();
+ await reportDashboardJobProgress(job.id,job.leaseToken,75);
  // Frames are published by the existing worker, never by read-only requests.
  // The same guarded database transaction below prevents stale revisions being attached.
  const frame=columnarEnabled()?await publishColumnarFrame({workspaceId:job.workspaceId,datasetId:p.datasetId,versionId:p.versionId,
   semanticRevision:p.semanticRevision,sourceChecksum:input.version.checksum,prepared,confirmation:input.confirmation,signal}):undefined;
  signal?.throwIfAborted();
  const publishedResult={...result,...(frame?{frame}:{})};
+ if(p.template)await reportDashboardJobProgress(job.id,job.leaseToken,85);
  const run=await dashboardDb.$transaction(async tx=>{
   await assertCurrentAnalysis(tx,job.workspaceId,p.datasetId,p.versionId,p.semanticRevision);
   const held=await tx.dashboardJob.updateMany({where:{id:job.id,workspaceId:job.workspaceId,status:'RUNNING',leaseToken:job.leaseToken,cancelRequestedAt:null,leaseExpiresAt:{gt:new Date()}},data:{leaseExpiresAt:new Date(Date.now()+300000)}});

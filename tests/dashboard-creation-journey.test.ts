@@ -70,7 +70,7 @@ test('dashboard preparation uses one primary action for confirmation, validation
  assert.match(analysis,/Prepare my dashboard/);
  const progress=read('../src/components/studio/DashboardPreparationProgress.tsx');
  assert.match(progress,/Dashboard preparation stages/);
- assert.match(progress,/Validate your data/);
+ assert.match(progress,/Validating data/);
  assert.match(progress,/Generate your dashboard/);
  assert.match(analysis,/await onPrepare\(\)/);
  assert.match(analysis,/template:preferredTemplate/);
@@ -97,7 +97,7 @@ test('Sales and general Studio share the same setup frame, file preview and prep
  assert.match(studio,/<DashboardDataPreview/);
  assert.match(sales,/<DashboardPreparationProgress/);
  assert.match(analysis,/<DashboardPreparationProgress/);
- for(const step of ['Confirm business details','Validate your data','Generate your dashboard'])assert.ok(progress.includes(step),step);
+ for(const step of ['Uploading','Validating data','Preparing data','Calculating metrics','Generating dashboard'])assert.ok(progress.includes(step),step);
 });
 
 test('Sales follows the shared prepare-confirm-validate-generate flow and supports connected sources',()=>{
@@ -156,4 +156,20 @@ test('discount confirmation explains line-level versus repeated order-level disc
  assert.match(studio,/order-level discount of 10 is repeated on both product rows/);
  assert.match(studio,/it would be deducted twice/);
  assert.match(studio,/same level as each data row/);
+});
+
+ 
+test('dashboard preparation exposes five stages and uses worker milestones instead of guessed percentages',()=>{
+ const progress=read('../src/components/studio/DashboardPreparationProgress.tsx');
+ for(const step of ['Uploading','Validating data','Preparing data','Calculating metrics','Generating dashboard'])assert.ok(progress.includes(step),step);
+ assert.ok(progress.includes('uploadProgress!==null&&uploadProgress!==undefined'));
+ const analysis=read('../src/components/studio/DatasetAnalysis.tsx');
+ assert.ok(analysis.includes('job.progress<35'));
+ assert.ok(analysis.includes('job.progress<85'));
+ assert.ok(!analysis.includes("job.progress+'%'"));
+ const worker=read('../src/worker/dataset-analysis.ts');
+ for(const point of [20,35,75,85])assert.ok(worker.includes('reportDashboardJobProgress(job.id,job.leaseToken,'+point+')'));
+ const sales=read('../src/components/sales/SalesSetup.tsx');
+ assert.ok(sales.includes('uploadProgress={progress}'));
+ assert.ok(sales.includes('Sales preparation and metric calculation run together'));
 });
