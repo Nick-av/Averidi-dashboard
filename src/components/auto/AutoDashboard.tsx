@@ -6,6 +6,7 @@ import {useWorkspacePermission} from '../workspace/WorkspacePermissions';
 import type {AutoFormat,AutoResult,AutoSettings} from '../../engines/auto/auto-dashboards';
 import {orderAutoMetrics} from '../../features/auto/dashboard-customization';
 import styles from './AutoDashboard.module.css';
+import DashboardFreshness from '../workspace/DashboardFreshness';
 
 type AutoPanelKey='TREND'|'BREAKDOWN'|'SHARE'|'TABLE';
 const AUTO_PANEL_KEYS:AutoPanelKey[]=['TREND','BREAKDOWN','SHARE','TABLE'];
@@ -154,6 +155,7 @@ export default function AutoDashboard({workspaceId,viewId}:{workspaceId:string;v
    </div>
   </header>
 
+  <DashboardFreshness workspaceId={workspaceId} viewId={viewId}/>
   <section className={styles.filters} aria-label="Filters">
    {result.dateField?<label>Period<select value={preset} onChange={e=>setPreset(e.target.value)}>
     <option value="ALL">All time</option><option value="30">Last 30 days</option><option value="90">Last 90 days</option><option value="365">Last 12 months</option><option value="YEAR">Year to date</option><option value="CUSTOM">Custom dates</option>
