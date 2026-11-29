@@ -19,13 +19,13 @@ after(()=>db.$disconnect());
 const admin={issuer:'quota-test',subject:'administrator'};
 const definition=(code:string,quotas:unknown)=>({code,name:'Explicit quota plan',active:true,entitlements:{dashboardAccess:true,quotas},externalPriceId:null,currency:null,amountMinor:null,billingInterval:null});
 async function fixture(quotas:unknown={}){
- const subject=randomUUID(),otherSubject=randomUUID(),user=await db.dashboardUser.create({data:{externalSubject:'quota-test|'+subject}}),other=await db.dashboardUser.create({data:{externalSubject:'quota-test|'+otherSubject}});
+ const subject=randomUUID(),otherSubject=randomUUID(),outsideEmail='quota-outside-'+otherSubject+'@example.test',user=await db.dashboardUser.create({data:{externalSubject:'quota-test|'+subject}}),other=await db.dashboardUser.create({data:{externalSubject:'quota-test|'+otherSubject,email:outsideEmail,emailVerifiedAt:new Date()}});
  const actor:Actor={userId:user.id,issuer:'quota-test',subject},outside:Actor={userId:other.id,issuer:'quota-test',subject:otherSubject};
  const plan=await savePlan(definition('QUOTA_'+randomUUID().replaceAll('-','').toUpperCase(),quotas),admin);
  const workspace=await db.dashboardWorkspace.create({data:{name:'Quota test workspace',memberships:{create:{userId:user.id,role:'OWNER'}}}});
  await db.dashboardSubscription.create({data:{workspaceId:workspace.id,planCode:plan.code,billingPlanId:plan.id,status:'ACTIVE',currentPeriodEnd:new Date(Date.now()+86400000)}});
  const env={mode:process.env.DASHBOARD_RELEASE_MODE,secret:process.env.DASHBOARD_SESSION_SECRET};process.env.DASHBOARD_RELEASE_MODE='GENERAL';process.env.DASHBOARD_SESSION_SECRET='synthetic-quota-session-key-'.repeat(3);
- return {workspace,plan,actor,outside,async policy(value:unknown){await savePlan(definition(plan.code,value),admin);},async cleanup(){await db.dashboardWorkspace.delete({where:{id:workspace.id}});await db.dashboardBillingPlan.delete({where:{id:plan.id}});await db.dashboardUser.deleteMany({where:{id:{in:[user.id,other.id]}}});if(env.mode===undefined)delete process.env.DASHBOARD_RELEASE_MODE;else process.env.DASHBOARD_RELEASE_MODE=env.mode;if(env.secret===undefined)delete process.env.DASHBOARD_SESSION_SECRET;else process.env.DASHBOARD_SESSION_SECRET=env.secret;}};
+ return {workspace,plan,actor,outside,outsideEmail,async policy(value:unknown){await savePlan(definition(plan.code,value),admin);},async cleanup(){await db.dashboardWorkspace.delete({where:{id:workspace.id}});await db.dashboardBillingPlan.delete({where:{id:plan.id}});await db.dashboardUser.deleteMany({where:{id:{in:[user.id,other.id]}}});if(env.mode===undefined)delete process.env.DASHBOARD_RELEASE_MODE;else process.env.DASHBOARD_RELEASE_MODE=env.mode;if(env.secret===undefined)delete process.env.DASHBOARD_SESSION_SECRET;else process.env.DASHBOARD_SESSION_SECRET=env.secret;}};
 }
 function resource(result:Awaited<ReturnType<typeof workspaceQuotaUsage>>,key:string){return result.resources.find(r=>r.key===key)!;}
 async function limited(promise:Promise<unknown>,key:string){try{await promise;assert.fail('Expected quota rejection');}catch(error){assert.equal(quotaFailure(error),key);assert.equal(workerErrorCode(error),'QUOTA_EXCEEDED');}}
@@ -48,7 +48,7 @@ test('native admission serializes racing inserts and permits downgrade reads, ed
 });
 test('seat acceptance enforces current capacity atomically and leaves rejected invitations reusable',async()=>{
  const f=await fixture({seats:1});try{
-  const invitation=await createWorkspaceInvitation(f.actor,f.workspace.id,'VIEWER');assert.equal(invitation.ok,true);if(!invitation.ok)return;
+  const invitation=await createWorkspaceInvitation(f.actor,f.workspace.id,'VIEWER',f.outsideEmail);assert.equal(invitation.ok,true);if(!invitation.ok)return;
   await limited(acceptWorkspaceInvitation(f.outside,invitation.token),'seats');assert.equal((await db.dashboardWorkspaceInvitation.findUniqueOrThrow({where:{id:invitation.invitation.id}})).acceptedAt,null);
   await f.policy({seats:2});assert.equal((await acceptWorkspaceInvitation(f.outside,invitation.token)).ok,true);
   assert.equal(resource(await workspaceQuotaUsage(f.workspace.id),'seats').used,'2');
