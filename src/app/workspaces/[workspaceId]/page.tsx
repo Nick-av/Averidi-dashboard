@@ -5,7 +5,7 @@ import {useParams} from 'next/navigation';
 import {useEffect,useState} from 'react';
 import {useWorkspacePermission} from '../../../components/workspace/WorkspacePermissions';
 type View={id:string;name:string;datasetId?:string;updatedAt:string;definition?:{template?:string;widgets?:{kind:string;title:string}[]}};
-type RecentDataset={id:string;name:string;status:string;updatedAt?:string};
+type RecentDataset={id:string;name:string;status:string;updatedAt?:string;metricConfirmationRequired?:boolean};
 export default function WorkspaceHome(){
  const {workspaceId}=useParams<{workspaceId:string}>();
  const [views,setViews]=useState<View[]>([]);
@@ -24,6 +24,10 @@ export default function WorkspaceHome(){
   return ()=>{active=false};
  },[root,retry]);
  useEffect(()=>{if(!canReadData)return;let active=true;dashboardAuthenticatedFetch(root+'/datasets',{credentials:'same-origin',cache:'no-store'}).then(async response=>response.ok?response.json() as Promise<{datasets:RecentDataset[]}>:null).then(data=>{if(active&&data)setRecentDatasets([...data.datasets].sort((a,b)=>new Date(b.updatedAt??0).getTime()-new Date(a.updatedAt??0).getTime()).slice(0,3));}).catch(()=>{});return()=>{active=false;};},[root,canReadData]);
+ const setupDataset=recentDatasets[0];
+ const setupReady=setupDataset?.status==='READY';
+ const setupConfirmed=setupDataset?.metricConfirmationRequired===false;
+ const setupHref=setupDataset?(setupReady?(setupConfirmed?pageRoot+'/studio?create=1':pageRoot+'/studio?section=data'):pageRoot+'/data?dataset='+encodeURIComponent(setupDataset.id)):pageRoot+'/studio?create=1';
  return <main className="av-page" style={{minHeight:'65vh'}}>
    <header className="av-page-header">
      <div><h1>My Dashboards</h1><p>Open your dashboards to see your business performance, or create a new one.</p></div>
@@ -42,6 +46,6 @@ export default function WorkspaceHome(){
      </article>)}
    </section></>:null}
    {canReadData&&recentDatasets.length>0?<section className="av-card" aria-label="Recent data sources"><h2>Recent data sources</h2><p>Return to a dataset you have used recently.</p><ul>{recentDatasets.map(dataset=><li key={dataset.id}><Link href={pageRoot+'/data?dataset='+encodeURIComponent(dataset.id)}>{dataset.name}</Link> — {dataset.status==='READY'?'Ready':dataset.status==='ARCHIVED'?'Archived':'Processing'}</li>)}</ul></section>:null}
-   {!loading&&!error&&views.length===0&&recentDatasets.length>0?<section className="av-card"><h2>Continue setting up your dashboard</h2><p>Your workspace already has data. Review it and complete any remaining confirmations before generating a dashboard.</p><Link className="av-button-primary" href={pageRoot+'/studio?section=data'}>Continue setup</Link></section>:null}
+   {!loading&&!error&&views.length===0&&setupDataset?<section className="av-card" aria-label="Dashboard setup progress"><h2>Continue setting up your dashboard</h2><p>Your previous setup is still here. Continue from the next step.</p><ol><li>{setupReady?'Data is ready':'Prepare and validate your data'}</li><li>{setupReady?(setupConfirmed?'Business details confirmed':'Confirm business details'):'Confirm business details after data preparation'}</li><li>Generate your dashboard</li></ol><Link className="av-button-primary" href={setupHref}>Continue setup</Link></section>:null}
  </main>;
 }
