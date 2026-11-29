@@ -135,7 +135,7 @@ export default function AutoDashboard({workspaceId,viewId}:{workspaceId:string;v
  }
 
  if(loading&&!data)return <div className={styles.page}><p role="status" className={styles.status}>Loading your dashboard…</p></div>;
- if(error&&!data)return <div className={styles.page}><section role="alert" className={styles.alert}>{temporaryFailure?<><h2>Your data is still being prepared</h2><p>This dashboard could not be loaded because its data is not ready yet. No figures have been estimated. Check the processing job and try again when it finishes.</p><p><Link href={root+'/jobs'}>View processing status</Link></p></>:<p>{error}</p>}<button type="button" onClick={()=>void load()}>Try again</button> <Link href={root}>All dashboards</Link></section></div>;
+ if(error&&!data)return <div className={styles.page}><DashboardFreshness workspaceId={workspaceId} viewId={viewId}/><section role="alert" className={styles.alert}>{temporaryFailure?<><h2>Your data is still being prepared</h2><p>This dashboard could not be loaded because its data is not ready yet. No figures have been estimated. Check the processing job and try again when it finishes.</p><p><Link href={root+'/jobs'}>View processing status</Link></p></>:<p>{error}</p>}<button type="button" onClick={()=>void load()}>Try again</button> <Link href={root}>All dashboards</Link></section></div>;
  if(!data||!result)return null;
  const shareChart=(customising?draft?.shareChart:settings?.shareChart)??'DONUT';
  const dataWarnings=[
