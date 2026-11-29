@@ -1,10 +1,11 @@
 import {createHash,randomBytes,scrypt as scryptCb,timingSafeEqual} from 'node:crypto';
-import {promisify} from 'node:util';
 import {dashboardDb} from './db';
 import {dashboardPublicOrigin} from './request-origin';
 import {dashboardRateLimitSettings,dashboardRateLimitNetwork} from './rate-limit';
 
-const scrypt=promisify(scryptCb);
+function deriveKey(password:string,salt:Buffer,options:{N:number;r:number;p:number;maxmem:number}){
+ return new Promise<Buffer>((resolve,reject)=>scryptCb(password,salt,64,options,(error,key)=>error?reject(error):resolve(key as Buffer)));
+}
 const SCRYPT={N:131072,r:8,p:1,maxmem:256*1024*1024};
 
 export const normalizeEmail=(v:unknown)=>typeof v==='string'?v.trim().toLowerCase():'';
@@ -13,7 +14,7 @@ export const validPassword=(v:unknown):v is string=>typeof v==='string'&&v.lengt
 
 export async function hashPassword(password:string){
  const salt=randomBytes(16);
- const key=await scrypt(password,salt,64,SCRYPT) as Buffer;
+ const key=await deriveKey(password,salt,SCRYPT);
  return `scrypt$${SCRYPT.N}$${SCRYPT.r}$${SCRYPT.p}$${salt.toString('hex')}$${key.toString('hex')}`;
 }
 
@@ -31,7 +32,7 @@ export async function verifyPassword(password:string,stored:string){
  }else if(parts.length===6&&parts[0]==='scrypt'&&parts[1]===String(SCRYPT.N)&&parts[2]===String(SCRYPT.r)&&parts[3]===String(SCRYPT.p)&&/^[a-f0-9]{32}$/.test(parts[4])&&/^[a-f0-9]{128}$/.test(parts[5])){
   salt=parts[4];hash=parts[5];options=SCRYPT;
  }else return false;
- const actual=await scrypt(password,Buffer.from(salt,'hex'),64,options) as Buffer;
+ const actual=await deriveKey(password,Buffer.from(salt,'hex'),options);
  return timingSafeEqual(actual,Buffer.from(hash,'hex'));
 }
 
