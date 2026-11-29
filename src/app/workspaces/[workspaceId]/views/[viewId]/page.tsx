@@ -31,6 +31,7 @@ export default function FinishedDashboardPage(){
    .finally(()=>{if(active)setLoading(false);});
   return ()=>{active=false;};
  },[workspaceId,viewId,revision]);
+ useEffect(()=>{if(!/^[a-zA-Z0-9_-]{1,128}$/.test(workspaceId)||!/^[a-zA-Z0-9_-]{1,128}$/.test(viewId))return;fetch('/dashboard/app/api/auth/me',{credentials:'same-origin',cache:'no-store'}).then(r=>r.ok?r.json():null).then(user=>{if(!user?.userId)return;try{const key='averidi-dashboard-context:'+user.userId;const previous=JSON.parse(localStorage.getItem(key)||'{}');const recentViewIds=[viewId,...(Array.isArray(previous.recentViewIds)?previous.recentViewIds.filter((id:unknown)=>typeof id==='string'&&id!==viewId):[])].slice(0,10);localStorage.setItem(key,JSON.stringify({...previous,workspaceId,viewId,recentViewIds}));}catch{}}).catch(()=>{});},[workspaceId,viewId]);
  return <main className={view?.definition.template==='SALES'||view?.definition.auto?styles.salesPage:styles.page} aria-label="Finished business dashboard">
   {loading?<p role="status">Loading your dashboard…</p>:null}
   {error?<section role="alert" className={styles.message}><p>{error}</p><Link href={workspaceRoot}>Return to dashboards</Link><button type="button" onClick={()=>setRevision(value=>value+1)}>Retry</button></section>:null}
