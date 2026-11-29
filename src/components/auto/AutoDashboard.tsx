@@ -2,6 +2,7 @@
 import {useCallback,useEffect,useMemo,useRef,useState} from 'react';
 import Link from 'next/link';
 import {dashboardAuthenticatedFetch} from '../../lib/dashboard-authenticated-fetch';
+import {customerErrorMessage} from '../../features/errors/customer-message';
 import {useWorkspacePermission} from '../workspace/WorkspacePermissions';
 import type {AutoFormat,AutoResult,AutoSettings} from '../../engines/auto/auto-dashboards';
 import {orderAutoMetrics} from '../../features/auto/dashboard-customization';
@@ -68,9 +69,9 @@ export default function AutoDashboard({workspaceId,viewId}:{workspaceId:string;v
   try{
    const response=await dashboardAuthenticatedFetch(api+'/auto?'+q.toString(),{credentials:'same-origin',cache:'no-store'});
    const body=await response.json().catch(()=>({}));
-   if(!response.ok){setTemporaryFailure(body.error==='DATASET_UNAVAILABLE'||response.status===409);throw Error(body.message??(response.status===404?'This dashboard is unavailable or you do not have access.':response.status===402?'An active subscription is required.':'Unable to load this dashboard. Try again.'));}
+   if(!response.ok){setTemporaryFailure(body.error==='DATASET_UNAVAILABLE'||response.status===409);throw Error(customerErrorMessage(typeof body.error==='string'?body.error:'',response.status));}
    setData(body as Payload);latest.current=(body as Payload).result.dateRange?.end??null;
-  }catch(e){setError(e instanceof Error?e.message:'Unable to load this dashboard.');}
+  }catch(e){setError(e instanceof Error&&e.name!=='TypeError'?e.message:customerErrorMessage('NETWORK_ERROR'));}
   finally{setLoading(false);}
  },[api,range,filterField,filterValue,breakdown,currencyChoice,dateOrderChoice]);
  useEffect(()=>{void load();},[load]);

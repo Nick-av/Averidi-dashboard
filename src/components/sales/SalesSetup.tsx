@@ -11,6 +11,7 @@ import DashboardDataPreview from '../studio/DashboardDataPreview';
 import DashboardPreparationProgress from '../studio/DashboardPreparationProgress';
 import {useEffect,useRef,useState} from 'react';
 import {dashboardAuthenticatedFetch} from '../../lib/dashboard-authenticated-fetch';
+import {customerErrorMessage} from '../../features/errors/customer-message';
 import {useWorkspacePermission} from '../workspace/WorkspacePermissions';
 import {useWorkspacePresentation,formatWorkspaceDate} from '../workspace/WorkspacePresentation';
 import {salesRoles,salesMetricText,isSalesMetric,type SalesAnswers,type SalesRole,type SalesQuestion} from '../../engines/sales/contracts';
@@ -21,7 +22,7 @@ type Preview={rowCount:number;columns:{name:string;dataType:string}[];preview:Re
 type View={id:string;name:string;datasetId:string;definition?:{template?:string};updatedAt:string};
 type Stage='file'|'preview'|'uploading'|'processing'|'ready'|'calculating'|'results'|'preparation-failed';
 const messages:Record<string,string>={UNAUTHORIZED:'Your session expired. Retry, or sign in again if it continues.',FORBIDDEN:'Your workspace role does not allow this action.',SUBSCRIPTION_REQUIRED:'Your workspace needs an active Dashboard subscription.',VERSION_CONFLICT:'The source changed while you were working. Select the latest data and prepare it again.',STALE_ANALYSIS:'These results no longer match the current data. Prepare the current version again.',IMPORT_IN_PROGRESS:'This dataset is already processing an upload. Wait for it to finish before retrying.',INVALID_SALES_ANSWERS:'Check the currency, timezone, or field correction and try again.',DATASET_UNAVAILABLE:'This data is not ready. Check its processing status and try again.',SALES_SOURCE_SHARED:'This data is also used by another dashboard type. Upload it as new Sales data to keep those dashboards unchanged.'};
-async function jsonRequest(url:string,init:RequestInit={}){const response=await dashboardAuthenticatedFetch(url,init);const body=await response.json().catch(()=>({}));if(!response.ok)throw Error(messages[body.error]??body.message??`This action could not finish (${response.status}). Your file and answers have been retained. Check the connection and retry.`);return body;}
+async function jsonRequest(url:string,init:RequestInit={}){const response=await dashboardAuthenticatedFetch(url,init);const body=await response.json().catch(()=>({}));if(!response.ok)throw Error(messages[body.error]??customerErrorMessage(typeof body.error==='string'?body.error:'',response.status,'upload'));return body;}
 export default function SalesSetup({workspaceId,onExit,onCreated}:{workspaceId:string;onExit:()=>void;onCreated:(viewId:string)=>void}){
  const prefs=useWorkspacePresentation(),locale=prefs?.locale??(typeof navigator!=='undefined'?navigator.language:'en');
  const canUpload=useWorkspacePermission('datasets.write'),canAnalyze=useWorkspacePermission('analysis.manage'),canCreate=useWorkspacePermission('views.manage'),canRead=useWorkspacePermission('datasets.read'),canView=useWorkspacePermission('views.read');
@@ -44,7 +45,7 @@ export default function SalesSetup({workspaceId,onExit,onCreated}:{workspaceId:s
  useEffect(()=>{
   if(!file||!canUpload){setPreview(null);setInspecting(false);return;}
   const controller=new AbortController();setInspecting(true);setPreview(null);setError('');
-  const timer=setTimeout(async()=>{try{const response=await dashboardAuthenticatedFetch(api+'/datasets/preview',{method:'POST',body:form,signal:controller.signal});const body=await response.json();if(controller.signal.aborted)return;if(!response.ok){if(body.worksheets)setWorksheets(body.worksheets);throw Error(messages[body.error]??body.message??'We could not read this file. Check its format and retry.');}setPreview(body);setStage('preview');}catch(e){if(!controller.signal.aborted)setError(e instanceof Error?e.message:'Unable to read file.');}finally{if(!controller.signal.aborted)setInspecting(false);}},300);
+  const timer=setTimeout(async()=>{try{const response=await dashboardAuthenticatedFetch(api+'/datasets/preview',{method:'POST',body:form,signal:controller.signal});const body=await response.json();if(controller.signal.aborted)return;if(!response.ok){if(body.worksheets)setWorksheets(body.worksheets);throw Error(messages[body.error]??customerErrorMessage(typeof body.error==='string'?body.error:'',response.status,'upload'));}setPreview(body);setStage('preview');}catch(e){if(!controller.signal.aborted)setError(e instanceof Error&&e.name!=='TypeError'?e.message:customerErrorMessage('NETWORK_ERROR',0,'upload'));}finally{if(!controller.signal.aborted)setInspecting(false);}},300);
   return()=>{clearTimeout(timer);controller.abort();};
  },[file,worksheet,separator,api,canUpload,previewRetry]);
  useEffect(()=>{if(stage!=='results'||!result)return;const id=window.location.hash.slice(1);if(id&&Object.values(salesRecoveryTarget).includes(id as typeof salesRecoveryTarget[keyof typeof salesRecoveryTarget]))openRecovery(id);},[stage,result]);
@@ -76,10 +77,10 @@ export default function SalesSetup({workspaceId,onExit,onCreated}:{workspaceId:s
     xhr.onabort=()=>reject(Error('Upload cancelled. Your file is still selected.'));
     xhr.onload=async()=>{let data;try{data=JSON.parse(xhr.responseText);}catch{reject(Error('The server response was interrupted. Check processing before retrying.'));return;}
      if(xhr.status===401){const {refreshDashboardSession}=await import('../../lib/dashboard-authenticated-fetch');await refreshDashboardSession();}
-     if(xhr.status<200||xhr.status>=300){reject(Error(messages[data.error]??data.message??'The file could not be uploaded. Your selection is retained.'));return;}if(!data.version?.id){reject(Error('Upload confirmation is missing. Check processing before retrying.'));return;}resolve(data);};xhr.send(form);
+     if(xhr.status<200||xhr.status>=300){reject(Error(messages[data.error]??customerErrorMessage(typeof data.error==='string'?data.error:'',xhr.status,'upload')));return;}if(!data.version?.id){reject(Error('Upload confirmation is missing. Check processing before retrying.'));return;}resolve(data);};xhr.send(form);
    });
    setUploadingVersion({datasetId:destination,versionId:body.version.id});setStage('processing');setSlow(false);setPollError('');
-  }catch(e){setStage('preview');setError(e instanceof Error?e.message:'Upload failed.');}
+  }catch(e){setStage('preview');setError(e instanceof Error&&e.name!=='TypeError'?e.message:customerErrorMessage('NETWORK_ERROR',0,'upload'));}
   finally{working.current=false;setBusy(false);}
  }
  useEffect(()=>{

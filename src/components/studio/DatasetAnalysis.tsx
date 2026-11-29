@@ -1,5 +1,6 @@
 'use client';
 import {dashboardAuthenticatedFetch} from '../../lib/dashboard-authenticated-fetch';
+import {customerErrorMessage} from '../../features/errors/customer-message';
 import SourceQualitySummary from '../data/SourceQualitySummary';
 import DashboardPreparationProgress from './DashboardPreparationProgress';
 import type {SourceQualityAssessment} from '../../features/data-model/source-quality';
@@ -21,9 +22,9 @@ export default function DatasetAnalysis({workspaceId,datasetId,versionId,reloadK
   let active=true,timer:ReturnType<typeof setTimeout>;
   setRun(null);setJob(null);setQualityAssessment(undefined);
   async function load(){try{
-   const response=await dashboardAuthenticatedFetch(`${api}/datasets/${encodeURIComponent(datasetId)}/analysis`,{cache:'no-store'});const body=await response.json();if(!response.ok)throw Error(body.error==='UNAUTHORIZED'?'Your session expired. Retry this action or sign in again.':body.error??'Unable to complete this action.');
+   const response=await dashboardAuthenticatedFetch(`${api}/datasets/${encodeURIComponent(datasetId)}/analysis`,{cache:'no-store'});const body=await response.json();if(!response.ok)throw Error(customerErrorMessage(typeof body.error==='string'?body.error:'',response.status,'analysis'));
    if(active){setRun(body.analysis);setJob(body.job);setQualityAssessment(body.qualityAssessment);if(['QUEUED','RUNNING'].includes(body.job?.status))timer=setTimeout(load,2000);else if(body.job?.status==='COMPLETED'&&body.job.id===requestedCreationJob.current&&body.job.result?.viewId&&deliveredView.current!==body.job.result.viewId){deliveredView.current=body.job.result.viewId;setMessage('Dashboard created.');onCreated(body.job.result.viewId);}else if(body.job?.status==='COMPLETED'&&body.job.result?.templateUnavailable){setMessage('Analysis completed, but the selected dashboard template requires metrics that are not available. Review the missing metrics below, correct the confirmed fields or rules, and analyze again.');}else if(['FAILED','CANCELLED'].includes(body.job?.status)){setMessage('Analysis did not finish successfully. Review the job status and try again.');}}
-  }catch(error){if(active)setMessage(error instanceof Error?error.message:'Unable to load calculation.');}}
+  }catch(error){if(active)setMessage(error instanceof Error&&error.name!=='TypeError'?error.message:customerErrorMessage('NETWORK_ERROR',0,'analysis'));}}
   load();return()=>{active=false;clearTimeout(timer);};
  },[api,datasetId,versionId,reloadKey,refresh]);
  useEffect(()=>{onProgress?.(run?{datasetId,versionId:run.versionId,id:run.id,status:run.status,qualityPass:run.quality.status==='PASS',readyMetrics:run.outcomes.some(m=>m.status==='READY')}:null);},[run,datasetId,onProgress]);
@@ -36,11 +37,11 @@ export default function DatasetAnalysis({workspaceId,datasetId,versionId,reloadK
    if(!confirmationsReady){setMessage('Review the highlighted data confirmations above. Complete any missing choices, then select Prepare my dashboard again.');return;}
    const response=await dashboardAuthenticatedFetch(`${api}/datasets/${encodeURIComponent(datasetId)}/analysis`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({versionId,template:preferredTemplate})});
    const body=await response.json();
-   if(!response.ok)throw Error(body.error==='CONFIRMATION_REQUIRED'?'Some business details still need confirmation. Review the highlighted sections above.':body.error==='UNAUTHORIZED'?'Your session expired. Retry this action or sign in again.':body.error??'Unable to complete this action.');
+   if(!response.ok)throw Error(body.error==='CONFIRMATION_REQUIRED'?'Some business details still need confirmation. Review the highlighted sections above.':customerErrorMessage(typeof body.error==='string'?body.error:'',response.status,'analysis'));
    requestedCreationJob.current=body.jobId;
    setMessage('Your business details are saved. We’re checking your data and will generate the dashboard when validation is complete.');
    setRefresh(v=>v+1);
-  }catch(error){setMessage(error instanceof Error?error.message:'Unable to prepare your dashboard.');}
+  }catch(error){setMessage(error instanceof Error&&error.name!=='TypeError'?error.message:customerErrorMessage('NETWORK_ERROR',0,'analysis'));}
   finally{setBusy(false);}
  }
  return <section id="calculate-metrics" tabIndex={-1} aria-label="Calculate and generate dashboard" style={{marginTop:20}}>

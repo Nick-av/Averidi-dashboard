@@ -6,6 +6,7 @@ import {useParams} from 'next/navigation';
 import {connectorProviders,configurationSchemas,type ConnectorProvider} from '../../../../features/connectors/contracts';
 import {dashboardRequest,displayDate,useDashboardResource,workspaceApi,workspacePageStyle} from '../../../../components/workspace/client';
 import ResourceStatus from '../../../../components/workspace/ResourceStatus';
+import {customerErrorMessage} from '../../../../features/errors/customer-message';
 type Connection={id:string;provider:ConnectorProvider;enabled:boolean;source:{name:string;status:string;lastSyncedAt:string|null;lastErrorCode:string|null}};
 const fields:Partial<Record<ConnectorProvider,{key:string;label:string;placeholder?:string}[]>>={
  GOOGLE_SHEETS:[{key:'spreadsheetId',label:'Spreadsheet URL or ID',placeholder:'https://docs.google.com/spreadsheets/d/...'},{key:'range',label:'Tab name or range (optional, defaults to the first tab)',placeholder:'Sheet1'}],
@@ -38,7 +39,7 @@ function connectionProblem(provider:ConnectorProvider,code:string){
   CONNECTOR_UNAVAILABLE:'The service is temporarily unavailable. Try again in a few minutes.',
   CONNECTOR_UNSTABLE_SNAPSHOT:'The data changed while it was being imported. Click Refresh data to try again.',
  };
- return messages[code]??`The last import did not finish (${code}). Click Refresh data to try again.`;
+ return messages[code]??customerErrorMessage(code,0,'connection');
 }
 const offeredProviders:ConnectorProvider[]=['GOOGLE_SHEETS','SHOPIFY'];
 const labels:Record<ConnectorProvider,string>={GOOGLE_SHEETS:'Google Sheets',SHOPIFY:'Shopify',WOOCOMMERCE:'WooCommerce',QUICKBOOKS:'QuickBooks',XERO:'Xero',HUBSPOT:'HubSpot',STRIPE:'Stripe',SQUARE:'Square'};
