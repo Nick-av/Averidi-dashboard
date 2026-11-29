@@ -30,7 +30,7 @@ export async function mutateWorkspaceRole(actor:Actor,workspaceId:string,input:u
    const role=await tx.dashboardWorkspaceRole.create({data:{workspaceId,key:'custom_'+randomUUID(),name:c.name,permissions:c.permissions}});details={action:c.action,roleId:role.id,name:role.name,permissions:role.permissions};
   }else if(c.action==='ASSIGN'){
    await tx.$queryRaw`SELECT id FROM "DashboardMembership" WHERE "workspaceId"=${workspaceId} AND "userId"=${c.userId} FOR UPDATE`;
-   const member=await tx.dashboardMembership.findUnique({where:{userId_workspaceId:{userId:c.userId,workspaceId}}});if(!member)throw Error('NOT_FOUND');if(member.role==='OWNER')throw Error('OWNER_ROLE_PROTECTED');
+   const member=await tx.dashboardMembership.findUnique({where:{userId_workspaceId:{userId:c.userId,workspaceId}}});if(!member)throw Error('NOT_FOUND');if(member.role==='OWNER')throw Error('OWNER_ROLE_PROTECTED');if(member.role==='ADMINISTRATOR')throw Error('ADMINISTRATOR_ROLE_PROTECTED');
    const old=await tx.dashboardPermissionGrant.findMany({where:{workspaceId,userId:c.userId,membershipId:member.id}});if(revision(member,old.map(g=>g.roleId))!==c.expectedRevision)throw Error('ROLE_CONFLICT');
    if((c.roleId===null)!==(c.expectedRoleUpdatedAt===null))throw Error('INVALID_PERMISSIONS');
    const role=c.roleId?await tx.dashboardWorkspaceRole.findFirst({where:{id:c.roleId,workspaceId}}):null;if(c.roleId&&!role)throw Error('NOT_FOUND');if(role&&role.updatedAt.toISOString()!==c.expectedRoleUpdatedAt)throw Error('ROLE_CONFLICT');
