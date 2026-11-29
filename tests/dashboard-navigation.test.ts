@@ -75,3 +75,15 @@ test('workspace chooser presents create and join as equally visible choices',()=
  assert.match(chooser,/\/studio\?create=1/);
  assert.match(chooser,/\/overview/);
 });
+
+
+test('workspace navigation provides a consistent support route and the support page gives the exact contact',()=>{
+ const navigation=read('../src/components/workspace/WorkspaceNavigation.tsx');
+ assert.ok(navigation.includes("href={root+'/support'}>Support"));
+ const support=read('../src/app/workspaces/[workspaceId]/support/page.tsx');
+ assert.ok(support.includes('Having a problem?'));
+ assert.ok(support.includes('mailto:support@averidi.com'));
+ assert.ok(support.includes('Contact Averidi Support'));
+ assert.ok(support.includes('exact error message'));
+ assert.ok(support.includes('Never include passwords, verification codes, payment-card details or access tokens'));
+});
