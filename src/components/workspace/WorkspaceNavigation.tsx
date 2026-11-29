@@ -8,6 +8,7 @@ import {basePermissions,type WorkspacePermission} from '../../features/permissio
 
 export default function WorkspaceNavigation({workspaceId,role,permissions}:{workspaceId:string;role:string;permissions?:WorkspacePermission[]}) {
  const pathname=usePathname();
+ useEffect(()=>{fetch('/dashboard/app/api/auth/me',{credentials:'same-origin',cache:'no-store'}).then(r=>r.ok?r.json():null).then(user=>{if(!user?.userId)return;try{const key='averidi-dashboard-context:'+user.userId;const previous=JSON.parse(localStorage.getItem(key)||'{}');localStorage.setItem(key,JSON.stringify({...previous,workspaceId}));}catch{}}).catch(()=>{});},[workspaceId]);
  const allowed=permissions??basePermissions(role);
  const has=(permission:WorkspacePermission)=>allowed.includes(permission);
  const canReadMonitoring=has('monitoring.read'),[unread,setUnread]=useState<number|null>(null);
