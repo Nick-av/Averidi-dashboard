@@ -15,5 +15,5 @@ test('support page attaches only the sanitized pathname and explains the context
  assert.match(page,/window\.location\.pathname\.split\('\/'\)/);
  assert.match(page,/\[workspaceId\]/);
  assert.match(page,/JSON\.stringify\(\{subject,message,pagePath\}\)/);
- assert.match(page,/without query strings or workspace identifiers/);
+ assert.match(page,/without query strings or workspace or record identifiers/);
 });
