@@ -118,3 +118,13 @@ test('built-in workspace roles distinguish Owner, Administrator, Editor and View
   assert.equal((await removeWorkspaceMember(f.administrator,f.workspace.id,f.viewer.userId)).error,'FORBIDDEN');
  }finally{await f.cleanup();}
 });
+
+test('built-in and custom role permissions are shown before assignment',async()=>{
+ const members=await readFile(path.join(process.cwd(),'src/app/workspaces/[workspaceId]/members/page.tsx'),'utf8');
+ const roles=await readFile(path.join(process.cwd(),'src/app/workspaces/[workspaceId]/roles/page.tsx'),'utf8');
+ assert.match(members,/Review what each role can do before assigning it/);
+ assert.match(members,/rolePermissionSummary\(nextRole\)/);
+ for(const role of ['OWNER','ADMINISTRATOR','EDITOR','VIEWER'])assert.ok(members.includes(role));
+ assert.match(roles,/Permissions included:/);
+ assert.match(roles,/resource\.data\.catalog\.find/);
+});
