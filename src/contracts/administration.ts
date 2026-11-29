@@ -1,7 +1,7 @@
 import {z} from 'zod';
 export const workspaceRenameSchema=z.object({name:z.string().trim().min(2).max(120)}).strict();
 export const subscriptionChangeSchema=z.object({planCode:z.string().regex(/^[A-Z][A-Z0-9_]{1,39}$/),status:z.enum(['ACTIVE','PAST_DUE','CANCELED','INACTIVE']),currentPeriodEnd:z.string().datetime({offset:true}).nullable()}).strict().superRefine((v,c)=>{if(v.status==='ACTIVE'&&(!v.currentPeriodEnd||Date.parse(v.currentPeriodEnd)<=Date.now()))c.addIssue({code:'custom',message:'Active subscriptions require a future period end',path:['currentPeriodEnd']});});
-export const supportCreateSchema=z.object({subject:z.string().trim().min(4).max(160),message:z.string().trim().min(8).max(4000)}).strict();
+export const supportCreateSchema=z.object({subject:z.string().trim().min(4).max(160),message:z.string().trim().min(8).max(4000),pagePath:z.string().trim().min(1).max(300).refine(value=>value.startsWith('/dashboard/app/')&&!/[?#\\\\]/.test(value)&&!value.includes('..')&&!/https?:/i.test(value)).optional()}).strict();
 export const supportUpdateSchema=z.object({status:z.enum(['OPEN','IN_PROGRESS','RESOLVED','CLOSED']),expectedUpdatedAt:z.string().datetime({offset:true}),note:z.string().trim().min(8).max(2000)}).strict();
 export {configurationChangeSchema} from './configuration';
 export const accountErasureRecoverySchema=z.object({action:z.literal('RECONCILE_BILLING'),reason:z.string().trim().min(8).max(500)}).strict();

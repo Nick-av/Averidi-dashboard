@@ -14,7 +14,7 @@ export async function createSupportCase(workspaceId:string,input:unknown,actor:V
   const configured=settings.find(x=>x.key==='SUPPORT_MAX_OPEN_CASES_PER_USER')?.value;
   const limit=typeof configured==='number'&&Number.isInteger(configured)&&configured>=1&&configured<=1000?configured:20;
   if(await tx.dashboardSupportCase.count({where:{workspaceId,requesterId:actor.userId,status:{in:['OPEN','IN_PROGRESS']}}})>=limit)throw Error('SUPPORT_LIMIT');
-  const record=await tx.dashboardSupportCase.create({data:{workspaceId,requesterId:actor.userId,subject:parsed.data.subject,details:{message:parsed.data.message}}});
+  const record=await tx.dashboardSupportCase.create({data:{workspaceId,requesterId:actor.userId,subject:parsed.data.subject,details:{message:parsed.data.message,...(parsed.data.pagePath?{pagePath:parsed.data.pagePath}:{})}}});
   await tx.dashboardAuditEvent.create({data:{workspaceId,actorIssuer:actor.issuer,actorSubject:actor.subject,action:'SUPPORT_CASE_CREATED',resourceType:'SUPPORT_CASE',resourceId:record.id}});
   return {id:record.id,status:record.status,updatedAt:record.updatedAt};
  });
