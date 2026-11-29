@@ -82,3 +82,29 @@ export async function sendCredentialEmail(request:Request,to:string,kind:'verify
  const result=await fetch('https://api.resend.com/emails',{method:'POST',headers:{Authorization:'Bearer '+apiKey,'Content-Type':'application/json'},body:JSON.stringify({from,to:[to],subject,text:subject+'\n\n'+url.toString()}),signal:AbortSignal.timeout(10000)});
  if(!result.ok)throw Error('EMAIL_DELIVERY_FAILED');
 }
+
+/** Sends a time-limited workspace invitation to the address bound to the invitation record. */
+export async function sendWorkspaceInvitationEmail(request:Request,to:string,token:string,workspaceName:string,role:'EDITOR'|'VIEWER'){
+ if(developmentEmailConsole()){
+  const url=new URL('/dashboard/app/invitations/accept',dashboardPublicOrigin(request));
+  url.searchParams.set('token',token);
+  console.log(`\\n[Averidi development] Workspace invitation for ${to} (${role}) to ${workspaceName}:\\n${url.toString()}\\n`);
+  return;
+ }
+ const apiKey=process.env.DASHBOARD_EMAIL_API_KEY?.trim(),from=process.env.DASHBOARD_EMAIL_FROM?.trim();
+ const publicUrl=process.env.DASHBOARD_PUBLIC_URL?.trim();
+ if(!apiKey||!from||!publicUrl)throw Error('EMAIL_NOT_CONFIGURED');
+ let canonical:URL;
+ try{canonical=new URL(publicUrl);}catch{throw Error('EMAIL_URL_INVALID');}
+ if(canonical.protocol!=='https:'||canonical.username||canonical.password||canonical.search||canonical.hash||canonical.pathname!=='/')throw Error('EMAIL_URL_INVALID');
+ if(!/^([^<>]+<)?[^\\s<>@]+@[^\\s<>@]+\\.[^\\s<>@]+>?$/.test(from))throw Error('EMAIL_FROM_INVALID');
+ const origin=dashboardPublicOrigin(request);
+ if(canonical.origin!==origin)throw Error('EMAIL_ORIGIN_MISMATCH');
+ const url=new URL('/dashboard/app/invitations/accept',origin);
+ url.searchParams.set('token',token);
+ const roleLabel=role==='EDITOR'?'Editor':'Viewer';
+ const subject='You are invited to '+workspaceName+' on Averidi';
+ const message='You have been invited to join '+workspaceName+' on Averidi as a '+roleLabel+'.\\n\\nOpen this secure invitation link to accept: '+url.toString()+'\\n\\nThis invitation expires in seven days and can only be accepted by a verified Averidi account using '+to+'.';
+ const result=await fetch('https://api.resend.com/emails',{method:'POST',headers:{Authorization:'Bearer '+apiKey,'Content-Type':'application/json'},body:JSON.stringify({from,to:[to],subject,text:message}),signal:AbortSignal.timeout(10000)});
+ if(!result.ok)throw Error('EMAIL_DELIVERY_FAILED');
+}

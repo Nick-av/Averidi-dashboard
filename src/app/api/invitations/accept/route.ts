@@ -10,6 +10,6 @@ export async function POST(request:Request){
  let input:unknown;try{input=await request.json();}catch{return NextResponse.json({error:"INVALID_JSON"},{status:400});}
  const token=input&&typeof input==="object"&&"token" in input?(input as {token:unknown}).token:null;
  try {const result=await acceptWorkspaceInvitation(actor,token);
- return NextResponse.json(result,{status:result.ok?200:400,headers:{"Cache-Control":"private, no-store"}});
+ return NextResponse.json(result,{status:result.ok?200:result.error==="INVITATION_EMAIL_MISMATCH"?403:400,headers:{"Cache-Control":"private, no-store"}});
  }catch(error){const quota=quotaHttpError(error);if(quota)return quota;throw error;}
 }
