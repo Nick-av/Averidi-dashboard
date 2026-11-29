@@ -39,7 +39,7 @@ export async function readDashboardFreshness(actor:Parameters<typeof requireAnal
  const sourceFailure=sourceJob&&failed(sourceJob.status)?sourceJob.finishedAt??sourceJob.createdAt:dataset.source&&failed(dataset.source.status)?dataset.source.updatedAt:null;
  const failedAt=[isAfter(dataFailure,lastDataUpdate)?dataFailure:null,isAfter(sourceFailure,lastSourceSync)?sourceFailure:null].filter((v):v is Date=>Boolean(v)).sort((a,b)=>b.getTime()-a.getTime())[0]??null;
  const effectiveSourceJobStatus=sourceFailure?(isAfter(sourceFailure,lastSourceSync)?'FAILED':'COMPLETED'):sourceJob?.status;
- const state=deriveDashboardFreshnessStatus({dataJobStatus:dataJob?.status??(latestVersion?.status==='FAILED'?'FAILED':null),sourceJobStatus:effectiveSourceJobStatus,calculationJobStatus:calculationJob?.status,analysisStatus:run?.status,pendingDataVersion:latestVersion?.status==='PENDING'});
+ const state=deriveDashboardFreshnessStatus({dataJobStatus:latestVersion?.status==='FAILED'?'FAILED':dataJob?.status,sourceJobStatus:effectiveSourceJobStatus,calculationJobStatus:calculationJob?.status,analysisStatus:run?.status,pendingDataVersion:latestVersion?.status==='PENDING'});
  const connector=dataset.source?.connectorConfigurationRecords[0]??null;
  return {
   dataset:{name:dataset.name,version:dataset.activeVersion?.version??null,status:dataset.activeVersion?.status??'MISSING'},
