@@ -5,7 +5,7 @@ import {getAuthenticatedDashboardActor} from "../../../../../../server/auth-boun
 import {revokeWorkspaceInvitation} from "../../../../../../features/workspaces/invitations";
 type C={params:Promise<{workspaceId:string;invitationId:string}>};
 export async function DELETE(request:Request,context:C){
- const permissionDenied=await enforceWorkspacePermission(request,context,'owner');if(permissionDenied)return permissionDenied;
+ const permissionDenied=await enforceWorkspacePermission(request,context,'administrator');if(permissionDenied)return permissionDenied;
 
  if(!dashboardSameOrigin(request))return NextResponse.json({error:"CROSS_ORIGIN_REQUEST"},{status:403,headers:{"Cache-Control":"no-store"}});
  const actor=await getAuthenticatedDashboardActor(request);

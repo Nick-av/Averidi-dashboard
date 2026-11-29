@@ -37,9 +37,9 @@ export default function SettingsPage(){
    <WorkspacePresentationForm workspaceId={workspaceId} canEdit={current?.role==='OWNER'}/>
    {error?<p role="alert">{error}</p>:null}{notice?<p role="status">{notice}</p>:null}
   </section>
-  {role==='OWNER'?section('members-permissions-settings','Members and permissions','Control who can access the workspace and what they can do.',[
+  {['OWNER','ADMINISTRATOR'].includes(role)?section('members-permissions-settings','Members and permissions','Control who can access the workspace and what they can do.',[
    link(root+'/members','Members and invitations','Invite people, review membership and manage workspace roles.'),
-   link(root+'/roles','Roles and permissions','Create and assign custom permission profiles.')
+   ...(role==='OWNER'?[link(root+'/roles','Roles and permissions','Create and assign custom permission profiles.')]:[])
   ]):null}
   {role==='OWNER'?section('billing-settings','Subscription and billing','Manage the workspace plan, payments and capacity.',[
    link(root+'/billing','Subscription and billing','Review plans, subscription status, payment actions and invoices.'),

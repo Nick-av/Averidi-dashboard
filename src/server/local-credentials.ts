@@ -84,7 +84,7 @@ export async function sendCredentialEmail(request:Request,to:string,kind:'verify
 }
 
 /** Sends a time-limited workspace invitation to the address bound to the invitation record. */
-export async function sendWorkspaceInvitationEmail(request:Request,to:string,token:string,workspaceName:string,role:'EDITOR'|'VIEWER'){
+export async function sendWorkspaceInvitationEmail(request:Request,to:string,token:string,workspaceName:string,role:'EDITOR'|'VIEWER'|'ADMINISTRATOR'){
  if(developmentEmailConsole()){
   const url=new URL('/dashboard/app/invitations/accept',dashboardPublicOrigin(request));
   url.searchParams.set('token',token);
@@ -102,7 +102,7 @@ export async function sendWorkspaceInvitationEmail(request:Request,to:string,tok
  if(canonical.origin!==origin)throw Error('EMAIL_ORIGIN_MISMATCH');
  const url=new URL('/dashboard/app/invitations/accept',origin);
  url.searchParams.set('token',token);
- const roleLabel=role==='EDITOR'?'Editor':'Viewer';
+ const roleLabel=role==='ADMINISTRATOR'?'Administrator':role==='EDITOR'?'Editor':'Viewer';
  const subject='You are invited to '+workspaceName+' on Averidi';
  const message='You have been invited to join '+workspaceName+' on Averidi as a '+roleLabel+'.\\n\\nOpen this secure invitation link to accept: '+url.toString()+'\\n\\nThis invitation expires in seven days and can only be accepted by a verified Averidi account using '+to+'.';
  const result=await fetch('https://api.resend.com/emails',{method:'POST',headers:{Authorization:'Bearer '+apiKey,'Content-Type':'application/json'},body:JSON.stringify({from,to:[to],subject,text:message}),signal:AbortSignal.timeout(10000)});

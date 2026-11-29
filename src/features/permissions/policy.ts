@@ -14,5 +14,6 @@ export async function workspacePolicy(userId:string,workspaceId:string,tx:Client
 export async function assertCustomPermission(actor:Pick<Actor,'userId'>,workspaceId:string,permission:WorkspacePermission|'owner',tx:Client=db){
  const policy=await workspacePolicy(actor.userId,workspaceId,tx);if(!policy)throw Error('FORBIDDEN');
  // Existing endpoint/service authorization remains the base-role ceiling.
- if(policy.restricted&&(permission==='owner'||!policy.permissions.includes(permission)))throw Error('FORBIDDEN');
+ if(permission==='owner'&&policy.role!=='OWNER')throw Error('FORBIDDEN');
+ if(permission!=='owner'&&!policy.permissions.includes(permission))throw Error('FORBIDDEN');
 }

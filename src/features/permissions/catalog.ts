@@ -10,7 +10,7 @@ export const permissionCatalog=[
 ] as const;
 export type WorkspacePermission=typeof permissionCatalog[number][0];
 export const permissionKeys=permissionCatalog.map(row=>row[0]);
-export function basePermissions(role:string):WorkspacePermission[]{return permissionCatalog.filter(row=>role==='OWNER'||role==='EDITOR'||role==='VIEWER'&&row[2]==='VIEWER').map(row=>row[0]);}
+export function basePermissions(role:string):WorkspacePermission[]{return permissionCatalog.filter(row=>role==='OWNER'||role==='ADMINISTRATOR'||role==='EDITOR'||role==='VIEWER'&&row[2]==='VIEWER').map(row=>row[0]);}
 export function pagePermission(page:string,write=false):WorkspacePermission|null{
  if(page==='studio'||page==='metrics')return write?'analysis.manage':'analysis.read';
  if(page==='data'||page==='relationships')return write?'datasets.write':'datasets.read';

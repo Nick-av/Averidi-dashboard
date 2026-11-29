@@ -56,25 +56,26 @@ export async function renameWorkspace(actor:VerifiedDashboardActor,workspaceId:s
 }
 
 export async function listWorkspaceMembers(actor:VerifiedDashboardActor,workspaceId:string) {
-  if(!await requireWorkspaceRole(actor,workspaceId,"OWNER"))return null;
+  if(!await requireWorkspaceRole(actor,workspaceId,"ADMINISTRATOR"))return null;
   return dashboardDb.dashboardMembership.findMany({
     where:{workspaceId},
     select:{userId:true,role:true,id:true},orderBy:{id:"asc"},take:100,
-  });
+  }).then(members=>members.map(member=>({...member,isCurrentUser:member.userId===actor.userId})));
 }
 export async function changeWorkspaceMemberRole(actor:VerifiedDashboardActor,workspaceId:string,targetUserId:string,role:unknown) {
-  if(!await requireWorkspaceRole(actor,workspaceId,"OWNER"))return {ok:false as const,error:"FORBIDDEN" as const};
-  if(!["OWNER","EDITOR","VIEWER"].includes(String(role)))return {ok:false as const,error:"INVALID_ROLE" as const};
+  if(!await requireWorkspaceRole(actor,workspaceId,"ADMINISTRATOR"))return {ok:false as const,error:"FORBIDDEN" as const};
+  if(!["OWNER","ADMINISTRATOR","EDITOR","VIEWER"].includes(String(role)))return {ok:false as const,error:"INVALID_ROLE" as const};
   try { return await dashboardDb.$transaction(async tx=>{await setAuditActor(tx,actor,'APPLICATION');
     const acting=await tx.dashboardMembership.findUnique({where:{userId_workspaceId:{userId:actor.userId,workspaceId}},select:{role:true}});
-    if(acting?.role!=="OWNER")return {ok:false as const,error:"FORBIDDEN" as const};
+    if(!acting||!["OWNER","ADMINISTRATOR"].includes(acting.role))return {ok:false as const,error:"FORBIDDEN" as const};
     const member=await tx.dashboardMembership.findUnique({where:{userId_workspaceId:{userId:targetUserId,workspaceId}}});
     if(!member)return {ok:false as const,error:"NOT_FOUND" as const};
+    if(acting.role==="ADMINISTRATOR"&&(targetUserId===actor.userId||!["EDITOR","VIEWER"].includes(member.role)||!["EDITOR","VIEWER"].includes(String(role))))return {ok:false as const,error:"FORBIDDEN" as const};
     if(member.role==="OWNER"&&role!=="OWNER"){
       const owners=await tx.dashboardMembership.count({where:{workspaceId,role:"OWNER"}});
       if(owners<=1)return {ok:false as const,error:"LAST_OWNER" as const};
     }
-    if(role==='OWNER'){const cleared=await tx.dashboardPermissionGrant.deleteMany({where:{workspaceId,userId:targetUserId,membershipId:member.id}});if(cleared.count)await tx.dashboardAuditEvent.create({data:{workspaceId,actorIssuer:actor.issuer,actorSubject:actor.subject,action:'WORKSPACE_ROLE_CLEARED_FOR_OWNER',resourceType:'PERMISSIONS',resourceId:member.id,details:{userId:targetUserId,cleared:cleared.count}}});}
+    if(role==='OWNER'||role==='ADMINISTRATOR'){const cleared=await tx.dashboardPermissionGrant.deleteMany({where:{workspaceId,userId:targetUserId,membershipId:member.id}});if(cleared.count)await tx.dashboardAuditEvent.create({data:{workspaceId,actorIssuer:actor.issuer,actorSubject:actor.subject,action:'WORKSPACE_ROLE_CLEARED_FOR_PRIVILEGED_MEMBER',resourceType:'PERMISSIONS',resourceId:member.id,details:{userId:targetUserId,cleared:cleared.count}}});}
     await tx.dashboardMembership.update({where:{id:member.id},data:{role:String(role)}});
     return {ok:true as const};
   },{isolationLevel:Prisma.TransactionIsolationLevel.Serializable}); }
@@ -86,12 +87,13 @@ export async function changeWorkspaceMemberRole(actor:VerifiedDashboardActor,wor
 }
 
 export async function removeWorkspaceMember(actor:VerifiedDashboardActor,workspaceId:string,targetUserId:string){
- if(!await requireWorkspaceRole(actor,workspaceId,"OWNER"))return {ok:false as const,error:"FORBIDDEN" as const};
+ if(!await requireWorkspaceRole(actor,workspaceId,"ADMINISTRATOR"))return {ok:false as const,error:"FORBIDDEN" as const};
  try { return await dashboardDb.$transaction(async tx=>{await setAuditActor(tx,actor,'APPLICATION');
   const acting=await tx.dashboardMembership.findUnique({where:{userId_workspaceId:{userId:actor.userId,workspaceId}},select:{role:true}});
-  if(acting?.role!=="OWNER")return {ok:false as const,error:"FORBIDDEN" as const};
+  if(!acting||!["OWNER","ADMINISTRATOR"].includes(acting.role))return {ok:false as const,error:"FORBIDDEN" as const};
   const member=await tx.dashboardMembership.findUnique({where:{userId_workspaceId:{userId:targetUserId,workspaceId}}});
   if(!member)return {ok:false as const,error:"NOT_FOUND" as const};
+  if(acting.role==="ADMINISTRATOR"&&(targetUserId===actor.userId||!["EDITOR","VIEWER"].includes(member.role)))return {ok:false as const,error:"FORBIDDEN" as const};
   if(member.role==="OWNER"){
    const ownerCount=await tx.dashboardMembership.count({where:{workspaceId,role:"OWNER"}});
    if(ownerCount<=1)return {ok:false as const,error:"LAST_OWNER" as const};

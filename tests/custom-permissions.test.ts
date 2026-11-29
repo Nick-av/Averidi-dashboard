@@ -9,7 +9,8 @@ import {listWorkspaceRoles,mutateWorkspaceRole} from '../src/features/permission
 import {workspacePolicy,assertCustomPermission} from '../src/features/permissions/policy';
 import {basePermissions,changePermission,jobPermission} from '../src/features/permissions/catalog';
 import {issueDashboardBrowserSession} from '../src/server/browser-session';
-import {changeWorkspaceMemberRole,removeWorkspaceMember} from '../src/features/workspaces/service';
+import {changeWorkspaceMemberRole,removeWorkspaceMember,listWorkspaceMembers} from '../src/features/workspaces/service';
+import {requireWorkspaceRole,roleAllows} from '../src/server/workspace-access';
 import {completeConnectorAuthorization} from '../src/features/connectors/service';
 import {enqueueActorDashboardJob} from '../src/worker/queue';
 import {GET as jobsGet,POST as jobsPost} from '../src/app/api/workspaces/[workspaceId]/jobs/route';
@@ -19,13 +20,13 @@ after(()=>db.$disconnect());
 async function fixture(){
  const previous={...process.env},tag=randomUUID(),issuer='dashboard-permission-fixture';Object.assign(process.env,{DASHBOARD_SESSION_SECRET:'custom-role-fixture-only-secret-'.repeat(3),DASHBOARD_PUBLIC_ORIGIN:'https://dashboard.test'});
  const workspace=await db.dashboardWorkspace.create({data:{name:'Permission fixture'}}),other=await db.dashboardWorkspace.create({data:{name:'Other permission fixture'}});
- const actors:{userId:string;issuer:string;subject:string}[]=[];for(const role of ['OWNER','EDITOR','VIEWER']){const subject=tag+'-'+role,user=await db.dashboardUser.create({data:{externalSubject:issuer+'|'+subject}});await db.dashboardMembership.create({data:{workspaceId:workspace.id,userId:user.id,role}});actors.push({userId:user.id,issuer,subject});}
+ const actors:{userId:string;issuer:string;subject:string}[]=[];for(const role of ['OWNER','EDITOR','VIEWER','ADMINISTRATOR']){const subject=tag+'-'+role,user=await db.dashboardUser.create({data:{externalSubject:issuer+'|'+subject}});await db.dashboardMembership.create({data:{workspaceId:workspace.id,userId:user.id,role}});actors.push({userId:user.id,issuer,subject});}
  await db.dashboardSubscription.create({data:{workspaceId:workspace.id,planCode:'STARTER',status:'ACTIVE',currentPeriodEnd:new Date(Date.now()+86400000)}});
- const [owner,editor,viewer]=actors;
+ const [owner,editor,viewer,administrator]=actors;
  async function role(name='Job reader',permissions=['workspace.read','jobs.read']){await mutateWorkspaceRole(owner,workspace.id,{action:'CREATE',name,permissions});return (await listWorkspaceRoles(owner,workspace.id)).roles.find(r=>r.name===name)!;}
  async function assign(userId=editor.userId,roleId:string|null=null){const member=(await listWorkspaceRoles(owner,workspace.id)).members.find(m=>m.userId===userId)!;return mutateWorkspaceRole(owner,workspace.id,{action:'ASSIGN',userId,roleId,expectedRoleUpdatedAt:roleId?(await listWorkspaceRoles(owner,workspace.id)).roles.find(r=>r.id===roleId)!.updatedAt.toISOString():null,expectedRevision:member.revision});}
  async function request(actor=editor,body?:unknown,origin='https://dashboard.test'){const token=await issueDashboardBrowserSession(actor);return new Request('https://dashboard.test/dashboard/app/api/workspaces/'+workspace.id+'/datasets',{method:body===undefined?'GET':'POST',headers:{cookie:'__Secure-averidi-dashboard='+token,origin,...(body===undefined?{}:{'content-type':'application/json'})},...(body===undefined?{}:{body:JSON.stringify(body)})});}
- return {workspace,other,owner,editor,viewer,role,assign,request,context:{params:Promise.resolve({workspaceId:workspace.id})},async cleanup(){await db.dashboardWorkspace.deleteMany({where:{id:{in:[workspace.id,other.id]}}});await db.dashboardUser.deleteMany({where:{id:{in:actors.map(a=>a.userId)}}});for(const k of Object.keys(process.env))if(!(k in previous))delete process.env[k];Object.assign(process.env,previous);}};
+ return {workspace,other,owner,editor,viewer,administrator,role,assign,request,context:{params:Promise.resolve({workspaceId:workspace.id})},async cleanup(){await db.dashboardWorkspace.deleteMany({where:{id:{in:[workspace.id,other.id]}}});await db.dashboardUser.deleteMany({where:{id:{in:actors.map(a=>a.userId)}}});for(const k of Object.keys(process.env))if(!(k in previous))delete process.env[k];Object.assign(process.env,previous);}};
 }
 test('custom permissions preserve built-in roles and are enforced on direct resource APIs',async()=>{
  const f=await fixture();try{
@@ -93,4 +94,27 @@ test('role HTTP mutations require current owner, same origin and bounded strict 
 test('every explicit workspace HTTP operation starts with its custom-permission boundary',async()=>{
  let checked=0;async function walk(folder:string){for(const entry of await readdir(folder,{withFileTypes:true})){const file=path.join(folder,entry.name);if(entry.isDirectory())await walk(file);else if(entry.name==='route.ts'){const source=ts.createSourceFile(file,await readFile(file,'utf8'),ts.ScriptTarget.Latest,true);for(const fn of source.statements){if(ts.isVariableStatement(fn)&&fn.modifiers?.some(m=>m.kind===ts.SyntaxKind.ExportKeyword))for(const d of fn.declarationList.declarations)assert.ok(!['GET','POST','PUT','PATCH','DELETE','HEAD','OPTIONS'].includes(d.name.getText(source)),'HTTP exports must declare an explicit guarded function: '+file);if(ts.isExportDeclaration(fn)&&fn.exportClause&&ts.isNamedExports(fn.exportClause))for(const d of fn.exportClause.elements)assert.ok(!['GET','POST','PUT','PATCH','DELETE','HEAD','OPTIONS'].includes(d.name.text),'HTTP re-exports require explicit guard review: '+file);if(!ts.isFunctionDeclaration(fn)||!fn.name||!['GET','POST','PUT','PATCH','DELETE','HEAD','OPTIONS'].includes(fn.name.text)||!fn.body)continue;assert.match(fn.body.statements[0].getText(source),/enforceWorkspacePermission\(/,file+' '+fn.name.text);checked++;}}}}
  await walk('src/app/api/workspaces/[workspaceId]');assert.ok(checked>=76);
+});
+
+test('built-in workspace roles distinguish Owner, Administrator, Editor and Viewer',async()=>{
+ const f=await fixture();try{
+  assert.deepEqual(basePermissions('ADMINISTRATOR'),basePermissions('OWNER'));
+  assert.equal(roleAllows('ADMINISTRATOR','ADMINISTRATOR'),true);
+  assert.equal(roleAllows('ADMINISTRATOR','EDITOR'),true);
+  assert.equal(roleAllows('ADMINISTRATOR','VIEWER'),true);
+  assert.equal(roleAllows('EDITOR','ADMINISTRATOR'),false);
+  assert.equal(roleAllows('VIEWER','EDITOR'),false);
+  assert.ok(await requireWorkspaceRole(f.administrator,f.workspace.id,'ADMINISTRATOR'));
+  assert.ok(await listWorkspaceMembers(f.administrator,f.workspace.id));
+  assert.deepEqual((await workspacePolicy(f.administrator.userId,f.workspace.id))?.permissions,basePermissions('ADMINISTRATOR'));
+  assert.equal((await changeWorkspaceMemberRole(f.administrator,f.workspace.id,f.viewer.userId,'EDITOR')).ok,true);
+  assert.equal((await changeWorkspaceMemberRole(f.administrator,f.workspace.id,f.viewer.userId,'ADMINISTRATOR')).error,'FORBIDDEN');
+  assert.equal((await changeWorkspaceMemberRole(f.administrator,f.workspace.id,f.administrator.userId,'VIEWER')).error,'FORBIDDEN');
+  assert.equal((await removeWorkspaceMember(f.administrator,f.workspace.id,f.owner.userId)).error,'FORBIDDEN');
+  assert.equal((await removeWorkspaceMember(f.administrator,f.workspace.id,f.administrator.userId)).error,'FORBIDDEN');
+  assert.equal((await changeWorkspaceMemberRole(f.owner,f.workspace.id,f.viewer.userId,'ADMINISTRATOR')).ok,true);
+  assert.deepEqual((await workspacePolicy(f.viewer.userId,f.workspace.id))?.permissions,basePermissions('ADMINISTRATOR'));
+  assert.equal((await changeWorkspaceMemberRole(f.administrator,f.workspace.id,f.viewer.userId,'EDITOR')).error,'FORBIDDEN');
+  assert.equal((await removeWorkspaceMember(f.administrator,f.workspace.id,f.viewer.userId)).error,'FORBIDDEN');
+ }finally{await f.cleanup();}
 });

@@ -8,7 +8,7 @@ import {sendWorkspaceInvitationEmail,normalizeEmail} from "../../../../../server
 import {dashboardDb} from "../../../../../server/db";
 type C={params:Promise<{workspaceId:string}>};
 export async function GET(request:Request,context:C){
- const permissionDenied=await enforceWorkspacePermission(request,context,'owner');if(permissionDenied)return permissionDenied;
+ const permissionDenied=await enforceWorkspacePermission(request,context,'administrator');if(permissionDenied)return permissionDenied;
 
  const actor=await getAuthenticatedDashboardActor(request);
  if(!actor)return NextResponse.json({error:"UNAUTHORIZED"},{status:401});
@@ -17,7 +17,7 @@ export async function GET(request:Request,context:C){
  return items?NextResponse.json({invitations:items},{headers:{"Cache-Control":"private, no-store"}}):NextResponse.json({error:"FORBIDDEN"},{status:403});
 }
 export async function POST(request:Request,context:C){
- const permissionDenied=await enforceWorkspacePermission(request,context,'owner');if(permissionDenied)return permissionDenied;
+ const permissionDenied=await enforceWorkspacePermission(request,context,'administrator');if(permissionDenied)return permissionDenied;
 
  if(!dashboardSameOrigin(request))return NextResponse.json({error:"CROSS_ORIGIN_REQUEST"},{status:403,headers:{"Cache-Control":"no-store"}});
  const actor=await getAuthenticatedDashboardActor(request);

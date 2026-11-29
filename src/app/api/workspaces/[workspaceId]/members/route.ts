@@ -4,7 +4,7 @@ import { getAuthenticatedDashboardActor } from "../../../../../server/auth-bound
 import { listWorkspaceMembers } from "../../../../../features/workspaces/service";
 type Context={params:Promise<{workspaceId:string}>};
 export async function GET(request:Request,context:Context){
- const permissionDenied=await enforceWorkspacePermission(request,context,'owner');if(permissionDenied)return permissionDenied;
+ const permissionDenied=await enforceWorkspacePermission(request,context,'administrator');if(permissionDenied)return permissionDenied;
 
  const actor=await getAuthenticatedDashboardActor(request);
  if(!actor)return NextResponse.json({error:"UNAUTHORIZED"},{status:401});

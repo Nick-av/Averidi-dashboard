@@ -5,7 +5,7 @@ import { getAuthenticatedDashboardActor } from "../../../../../../server/auth-bo
 import { changeWorkspaceMemberRole, removeWorkspaceMember } from "../../../../../../features/workspaces/service";
 type Context={params:Promise<{workspaceId:string;userId:string}>};
 export async function PATCH(request:Request,context:Context){
- const permissionDenied=await enforceWorkspacePermission(request,context,'owner');if(permissionDenied)return permissionDenied;
+ const permissionDenied=await enforceWorkspacePermission(request,context,'administrator');if(permissionDenied)return permissionDenied;
 
  if(!dashboardSameOrigin(request))return NextResponse.json({error:"CROSS_ORIGIN_REQUEST"},{status:403,headers:{"Cache-Control":"no-store"}});
  const actor=await getAuthenticatedDashboardActor(request);
@@ -19,7 +19,7 @@ export async function PATCH(request:Request,context:Context){
 }
 
 export async function DELETE(request:Request,context:Context){
- const permissionDenied=await enforceWorkspacePermission(request,context,'owner');if(permissionDenied)return permissionDenied;
+ const permissionDenied=await enforceWorkspacePermission(request,context,'administrator');if(permissionDenied)return permissionDenied;
 
  if(!dashboardSameOrigin(request))return NextResponse.json({error:"CROSS_ORIGIN_REQUEST"},{status:403,headers:{"Cache-Control":"no-store"}});
  const actor=await getAuthenticatedDashboardActor(request);

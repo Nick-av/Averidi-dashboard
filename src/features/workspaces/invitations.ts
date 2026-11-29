@@ -9,7 +9,7 @@ export type InviteRole="EDITOR"|"VIEWER";
 export function hashInvitationToken(token:string){return createHash("sha256").update(token).digest("hex");}
 export function validInviteRole(role:unknown):role is InviteRole{return role==="EDITOR"||role==="VIEWER";}
 export async function createWorkspaceInvitation(actor:VerifiedDashboardActor,workspaceId:string,role:unknown,email:unknown){
- if(!await requireWorkspaceRole(actor,workspaceId,"OWNER"))return {ok:false as const,error:"FORBIDDEN" as const};
+ if(!await requireWorkspaceRole(actor,workspaceId,"ADMINISTRATOR"))return {ok:false as const,error:"FORBIDDEN" as const};
  if(!validInviteRole(role))return {ok:false as const,error:"INVALID_ROLE" as const};
  const invitedEmail=normalizeEmail(email);
  if(!validEmail(invitedEmail))return {ok:false as const,error:"INVALID_EMAIL" as const};
@@ -35,11 +35,11 @@ export async function acceptWorkspaceInvitation(actor:VerifiedDashboardActor,tok
  });
 }
 export async function revokeWorkspaceInvitation(actor:VerifiedDashboardActor,workspaceId:string,id:string){
- if(!await requireWorkspaceRole(actor,workspaceId,"OWNER"))return {ok:false as const,error:"FORBIDDEN" as const};
+ if(!await requireWorkspaceRole(actor,workspaceId,"ADMINISTRATOR"))return {ok:false as const,error:"FORBIDDEN" as const};
  const result=await auditedWrite(actor,tx=>tx.dashboardWorkspaceInvitation.updateMany({where:{id,workspaceId,acceptedAt:null,revokedAt:null},data:{revokedAt:new Date()}}));
  return result.count===1?{ok:true as const}:{ok:false as const,error:"NOT_FOUND" as const};
 }
 export async function listWorkspaceInvitations(actor:VerifiedDashboardActor,workspaceId:string){
- if(!await requireWorkspaceRole(actor,workspaceId,"OWNER"))return null;
+ if(!await requireWorkspaceRole(actor,workspaceId,"ADMINISTRATOR"))return null;
  return dashboardDb.dashboardWorkspaceInvitation.findMany({where:{workspaceId},select:{id:true,invitedEmail:true,role:true,expiresAt:true,revokedAt:true,acceptedAt:true,createdAt:true},orderBy:{createdAt:"desc"},take:100});
 }

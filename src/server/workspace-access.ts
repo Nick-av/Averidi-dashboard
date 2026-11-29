@@ -17,11 +17,12 @@ export async function resolveVerifiedDashboardActor(identity: {issuer: string; s
   return user ? { userId: user.id, ...identity } : null;
 }
 
-export type DashboardWorkspaceRole = "OWNER" | "EDITOR" | "VIEWER";
+export type DashboardWorkspaceRole = "OWNER" | "ADMINISTRATOR" | "EDITOR" | "VIEWER";
 const allowedRoles: Record<DashboardWorkspaceRole, readonly DashboardWorkspaceRole[]> = {
   OWNER: ["OWNER"],
-  EDITOR: ["OWNER", "EDITOR"],
-  VIEWER: ["OWNER", "EDITOR", "VIEWER"],
+  ADMINISTRATOR: ["OWNER", "ADMINISTRATOR"],
+  EDITOR: ["OWNER", "ADMINISTRATOR", "EDITOR"],
+  VIEWER: ["OWNER", "ADMINISTRATOR", "EDITOR", "VIEWER"],
 };
 
 export function roleAllows(actual: string, required: DashboardWorkspaceRole): boolean {

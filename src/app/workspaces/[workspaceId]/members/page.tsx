@@ -2,7 +2,8 @@
 "use client";
 import {useEffect,useState} from "react";
 import {useParams} from "next/navigation";
-type Member={userId:string;role:"OWNER"|"EDITOR"|"VIEWER"};
+import {useWorkspaceRole} from "../../../../components/workspace/WorkspacePermissions";
+type Member={userId:string;role:"OWNER"|"ADMINISTRATOR"|"EDITOR"|"VIEWER";isCurrentUser?:boolean};
 type Invitation={id:string;invitedEmail:string|null;role:string;expiresAt:string;revokedAt:string|null;acceptedAt:string|null};
 type InvitationStatus="Pending"|"Accepted"|"Expired"|"Revoked";
 function invitationStatus(invite:Invitation):InvitationStatus{
@@ -12,7 +13,7 @@ function invitationStatus(invite:Invitation):InvitationStatus{
  return "Pending";
 }
 export default function WorkspacePeoplePage(){
- const {workspaceId}=useParams<{workspaceId:string}>(),root="/dashboard/app/api/workspaces/"+encodeURIComponent(workspaceId);
+ const {workspaceId}=useParams<{workspaceId:string}>(),currentRole=useWorkspaceRole(),isOwner=currentRole==="OWNER",root="/dashboard/app/api/workspaces/"+encodeURIComponent(workspaceId);
  const [members,setMembers]=useState<Member[]>([]),[invites,setInvites]=useState<Invitation[]>([]);
  const [loading,setLoading]=useState(true),[error,setError]=useState(""),[notice,setNotice]=useState(""),[busy,setBusy]=useState(false);
  const [role,setRole]=useState<"EDITOR"|"VIEWER">("VIEWER"),[email,setEmail]=useState("");
@@ -34,11 +35,11 @@ export default function WorkspacePeoplePage(){
  }
  return <main style={{maxWidth:880,margin:"40px auto",padding:20,fontFamily:"system-ui"}}>
   <p><a href={"/dashboard/app/workspaces/"+encodeURIComponent(workspaceId)+"/studio"}>Back to Studio</a></p><h1>Workspace members and invitations</h1>
-  <p>Only workspace owners can manage access. Invitations are sent by email, expire after seven days and can be revoked before acceptance.</p>
+  <section aria-labelledby="role-guide"><h2 id="role-guide">Workspace roles</h2><ul><li><strong>Owner</strong> — full control, including billing, ownership and permission settings.</li><li><strong>Administrator</strong> — manages members, invitations and day-to-day workspace access, but cannot transfer ownership, manage billing or define custom roles.</li><li><strong>Editor</strong> — works with data, dashboards, reports and connected sources, within assigned permissions.</li><li><strong>Viewer</strong> — views permitted workspace data, dashboards and reports without changing them.</li></ul><p>Only an Owner can appoint another Administrator or Owner.</p></section><p>Invitations are sent by email, expire after seven days and can be revoked before acceptance.</p>
   {loading?<p role="status">Loading workspace access…</p>:null}{error?<p role="alert">{error}</p>:null}{notice?<p role="status">{notice}</p>:null}
   {!loading&&!error?<><section><h2>Members</h2><ul>{members.map(member=><li key={member.userId} style={{marginBottom:12}}><code>{member.userId}</code> — {member.role}{" "}
-   <select aria-label={"Role for "+member.userId} disabled={busy} value={member.role} onChange={e=>void request("/members/"+encodeURIComponent(member.userId),"PATCH",{role:e.target.value})}>{["OWNER","EDITOR","VIEWER"].map(option=><option key={option}>{option}</option>)}</select>{" "}
-   <button type="button" disabled={busy} onClick={()=>{if(window.confirm("Remove this member from the workspace?"))void request("/members/"+encodeURIComponent(member.userId),"DELETE");}}>Remove</button>
+   <select aria-label={"Role for "+member.userId} disabled={busy} value={member.role} disabled={busy||(currentRole==="ADMINISTRATOR"&&(member.role==="OWNER"||member.role==="ADMINISTRATOR"||member.isCurrentUser===true))} onChange={e=>void request("/members/"+encodeURIComponent(member.userId),"PATCH",{role:e.target.value})}>{(isOwner?["OWNER","ADMINISTRATOR","EDITOR","VIEWER"]:["EDITOR","VIEWER"]).map(option=><option key={option} value={option}>{({OWNER:"Owner",ADMINISTRATOR:"Administrator",EDITOR:"Editor",VIEWER:"Viewer"} as Record<string,string>)[option]}</option>)}</select>{" "}
+   <button type="button" disabled={busy||(currentRole==="ADMINISTRATOR"&&(member.role==="OWNER"||member.role==="ADMINISTRATOR"||member.isCurrentUser===true))} onClick={()=>{if(window.confirm("Remove this member from the workspace?"))void request("/members/"+encodeURIComponent(member.userId),"DELETE");}}>Remove</button>
   </li>)}</ul></section>
   <section><h2>Invite a member</h2><form onSubmit={e=>{e.preventDefault();void request("/invitations","POST",{email,role});}}>
    <label>Email address <input type="email" autoComplete="email" required maxLength={254} value={email} disabled={busy} onChange={e=>setEmail(e.target.value)}/></label>{" "}
