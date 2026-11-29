@@ -50,7 +50,7 @@ test('actual Chromium local password login, scoped sessions, refresh, revocation
  }finally{
   if(browser)await browser.close();
   for(const child of children.reverse())if(child.exitCode===null){child.kill('SIGTERM');await Promise.race([new Promise(resolve=>child.once('exit',resolve)),new Promise(resolve=>setTimeout(resolve,3000))]);if(child.exitCode===null)child.kill('SIGKILL');}
-  if(proxy){proxy.closeAllConnections();await new Promise<void>(resolve=>proxy.close(()=>resolve()));}
+  const activeProxy=proxy;if(activeProxy){activeProxy.closeAllConnections();await new Promise<void>(resolve=>activeProxy.close(()=>resolve()));}
   if(userId)await db.dashboardUser.deleteMany({where:{id:userId}});await db.$disconnect();
  }
 });
