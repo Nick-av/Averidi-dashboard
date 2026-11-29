@@ -25,25 +25,32 @@ export function datasetVersionImportModeLabel(mode:string):string{
  return ({REPLACE:"Replace",APPEND:"Append",SYNCHRONIZE:"Synchronize"} as Record<string,string>)[mode]??"Unknown";
 }
 
-export function datasetVersionRecordCount(rowCount:number|null,summary:DatasetVersionSummary):string{
+export function datasetVersionRecordCount(rowCount:number|null,summary:DatasetVersionSummary,status="PENDING"):string{
  if(rowCount!==null)return rowCount.toLocaleString();
  const submitted=summaryNumber(summary,"inputRows");
- return submitted===null?"Pending":`${submitted.toLocaleString()} submitted · processing`;
+ if(submitted===null)return "Pending";
+ if(status==="FAILED")return `${submitted.toLocaleString()} submitted · failed`;
+ if(status==="CANCELLED")return `${submitted.toLocaleString()} submitted · cancelled`;
+ return `${submitted.toLocaleString()} submitted · processing`;
 }
 
-export function datasetVersionChangeLabel(mode:string,summary:DatasetVersionSummary,version?:number):string{
+export function datasetVersionChangeLabel(mode:string,summary:DatasetVersionSummary,version?:number,status="READY"):string{
  const parts:(string|null)[]=[];
+ const pending=status==="PENDING",failed=status==="FAILED"||status==="CANCELLED";
  if(mode==="APPEND"){
   const added=summaryNumber(summary,"addedRows"),skipped=summaryNumber(summary,"duplicateRowsSkipped");
-  if(added!==null)parts.push(`${added.toLocaleString()} added`);
-  if(skipped!==null)parts.push(`${skipped.toLocaleString()} identical duplicates skipped`);
-  return parts.join(" · ")||"Records appended";
+  if(added!==null)parts.push(`${added.toLocaleString()} ${pending?"to add":"added"}`);
+  if(skipped!==null)parts.push(`${skipped.toLocaleString()} identical duplicates ${pending?"will be skipped":"skipped"}`);
+  const detail=parts.join(" · ")||"Records appended";
+  return failed?`Not applied: ${detail}`:detail;
  }
  if(mode==="SYNCHRONIZE"){
-  for(const [key,label] of [["addedRows","added"],["updatedRows","updated"],["removedRows","removed"]] as const){
-   const value=summaryNumber(summary,key);if(value!==null)parts.push(`${value.toLocaleString()} ${label}`);
+  for(const [key,label,pendingLabel] of [["addedRows","added","to add"],["updatedRows","updated","to update"],["removedRows","removed","to remove"]] as const){
+   const value=summaryNumber(summary,key);if(value!==null)parts.push(`${value.toLocaleString()} ${pending?pendingLabel:label}`);
   }
-  return parts.join(" · ")||"Snapshot synchronized";
+  const detail=parts.join(" · ")||"Snapshot synchronized";
+  return failed?`Not applied: ${detail}`:detail;
  }
- return version===1?"Initial dataset upload":"Previous records replaced after validation";
+ if(version===1)return status==="READY"?"Initial dataset upload":failed?"Initial upload not activated":"Initial upload processing";
+ return status==="READY"?"Previous records replaced after validation":failed?"Replacement not activated":"Will replace after validation";
 }
