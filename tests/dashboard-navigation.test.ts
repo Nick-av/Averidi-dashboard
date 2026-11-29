@@ -52,8 +52,14 @@ test('primary navigation exposes only customer tasks and keeps administration un
  const primary=navigation.slice(navigation.indexOf('<div className={styles.links}>'),navigation.indexOf('<div className={styles.right}>'));
  for(const label of ["Overview","Dashboards","Data","Reports","Monitoring"])assert.match(primary,new RegExp(label));
  assert.doesNotMatch(primary,/Members|Billing|Connections|Roles|Integrations|Custom metrics|Jobs/);
- const settings=navigation.slice(navigation.indexOf('<details className={styles.menu}>'));
- for(const label of ["Workspace settings","Connections","Members","Billing","Roles and permissions","Advanced tools"])assert.match(settings,new RegExp(label));
+ assert.match(navigation,/<Link className=\{styles\.create\} href=\{root\+'\/settings'\}>Settings<\/Link>/);
+ assert.doesNotMatch(navigation,/<details className=\{styles\.menu\}>/);
+ const settings=read('../src/app/workspaces/[workspaceId]/settings/page.tsx');
+ for(const label of ['Account','Workspace','Members and permissions','Subscription and billing','Connections','Sharing','Advanced settings'])assert.match(settings,new RegExp(label));
+ for(const path of ['/members','/roles','/billing','/usage','/connectors','/custom-sources','/sharing','/metrics','/relationships','/jobs','/teams','/activity'])assert.ok(settings.includes(path),path);
+ assert.match(settings,/role==='OWNER'\?section\('members-permissions-settings'/);
+ assert.match(settings,/canReadConnections\?section\('connections-settings'/);
+
  assert.match(navigation,/item\('\/overview','Overview'\)/);
 });
 

@@ -30,30 +30,7 @@ export default function WorkspaceNavigation({workspaceId,role,permissions}:{work
    </div>
    <div className={styles.right}>
     {has('analysis.read')?<Link className={styles.create} href={root+'/studio?create=1'}>+ New dashboard</Link>:null}
-    <details className={styles.menu}>
-     <summary>Settings</summary>
-     <div className={styles.panel}>
-      <p className={styles.group}>Workspace</p>
-      <Link href={root+'/settings'}>Workspace settings</Link>
-      {has('connectors.read')?<Link href={root+'/connectors'}>Connections</Link>:null}
-      {role==='OWNER'?<><Link href={root+'/members'}>Members</Link><Link href={root+'/billing'}>Billing</Link></>:null}
-      <Link href={root+'/usage'}>Plan usage</Link>
-      {has('views.read')?<Link href={root+'/sharing'}>Dashboard sharing</Link>:null}
-      <p className={styles.group}>Account</p>
-      <Link href="/settings">Account settings</Link>
-      <Link href="/workspaces?choose=1">Switch workspace</Link>
-      {has('support.read')?<Link href={root+'/support'}>Help and support</Link>:null}
-      {advanced?<details className={styles.advanced}><summary>Advanced tools</summary>
-       {has('analysis.read')?<Link href={root+'/metrics'}>Custom metrics</Link>:null}
-       {has('datasets.read')?<Link href={root+'/relationships'}>Data relationships</Link>:null}
-       {has('connectors.read')?<Link href={root+'/custom-sources'}>API sources and webhooks</Link>:null}
-       {has('jobs.read')?<Link href={root+'/jobs'}>Jobs and schedules</Link>:null}
-       {has('teams.read')?<Link href={root+'/teams'}>Teams</Link>:null}
-       {role==='OWNER'?<><Link href={root+'/roles'}>Roles and permissions</Link><Link href={root+'/activity'}>Workspace activity</Link></>:null}
-       <Link href="/organizations">Organizations</Link>
-      </details>:null}
-     </div>
-    </details>
+    <Link className={styles.create} href={root+'/settings'}>Settings</Link>
    </div>
  </nav>;
 }
