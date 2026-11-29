@@ -3,11 +3,11 @@ import {authorizedView} from '../sharing/access';
 import {requireAnalysisAccess} from './service';
 
 type Job={kind:string;status:string;progress:number;createdAt:Date;finishedAt:Date|null;payload:unknown};
-type StateInput={dataJobStatus?:string|null;sourceJobStatus?:string|null;calculationJobStatus?:string|null;analysisStatus?:string|null};
+type StateInput={dataJobStatus?:string|null;sourceJobStatus?:string|null;calculationJobStatus?:string|null;analysisStatus?:string|null;pendingDataVersion?:boolean};
 const active=(status?:string|null)=>status==='QUEUED'||status==='RUNNING';
 const failed=(status?:string|null)=>status==='FAILED'||status==='EXPIRED';
 export function deriveDashboardFreshnessStatus(input:StateInput){
- if(active(input.dataJobStatus)||active(input.sourceJobStatus))return 'UPDATING' as const;
+ if(input.pendingDataVersion||active(input.dataJobStatus)||active(input.sourceJobStatus))return 'UPDATING' as const;
  if(active(input.calculationJobStatus))return 'CALCULATING' as const;
  if(failed(input.dataJobStatus)||failed(input.sourceJobStatus))return 'REFRESH_FAILED' as const;
  if(failed(input.calculationJobStatus))return 'CALCULATION_FAILED' as const;
@@ -25,7 +25,8 @@ export async function readDashboardFreshness(actor:Parameters<typeof requireAnal
  if(!view)throw Error('NOT_FOUND');
  const dataset=await dashboardDb.dashboardDataset.findFirst({where:{id:view.datasetId,workspaceId},select:{
   id:true,name:true,source:{select:{id:true,name:true,kind:true,status:true,lastSyncedAt:true,connectorConfigurationRecords:{select:{id:true,enabled:true}}}},
-  activeVersion:{select:{id:true,version:true,status:true,createdAt:true,profiledAt:true,semanticRevision:true}}
+  activeVersion:{select:{id:true,version:true,status:true,createdAt:true,profiledAt:true,semanticRevision:true}},
+  versions:{orderBy:{createdAt:'desc'},take:1,select:{id:true,status:true,createdAt:true}}
  }});
  if(!dataset)throw Error('NOT_FOUND');
  const sourceId=dataset.source?.id;
@@ -34,17 +35,20 @@ export async function readDashboardFreshness(actor:Parameters<typeof requireAnal
   ...(sourceId?[{kind:'SOURCE_REFRESH',payload:{path:['sourceId'],equals:sourceId}}]:[])
  ]},select:{kind:true,status:true,progress:true,createdAt:true,finishedAt:true,payload:true},orderBy:{createdAt:'desc'},take:50}) as Job[];
  const versionId=dataset.activeVersion?.id;
- const forVersion=(kind:string[])=>jobs.filter(job=>kind.includes(job.kind)&&payload(job).versionId===versionId);
+ const latestVersion=dataset.versions[0]??null;
+ const trackedVersionId=latestVersion?.id??versionId;
+ const forVersion=(kind:string[])=>jobs.filter(job=>kind.includes(job.kind)&&payload(job).versionId===trackedVersionId);
  const dataJob=latest(forVersion(['DATASET_INGEST','DATASET_PROFILE']));
  const calculationJob=latest(forVersion(['DATASET_ANALYZE','METRICS_CALCULATE']));
  const sourceJob=latest(jobs.filter(job=>job.kind==='SOURCE_REFRESH'));
  const run=versionId?await dashboardDb.dashboardAnalysisRun.findFirst({where:{workspaceId,datasetId:dataset.id,versionId,semanticRevision:dataset.activeVersion!.semanticRevision},orderBy:{createdAt:'desc'},select:{status:true,createdAt:true}}):null;
- const lastDataUpdate=dataset.activeVersion?.createdAt??null;
+ const lastDataUpdate=dataset.activeVersion?.profiledAt??dataset.activeVersion?.createdAt??null;
  const lastSourceSync=dataset.source?.lastSyncedAt??null;
- const dataFailure=dataJob&&failed(dataJob.status)?dataJob.finishedAt??dataJob.createdAt:null;
+ const dataFailure=dataJob&&failed(dataJob.status)?dataJob.finishedAt??dataJob.createdAt:latestVersion?.status==='FAILED'?latestVersion.createdAt:null;
  const sourceFailure=sourceJob&&failed(sourceJob.status)?sourceJob.finishedAt??sourceJob.createdAt:null;
  const failedAt=[isAfter(dataFailure,lastDataUpdate)?dataFailure:null,isAfter(sourceFailure,lastSourceSync)?sourceFailure:null].filter((v):v is Date=>Boolean(v)).sort((a,b)=>b.getTime()-a.getTime())[0]??null;
- const state=deriveDashboardFreshnessStatus({dataJobStatus:dataJob?.status,sourceJobStatus:sourceJob?.status,calculationJobStatus:calculationJob?.status,analysisStatus:run?.status});
+ const effectiveSourceJobStatus=sourceJob&&failed(sourceJob.status)&&!isAfter(sourceFailure,lastSourceSync)?'COMPLETED':sourceJob?.status;
+ const state=deriveDashboardFreshnessStatus({dataJobStatus:dataJob?.status??(latestVersion?.status==='FAILED'?'FAILED':null),sourceJobStatus:effectiveSourceJobStatus,calculationJobStatus:calculationJob?.status,analysisStatus:run?.status,pendingDataVersion:latestVersion?.status==='PENDING'});
  const connector=dataset.source?.connectorConfigurationRecords[0]??null;
  return {
   dataset:{name:dataset.name,version:dataset.activeVersion?.version??null,status:dataset.activeVersion?.status??'MISSING'},
