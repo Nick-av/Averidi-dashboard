@@ -1,20 +1,10 @@
 import {dashboardDb} from '../../server/db';
 import {authorizedView} from '../sharing/access';
 import {requireAnalysisAccess} from './service';
+import {deriveDashboardFreshnessStatus} from './freshness-status';
 
 type Job={kind:string;status:string;progress:number;createdAt:Date;finishedAt:Date|null;payload:unknown};
-type StateInput={dataJobStatus?:string|null;sourceJobStatus?:string|null;calculationJobStatus?:string|null;analysisStatus?:string|null;pendingDataVersion?:boolean;sourceNeedsProcessing?:boolean};
-const active=(status?:string|null)=>status==='QUEUED'||status==='RUNNING';
 const failed=(status?:string|null)=>status==='FAILED'||status==='EXPIRED';
-export function deriveDashboardFreshnessStatus(input:StateInput){
- if(input.pendingDataVersion||input.sourceNeedsProcessing||active(input.dataJobStatus)||active(input.sourceJobStatus))return 'UPDATING' as const;
- if(active(input.calculationJobStatus))return 'CALCULATING' as const;
- if(failed(input.dataJobStatus)||failed(input.sourceJobStatus))return 'REFRESH_FAILED' as const;
- if(failed(input.calculationJobStatus))return 'CALCULATION_FAILED' as const;
- if(input.analysisStatus==='BLOCKED')return 'NEEDS_REVIEW' as const;
- if(input.analysisStatus==='READY')return 'READY' as const;
- return 'NOT_CALCULATED' as const;
-}
 
 function payload(job:Job){return job.payload&&typeof job.payload==='object'&&!Array.isArray(job.payload)?job.payload as Record<string,unknown>:{};}
 function latest(jobs:Job[]){return [...jobs].sort((a,b)=>b.createdAt.getTime()-a.createdAt.getTime())[0]??null;}
@@ -49,8 +39,7 @@ export async function readDashboardFreshness(actor:Parameters<typeof requireAnal
  const sourceFailure=sourceJob&&failed(sourceJob.status)?sourceJob.finishedAt??sourceJob.createdAt:null;
  const failedAt=[isAfter(dataFailure,lastDataUpdate)?dataFailure:null,isAfter(sourceFailure,lastSourceSync)?sourceFailure:null].filter((v):v is Date=>Boolean(v)).sort((a,b)=>b.getTime()-a.getTime())[0]??null;
  const effectiveSourceJobStatus=sourceJob&&failed(sourceJob.status)&&!isAfter(sourceFailure,lastSourceSync)?'COMPLETED':sourceJob?.status;
- const sourceNeedsProcessing=Boolean(lastSourceSync&&lastDataUpdate&&lastSourceSync.getTime()>lastDataUpdate.getTime());
- const state=deriveDashboardFreshnessStatus({dataJobStatus:dataJob?.status??(latestVersion?.status==='FAILED'?'FAILED':null),sourceJobStatus:effectiveSourceJobStatus,calculationJobStatus:calculationJob?.status,analysisStatus:run?.status,pendingDataVersion:latestVersion?.status==='PENDING',sourceNeedsProcessing});
+ const state=deriveDashboardFreshnessStatus({dataJobStatus:dataJob?.status??(latestVersion?.status==='FAILED'?'FAILED':null),sourceJobStatus:effectiveSourceJobStatus,calculationJobStatus:calculationJob?.status,analysisStatus:run?.status,pendingDataVersion:latestVersion?.status==='PENDING'});
  const connector=dataset.source?.connectorConfigurationRecords[0]??null;
  return {
   dataset:{name:dataset.name,version:dataset.activeVersion?.version??null,status:dataset.activeVersion?.status??'MISSING'},

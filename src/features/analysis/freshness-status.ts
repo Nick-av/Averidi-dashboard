@@ -1,8 +1,8 @@
-type StateInput={dataJobStatus?:string|null;sourceJobStatus?:string|null;calculationJobStatus?:string|null;analysisStatus?:string|null;pendingDataVersion?:boolean;sourceNeedsProcessing?:boolean};
+type StateInput={dataJobStatus?:string|null;sourceJobStatus?:string|null;calculationJobStatus?:string|null;analysisStatus?:string|null;pendingDataVersion?:boolean};
 const active=(status?:string|null)=>status==='QUEUED'||status==='RUNNING';
 const failed=(status?:string|null)=>status==='FAILED'||status==='EXPIRED';
 export function deriveDashboardFreshnessStatus(input:StateInput){
- if(input.pendingDataVersion||input.sourceNeedsProcessing||active(input.dataJobStatus)||active(input.sourceJobStatus))return 'UPDATING' as const;
+ if(input.pendingDataVersion||active(input.dataJobStatus)||active(input.sourceJobStatus))return 'UPDATING' as const;
  if(active(input.calculationJobStatus))return 'CALCULATING' as const;
  if(failed(input.dataJobStatus)||failed(input.sourceJobStatus))return 'REFRESH_FAILED' as const;
  if(failed(input.calculationJobStatus))return 'CALCULATION_FAILED' as const;
