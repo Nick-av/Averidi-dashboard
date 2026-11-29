@@ -11,7 +11,9 @@ test('dashboard empty state explains first steps without sample business data',(
 });
 test('data empty state gives one route into either supported data-entry path',()=>{
  const page=read('src/app/workspaces/[workspaceId]/data/page.tsx');
- assert.match(page,/No data sources yet/);
+ assert.match(page,/No active data sources/);
+ assert.match(page,/datasets\.every\(item=>item\.status==='ARCHIVED'\)/);
+ assert.match(page,/archived datasets remain in history/);
  assert.match(page,/upload a file or connect an existing data source/);
  assert.match(page,/studio\?section=data/);
  assert.match(page,/Ask a workspace administrator to add a data source/);
