@@ -37,7 +37,6 @@ export default function DashboardCanvas({ workspaceId, viewId, updatedAt, reload
     editMode?: boolean;
     readOnly?: boolean;
     viewOnly?: boolean;
-    viewOnly?: boolean;
 }) {
     const api = `/dashboard/app/api/workspaces/${encodeURIComponent(workspaceId)}/views/${encodeURIComponent(viewId)}`;
     const workspaceRole = useWorkspaceRole();
