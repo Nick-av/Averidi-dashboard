@@ -101,6 +101,7 @@ test('Sales and general Studio share the same setup frame, file preview and prep
 });
 
 test('Sales follows the shared prepare-confirm-validate-generate flow and supports connected sources',()=>{
+  const studio=read('../src/app/workspaces/[workspaceId]/studio/page.tsx');
  const sales=read('../src/components/sales/SalesSetup.tsx');
  assert.match(sales,/aria-label="Choose how to add Sales data"/);
  assert.match(sales,/Connect a data source/);
