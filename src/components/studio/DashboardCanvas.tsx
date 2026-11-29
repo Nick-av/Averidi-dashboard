@@ -279,8 +279,7 @@ export default function DashboardCanvas({ workspaceId, viewId, updatedAt, reload
  <div className={undefined}>
   {<h2>{definition.name}</h2>}
   {!editMode ? dashboardTools : null}
-  {editMode && canManage && definition.template !== 'SALES' ? dashboardEditTools : null}
-  {editMode && canManage && definition.template === 'SALES' ? <p role="note">Sales uses its dedicated performance dashboard. You can rename this dashboard here; its specialized visual arrangement is not editable in this workspace.</p> : null}
+  {editMode && canManage ? dashboardEditTools : null}
   {loading ? <p role="status">Calculating dashboard…</p> : null}{error ? <p role="alert">{error}</p> : null}
   {data ? <>{<p>{data.analysis.quality.selectedRows} selected source rows</p>}<div ref={gridRef} role="group" aria-label="Dashboard widget grid" className={layout.document?.customized ? styles.customGrid : undefined} style={layout.document?.customized ? (editingLayout ? { minHeight: 480 } : undefined) : { display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(260px,1fr))', gap: 16 }} onDragOver={e => {
                 if (editingLayout)
