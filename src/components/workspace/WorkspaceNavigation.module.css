@@ -10,6 +10,8 @@
 .right{margin-left:auto;display:flex;align-items:center;gap:8px}
 .create{background:#08274f;color:#fff!important;text-decoration:none;font-size:14px;font-weight:600;padding:8px 14px;border-radius:8px;white-space:nowrap}
 .create:hover{background:#0f3a70}
+.settingsLink{font-size:14px;font-weight:600;color:#496789;text-decoration:none;padding:8px 12px;border:1px solid #e0e6ef;border-radius:8px;white-space:nowrap}
+.settingsLink:hover{background:#f0f3f7;color:#071f45}
 .menu{position:relative}
 .menu>summary{list-style:none;cursor:pointer;font-size:14px;font-weight:600;color:#496789;padding:8px 12px;border:1px solid #e0e6ef;border-radius:8px}
 .menu>summary::-webkit-details-marker{display:none}

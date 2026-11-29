@@ -30,7 +30,7 @@ export default function WorkspaceNavigation({workspaceId,role,permissions}:{work
    </div>
    <div className={styles.right}>
     {has('analysis.read')?<Link className={styles.create} href={root+'/studio?create=1'}>+ New dashboard</Link>:null}
-    <Link className={styles.create} href={root+'/settings'}>Settings</Link>
+    <Link className={styles.settingsLink} href={root+'/settings'}>Settings</Link>
    </div>
  </nav>;
 }
