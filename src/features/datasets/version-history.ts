@@ -12,7 +12,9 @@ export function sanitizeDatasetSourceFileName(name:string):string{
 
 export function datasetVersionSourceLabel(summary:DatasetVersionSummary,format:string):string{
  const name=summary?.sourceFileName;
- return typeof name==="string"&&name.trim()?name.trim():`${format.toUpperCase()} file`;
+ if(typeof name==="string"&&name.trim())return name.trim();
+ const originalFormat=summary?.sourceFormat;
+ return `${typeof originalFormat==="string"?originalFormat:format}`.toUpperCase()+" file";
 }
 
 export function datasetVersionStatusLabel(status:string):string{
@@ -29,7 +31,7 @@ export function datasetVersionRecordCount(rowCount:number|null,summary:DatasetVe
  return submitted===null?"Pending":`${submitted.toLocaleString()} submitted · processing`;
 }
 
-export function datasetVersionChangeLabel(mode:string,summary:DatasetVersionSummary):string{
+export function datasetVersionChangeLabel(mode:string,summary:DatasetVersionSummary,version?:number):string{
  const parts:(string|null)[]=[];
  if(mode==="APPEND"){
   const added=summaryNumber(summary,"addedRows"),skipped=summaryNumber(summary,"duplicateRowsSkipped");
@@ -43,5 +45,5 @@ export function datasetVersionChangeLabel(mode:string,summary:DatasetVersionSumm
   }
   return parts.join(" · ")||"Snapshot synchronized";
  }
- return "Previous records replaced after validation";
+ return version===1?"Initial dataset upload":"Previous records replaced after validation";
 }

@@ -621,12 +621,13 @@ export default function DashboardStudioPage() {
       <form onSubmit={uploadData} style={{display:"grid",gap:10,margin:"16px 0",padding:12,border:"1px solid #ccd4de",borderRadius:8}}>
         <h3 style={{margin:0}}>Add your business data</h3>
         <fieldset disabled={!canUpload||uploadBusy||!!processingUpload} style={{border:0,padding:0,margin:0,minWidth:0,display:"grid",gap:10}}><legend style={{fontWeight:600}}>Choose a file</legend>
-        <details><summary>Advanced: destination</summary><label>Where to save your data
+        <label>Dataset to update (optional)
           <select value={uploadDatasetId} onChange={event=>{setUploadDatasetId(event.target.value);setUploadMode("REPLACE");setRecordIdentityField("");}} disabled={uploadBusy} style={{display:"block",width:"100%",padding:8}}>
-            <option value="">Upload new business data</option>
+            <option value="">Create a new dataset</option>
             {datasets.filter(d=>d.status!=="ARCHIVED").map(d=><option key={d.id} value={d.id}>Update {d.name}</option>)}
           </select>
-        </label></details>
+          <small>Choose an existing dataset to replace, append or synchronize its records. Leave this as a new dataset for a first upload.</small>
+        </label>
         {!uploadDatasetId?<label>Name for this data
           <input required maxLength={120} value={uploadName} onChange={event=>setUploadName(event.target.value)} disabled={uploadBusy} placeholder="e.g. Monthly sales" style={{display:"block",width:"100%",padding:8}}/>
         </label>:null}
@@ -656,7 +657,7 @@ export default function DashboardStudioPage() {
             {uploadDatasetId?<><option value="APPEND">Add new records (Append)</option><option value="SYNCHRONIZE">Synchronize from a complete snapshot</option></>:null}
           </select>
         </label>
-        <p style={{margin:0}}>{uploadMode==='REPLACE'?'The uploaded file becomes the new dataset after validation. The previous verified version stays in version history.':uploadMode==='APPEND'?'New records are added. Identical records are skipped, and records with an existing ID but changed values are rejected for review.':'Use only when this file contains the complete, authoritative record set. New and changed records are applied; records missing from the file are removed from the active version after validation.'}</p>
+        <p style={{margin:0}}>{!uploadDatasetId?'This creates a new dataset from the uploaded file.':uploadMode==='REPLACE'?'The uploaded file becomes the new dataset after validation. The previous verified version stays in version history.':uploadMode==='APPEND'?'New records are added. Identical records are skipped, and records with an existing ID but changed values are rejected for review.':'Use only when this file contains the complete, authoritative record set. New and changed records are applied; records missing from the file are removed from the active version after validation.'}</p>
         {uploadMode!=="REPLACE"&&uploadDatasetId?<label>Unique record identity field
           <input required maxLength={120} placeholder="e.g. order_id" value={recordIdentityField} disabled={uploadBusy} onChange={event=>setRecordIdentityField(event.target.value)} style={{display:"block",padding:8,width:"100%"}}/>
           <small>This field must identify each record uniquely in both the current dataset and the uploaded file.</small>
@@ -699,7 +700,7 @@ export default function DashboardStudioPage() {
         {versionHistory.length>0?<div role="region" aria-label="Dataset version history" tabIndex={0} style={{overflowX:"auto",marginTop:12}}><table><thead><tr><th scope="col">Version</th><th scope="col">Status</th><th scope="col">Source file</th><th scope="col">Update type</th><th scope="col">Records</th><th scope="col">Changes</th><th scope="col">Uploaded</th></tr></thead>
           <tbody>{versionHistory.map(version=><tr key={version.id}>
             <td>{version.version}{activeHistoryVersionId===version.id?" (active)":""}</td>
-            <td>{datasetVersionStatusLabel(version.status)}</td><td>{datasetVersionSourceLabel(version.importSummary,version.sourceFormat)}</td><td>{datasetVersionImportModeLabel(version.importMode)}</td><td>{datasetVersionRecordCount(version.rowCount,version.importSummary)}</td><td>{datasetVersionChangeLabel(version.importMode,version.importSummary)}</td><td>{new Date(version.createdAt).toLocaleString(presentation?.locale??'en-US',presentation?{timeZone:presentation.timezone}:undefined)}</td>
+            <td>{datasetVersionStatusLabel(version.status)}</td><td>{datasetVersionSourceLabel(version.importSummary,version.sourceFormat)}</td><td>{datasetVersionImportModeLabel(version.importMode)}</td><td>{datasetVersionRecordCount(version.rowCount,version.importSummary)}</td><td>{datasetVersionChangeLabel(version.importMode,version.importSummary,version.version)}</td><td>{new Date(version.createdAt).toLocaleString(presentation?.locale??'en-US',presentation?{timeZone:presentation.timezone}:undefined)}</td>
           </tr>)}</tbody></table></div>:<p>No versions recorded yet.</p>}
         {versionHistory.some(version=>version.status==="READY")?<div style={{display:"flex",gap:8,alignItems:"center",flexWrap:"wrap",marginTop:12}}>
           <label>Verified version
