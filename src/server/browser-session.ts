@@ -82,7 +82,6 @@ export async function rotateDashboardBrowserSession(token:string){
 export async function cleanupDashboardAuthentication(now=new Date()){
  const cutoff=new Date(now.getTime()-24*60*60*1000);
  const sessions=await dashboardDb.dashboardSession.deleteMany({where:{OR:[{expiresAt:{lt:cutoff}},{revokedAt:{lt:cutoff}}]}});
- const attempts=await dashboardDb.dashboardLoginAttempt.deleteMany({where:{expiresAt:{lt:now}}});
  const connectorAttempts=await dashboardDb.dashboardConnectorOAuthAttempt.deleteMany({where:{expiresAt:{lt:now}}});
  const requestBuckets=await dashboardDb.dashboardRequestBucket.deleteMany({where:{expiresAt:{lt:now}}});
  return {sessions:sessions.count,connectorAttempts:connectorAttempts.count,requestBuckets:requestBuckets.count};
