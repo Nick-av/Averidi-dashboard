@@ -21,21 +21,21 @@ test("a signed user cannot cross workspace membership, relational or storage bou
  Object.assign(process.env,{DASHBOARD_SESSION_SECRET:"tenant-isolation-test-secret-".repeat(3),DASHBOARD_PUBLIC_ORIGIN:"https://dashboard.test",DASHBOARD_RELEASE_MODE:"GENERAL",DASHBOARD_STORAGE_ROOT:path.join(root,"storage"),DASHBOARD_STORAGE_BACKEND:"local"});
  let user:{id:string}|undefined,ownerB:{id:string}|undefined,workspaceA:{id:string}|undefined,workspaceB:{id:string}|undefined;
  try{
-  user=await db.dashboardUser.create({data:{externalSubject:issuer+"|"+subject}});
-  ownerB=await db.dashboardUser.create({data:{externalSubject:issuer+"|other-"+suffix}});
-  workspaceA=await db.dashboardWorkspace.create({data:{name:"Tenant A "+suffix,memberships:{create:{userId:user.id,role:"OWNER"}}}});
-  workspaceB=await db.dashboardWorkspace.create({data:{name:"Tenant B "+suffix,memberships:{create:{userId:ownerB.id,role:"OWNER"}}}});
-  const datasetB=await db.dashboardDataset.create({data:{workspaceId:workspaceB.id,name:"PRIVATE-TENANT-B-DATASET-"+suffix}});
-  await db.dashboardView.create({data:{workspaceId:workspaceB.id,datasetId:datasetB.id,name:"PRIVATE-TENANT-B-VIEW-"+suffix,definition:{}}});
-  await assert.rejects(()=>db.dashboardView.create({data:{workspaceId:workspaceA.id,datasetId:datasetB.id,name:"Cross-tenant relation",definition:{}}}));
-  const actor={userId:user.id,issuer,subject};
-  assert.equal(await requireWorkspaceRole(actor,workspaceB.id,"VIEWER"),null);
-  const key=dashboardWorkspaceArtifactKey("temporary",workspaceB.id,suffix);
+  const userRecord=await db.dashboardUser.create({data:{externalSubject:issuer+"|"+subject}});user=userRecord;
+  const ownerRecord=await db.dashboardUser.create({data:{externalSubject:issuer+"|other-"+suffix}});ownerB=ownerRecord;
+  const tenantA=await db.dashboardWorkspace.create({data:{name:"Tenant A "+suffix,memberships:{create:{userId:userRecord.id,role:"OWNER"}}}});workspaceA=tenantA;
+  const tenantB=await db.dashboardWorkspace.create({data:{name:"Tenant B "+suffix,memberships:{create:{userId:ownerRecord.id,role:"OWNER"}}}});workspaceB=tenantB;
+  const datasetB=await db.dashboardDataset.create({data:{workspaceId:tenantB.id,name:"PRIVATE-TENANT-B-DATASET-"+suffix}});
+  await db.dashboardView.create({data:{workspaceId:tenantB.id,datasetId:datasetB.id,name:"PRIVATE-TENANT-B-VIEW-"+suffix,definition:{}}});
+  await assert.rejects(()=>db.dashboardView.create({data:{workspaceId:tenantA.id,datasetId:datasetB.id,name:"Cross-tenant relation",definition:{}}}));
+  const actor={userId:userRecord.id,issuer,subject};
+  assert.equal(await requireWorkspaceRole(actor,tenantB.id,"VIEWER"),null);
+  const key=dashboardWorkspaceArtifactKey("temporary",tenantB.id,suffix);
   await writeDashboardObject(key,Buffer.from("private tenant B object"));
-  await assert.rejects(()=>readWorkspaceObject(actor,workspaceB.id,key),/FORBIDDEN/);
+  await assert.rejects(()=>readWorkspaceObject(actor,tenantB.id,key),/FORBIDDEN/);
   const token=await issueDashboardBrowserSession(actor);
-  const request=(path:string)=>new Request("https://dashboard.test/dashboard/app/api/workspaces/"+workspaceB.id+path,{headers:{cookie:DASHBOARD_SESSION_COOKIE+"="+token}});
-  const context={params:Promise.resolve({workspaceId:workspaceB.id})};
+  const request=(path:string)=>new Request("https://dashboard.test/dashboard/app/api/workspaces/"+tenantB.id+path,{headers:{cookie:DASHBOARD_SESSION_COOKIE+"="+token}});
+  const context={params:Promise.resolve({workspaceId:tenantB.id})};
   for(const [name,run] of [
    ["jobs",()=>jobsGet(request("/jobs"),context)],
    ["storage policy",()=>storagePolicyGet(request("/storage/policy"),context)],
@@ -47,8 +47,8 @@ test("a signed user cannot cross workspace membership, relational or storage bou
    assert.ok(!body.includes(datasetB.name),name+" must not disclose the other tenant's dataset");
    assert.ok(!body.includes("PRIVATE-TENANT-B-VIEW"),name+" must not disclose the other tenant's view");
   }
-  assert.equal((await db.dashboardMembership.findUnique({where:{userId_workspaceId:{userId:user.id,workspaceId:workspaceA.id}}}))?.role,"OWNER");
-  assert.equal(await db.dashboardMembership.findUnique({where:{userId_workspaceId:{userId:user.id,workspaceId:workspaceB.id}}}),null);
+  assert.equal((await db.dashboardMembership.findUnique({where:{userId_workspaceId:{userId:userRecord.id,workspaceId:tenantA.id}}}))?.role,"OWNER");
+  assert.equal(await db.dashboardMembership.findUnique({where:{userId_workspaceId:{userId:userRecord.id,workspaceId:tenantB.id}}}),null);
  }finally{
   const workspaceIds=[workspaceA?.id,workspaceB?.id].filter((id):id is string=>Boolean(id));
   if(workspaceIds.length)await db.dashboardWorkspace.deleteMany({where:{id:{in:workspaceIds}}});
