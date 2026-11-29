@@ -39,16 +39,18 @@ export async function readDashboardFreshness(actor:Parameters<typeof requireAnal
  const calculationJob=latest(forVersion(['DATASET_ANALYZE','METRICS_CALCULATE']));
  const sourceJob=latest(jobs.filter(job=>job.kind==='SOURCE_REFRESH'));
  const run=versionId?await dashboardDb.dashboardAnalysisRun.findFirst({where:{workspaceId,datasetId:dataset.id,versionId,semanticRevision:dataset.activeVersion!.semanticRevision},orderBy:{createdAt:'desc'},select:{status:true,createdAt:true}}):null;
- const lastDataUpdate=[dataset.activeVersion?.createdAt??null,dataset.source?.lastSyncedAt??null].filter((v):v is Date=>Boolean(v)).sort((a,b)=>b.getTime()-a.getTime())[0]??null;
+ const lastDataUpdate=dataset.activeVersion?.createdAt??null;
+ const lastSourceSync=dataset.source?.lastSyncedAt??null;
  const dataFailure=dataJob&&failed(dataJob.status)?dataJob.finishedAt??dataJob.createdAt:null;
  const sourceFailure=sourceJob&&failed(sourceJob.status)?sourceJob.finishedAt??sourceJob.createdAt:null;
- const failedAt=[dataFailure,sourceFailure].filter((v):v is Date=>Boolean(v)&&isAfter(v,lastDataUpdate)).sort((a,b)=>b.getTime()-a.getTime())[0]??null;
+ const failedAt=[isAfter(dataFailure,lastDataUpdate)?dataFailure:null,isAfter(sourceFailure,lastSourceSync)?sourceFailure:null].filter((v):v is Date=>Boolean(v)).sort((a,b)=>b.getTime()-a.getTime())[0]??null;
  const state=deriveDashboardFreshnessStatus({dataJobStatus:dataJob?.status,sourceJobStatus:sourceJob?.status,calculationJobStatus:calculationJob?.status,analysisStatus:run?.status});
  const connector=dataset.source?.connectorConfigurationRecords[0]??null;
  return {
   dataset:{name:dataset.name,version:dataset.activeVersion?.version??null,status:dataset.activeVersion?.status??'MISSING'},
   source:dataset.source?{name:dataset.source.name,kind:dataset.source.kind,status:dataset.source.status,lastSyncedAt:dataset.source.lastSyncedAt?.toISOString()??null,connectorId:connector?.enabled?connector.id:null}:null,
   lastDataUpdateAt:lastDataUpdate?.toISOString()??null,
+  lastSourceSyncAt:lastSourceSync?.toISOString()??null,
   lastCalculationAt:run?.status==='READY'?run.createdAt.toISOString():null,
   calculationStatus:run?.status??'NOT_CALCULATED',
   processingStatus:state,
