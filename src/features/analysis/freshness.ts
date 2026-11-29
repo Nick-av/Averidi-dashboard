@@ -15,7 +15,7 @@ export async function readDashboardFreshness(actor:Parameters<typeof requireAnal
  const view=await authorizedView(actor,workspaceId,viewId,'VIEW');
  if(!view)throw Error('NOT_FOUND');
  const dataset=await dashboardDb.dashboardDataset.findFirst({where:{id:view.datasetId,workspaceId},select:{
-  id:true,name:true,source:{select:{id:true,name:true,kind:true,status:true,lastSyncedAt:true,connectorConfigurationRecords:{select:{id:true,enabled:true}}}},
+  id:true,name:true,source:{select:{id:true,name:true,kind:true,status:true,lastSyncedAt:true,updatedAt:true,connectorConfigurationRecords:{select:{id:true,enabled:true}}}},
   activeVersion:{select:{id:true,version:true,status:true,createdAt:true,profiledAt:true,semanticRevision:true}},
   versions:{orderBy:{createdAt:'desc'},take:1,select:{id:true,status:true,createdAt:true}}
  }});
@@ -36,9 +36,9 @@ export async function readDashboardFreshness(actor:Parameters<typeof requireAnal
  const lastDataUpdate=dataset.activeVersion?.profiledAt??dataset.activeVersion?.createdAt??null;
  const lastSourceSync=dataset.source?.lastSyncedAt??null;
  const dataFailure=dataJob&&failed(dataJob.status)?dataJob.finishedAt??dataJob.createdAt:latestVersion?.status==='FAILED'?latestVersion.createdAt:null;
- const sourceFailure=sourceJob&&failed(sourceJob.status)?sourceJob.finishedAt??sourceJob.createdAt:null;
+ const sourceFailure=sourceJob&&failed(sourceJob.status)?sourceJob.finishedAt??sourceJob.createdAt:dataset.source&&failed(dataset.source.status)?dataset.source.updatedAt:null;
  const failedAt=[isAfter(dataFailure,lastDataUpdate)?dataFailure:null,isAfter(sourceFailure,lastSourceSync)?sourceFailure:null].filter((v):v is Date=>Boolean(v)).sort((a,b)=>b.getTime()-a.getTime())[0]??null;
- const effectiveSourceJobStatus=sourceJob&&failed(sourceJob.status)&&!isAfter(sourceFailure,lastSourceSync)?'COMPLETED':sourceJob?.status;
+ const effectiveSourceJobStatus=sourceFailure?(isAfter(sourceFailure,lastSourceSync)?'FAILED':'COMPLETED'):sourceJob?.status;
  const state=deriveDashboardFreshnessStatus({dataJobStatus:dataJob?.status??(latestVersion?.status==='FAILED'?'FAILED':null),sourceJobStatus:effectiveSourceJobStatus,calculationJobStatus:calculationJob?.status,analysisStatus:run?.status,pendingDataVersion:latestVersion?.status==='PENDING'});
  const connector=dataset.source?.connectorConfigurationRecords[0]??null;
  return {
