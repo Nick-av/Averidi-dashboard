@@ -86,7 +86,7 @@ export default function SalesSetup({workspaceId,onExit,onCreated}:{workspaceId:s
  useEffect(()=>{
   if(!uploadingVersion)return;const currentUpload=uploadingVersion;let active=true,timer:ReturnType<typeof setTimeout>;const started=Date.now();
   async function poll(){try{const body=await jsonRequest(api+'/datasets/'+encodeURIComponent(currentUpload.datasetId)+'/versions');if(!active)return;const v=body.versions.find((v:{id:string})=>v.id===currentUpload.versionId);if(!v)throw Error('The uploaded version was not found. Refresh the processing status.');
-   if(v.status==='READY'){setUploadingVersion(null);setPollError('');setReadyVersion(currentUpload);setSourceId(uploadingVersion.datasetId);setStage('ready');void load();return;}
+   if(v.status==='READY'){setUploadingVersion(null);setPollError('');setReadyVersion(currentUpload);setSourceId(currentUpload.datasetId);setStage('ready');void load();return;}
    if(['FAILED','REJECTED','CANCELLED'].includes(v.status)){setUploadingVersion(null);setStage('preview');setError('File processing failed. Your file is retained. Check the file or retry the upload.');return;}
    setPollError('');setSlow(Date.now()-started>60000);
   }catch(e){if(active)setPollError(e instanceof Error?e.message:'Unable to check processing.');}
