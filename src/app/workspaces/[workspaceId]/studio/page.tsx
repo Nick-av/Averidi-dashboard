@@ -791,13 +791,13 @@ export default function DashboardStudioPage() {
       </label>
       {view.definition.template==='SALES'?<p>Sales uses a dedicated performance dashboard. Its specialized visual arrangement is managed separately; this editor lets you rename the dashboard.</p>:<><h2>Widgets</h2>
       <p>Rename, show, hide and reorder widgets. Arrange pages and widget positions in the layout controls alongside the dashboard.</p>
-      {view.definition.template!=='SALES'?<ul style={{padding:0,listStyle:"none",display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(240px,1fr))",gap:12}}>
+      <ul style={{padding:0,listStyle:"none",display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(240px,1fr))",gap:12}}>
         {[...view.definition.widgets].sort((a,b)=>a.order-b.order).map(widget=><li key={widget.id} style={{border:"1px solid #ccd4de",borderRadius:10,padding:18}}>
           <label>Widget title <input style={{display:"block",width:"100%",margin:"8px 0"}} maxLength={80} disabled={saving||!canManageDashboard||view.canEdit===false} value={widget.title} onChange={e=>renameWidget(widget.id,e.target.value)}/></label><p>{widget.metricKey} · {widget.kind}</p>
           <label><input type="checkbox" checked={widget.visible} disabled={saving||!canManageDashboard||view.canEdit===false} onChange={()=>toggleWidget(widget.id)}/> Visible</label>
           <div style={{display:"flex",gap:8,marginTop:12}}><button type="button" aria-label={`Move ${widget.title} up`} disabled={saving||!canManageDashboard||view.canEdit===false||widget.order===0} onClick={()=>moveWidget(widget.id,-1)}>Up</button><button type="button" aria-label={`Move ${widget.title} down`} disabled={saving||!canManageDashboard||view.canEdit===false||widget.order===view.definition.widgets.length-1} onClick={()=>moveWidget(widget.id,1)}>Down</button></div>
         </li>)}
-      </ul>:null}</>}
+      </ul></>}
     </section>:null}
   </DashboardSetupFrame>;
 }
