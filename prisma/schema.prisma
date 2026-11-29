@@ -364,6 +364,7 @@ model DashboardWorkspaceInvitation {
   id           String             @id @default(cuid())
   workspaceId  String
   invitedById  String
+  invitedEmail String?
   tokenHash    String             @unique
   role         String
   expiresAt    DateTime
