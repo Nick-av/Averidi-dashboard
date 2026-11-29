@@ -6,19 +6,19 @@ import {dashboardSecurityHeaders} from "../src/server/security-headers";
 import {dashboardReleaseConfig} from "../src/server/release-gate";
 
 test("production requires one explicit HTTPS origin and rejects ambiguous URL components",()=>{
- const previous={node:process.env.NODE_ENV,origin:process.env.DASHBOARD_PUBLIC_ORIGIN};
- process.env.NODE_ENV="production";delete process.env.DASHBOARD_PUBLIC_ORIGIN;
+ const env=process.env as Record<string,string|undefined>,previous={node:env.NODE_ENV,origin:env.DASHBOARD_PUBLIC_ORIGIN};
+ env.NODE_ENV="production";delete env.DASHBOARD_PUBLIC_ORIGIN;
  try{
   assert.throws(()=>dashboardPublicOrigin(new Request("https://dashboard.example.test")),/must be configured/);
   for(const value of ["http://dashboard.example.test","https://user:pass@dashboard.example.test","https://dashboard.example.test/dashboard/app","https://dashboard.example.test?origin=other","https://dashboard.example.test#fragment"]){
-   process.env.DASHBOARD_PUBLIC_ORIGIN=value;
+   env.DASHBOARD_PUBLIC_ORIGIN=value;
    assert.throws(()=>dashboardPublicOrigin(new Request("https://dashboard.example.test")),/Invalid Dashboard public origin/);
   }
-  process.env.DASHBOARD_PUBLIC_ORIGIN="https://dashboard.example.test";
+  env.DASHBOARD_PUBLIC_ORIGIN="https://dashboard.example.test";
   assert.equal(dashboardPublicOrigin(new Request("https://dashboard.example.test/path")),"https://dashboard.example.test");
  }finally{
-  if(previous.node===undefined)delete process.env.NODE_ENV;else process.env.NODE_ENV=previous.node;
-  if(previous.origin===undefined)delete process.env.DASHBOARD_PUBLIC_ORIGIN;else process.env.DASHBOARD_PUBLIC_ORIGIN=previous.origin;
+  if(previous.node===undefined)delete env.NODE_ENV;else env.NODE_ENV=previous.node;
+  if(previous.origin===undefined)delete env.DASHBOARD_PUBLIC_ORIGIN;else env.DASHBOARD_PUBLIC_ORIGIN=previous.origin;
  }
 });
 
@@ -34,8 +34,8 @@ test("production security headers are applied globally and HSTS is production-on
 });
 
 test("same-origin protection remains exact and release defaults remain OFF",()=>{
- const previous={node:process.env.NODE_ENV,origin:process.env.DASHBOARD_PUBLIC_ORIGIN};
- process.env.NODE_ENV="production";process.env.DASHBOARD_PUBLIC_ORIGIN="https://dashboard.example.test";
+ const env=process.env as Record<string,string|undefined>,previous={node:env.NODE_ENV,origin:env.DASHBOARD_PUBLIC_ORIGIN};
+ env.NODE_ENV="production";env.DASHBOARD_PUBLIC_ORIGIN="https://dashboard.example.test";
  try{
   const make=(origin:string|null,site="same-origin")=>new Request("https://dashboard.example.test/dashboard/app/api/workspaces",{method:"POST",headers:{...(origin?{origin}:{}),"sec-fetch-site":site}});
   assert.equal(dashboardSameOrigin(make("https://dashboard.example.test")),true);
@@ -44,7 +44,7 @@ test("same-origin protection remains exact and release defaults remain OFF",()=>
   assert.equal(dashboardSameOrigin(make("https://dashboard.example.test","cross-site")),false);
   assert.equal(dashboardReleaseConfig({}).mode,"OFF");
  }finally{
-  if(previous.node===undefined)delete process.env.NODE_ENV;else process.env.NODE_ENV=previous.node;
-  if(previous.origin===undefined)delete process.env.DASHBOARD_PUBLIC_ORIGIN;else process.env.DASHBOARD_PUBLIC_ORIGIN=previous.origin;
+  if(previous.node===undefined)delete env.NODE_ENV;else env.NODE_ENV=previous.node;
+  if(previous.origin===undefined)delete env.DASHBOARD_PUBLIC_ORIGIN;else env.DASHBOARD_PUBLIC_ORIGIN=previous.origin;
  }
 });
