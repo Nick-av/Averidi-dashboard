@@ -91,6 +91,21 @@ async function reconcileSubscription(tx:Tx,workspaceId:string,attempt:DashboardC
  }
  return {binding:false,subscription:null,customerId:null,subscriptionId:sub.id,periodEnd:currentEnd,plan};
 }
+export async function customerBillingOptions(actor:Actor,workspaceId:string){
+ const membership=await db.dashboardMembership.findUnique({where:{userId_workspaceId:{userId:actor.userId,workspaceId}},select:{role:true}});
+ if(membership?.role!=='OWNER')throw Error('FORBIDDEN');
+ const [binding,subscription,pending]=await Promise.all([
+  db.dashboardBillingBinding.findUnique({where:{workspaceId},include:{customer:true}}),
+  db.dashboardSubscription.findUnique({where:{workspaceId},select:{status:true}}),
+  db.dashboardCheckoutAttempt.findUnique({where:{workspaceId_activeKey:{workspaceId,activeKey:'ACTIVE'}},select:{provider:true}}),
+ ]);
+ return {
+  bindingProvider:binding?.customer.provider??null,
+  canCancelPaypal:binding?.customer.provider==='PAYPAL'&&['ACTIVE','PAST_DUE'].includes(subscription?.status??''),
+  canCancelPendingPaypal:pending?.provider==='PAYPAL',
+ };
+}
+
 export async function startCustomerPaypalCheckout(actor:Actor,workspaceId:string,input:unknown,transport:PayPalTransport=paypalTransport){
  const config=settings();
  const parsed=z.object({planCode:z.string().regex(/^[A-Z][A-Z0-9_]{1,39}$/),discountCode:z.string().trim().toUpperCase().regex(/^[A-Z0-9][A-Z0-9_-]{2,63}$/).optional()}).strict().safeParse(input);
