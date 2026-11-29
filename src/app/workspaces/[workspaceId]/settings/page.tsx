@@ -33,7 +33,7 @@ export default function SettingsPage(){
   <section id="workspace-settings" aria-labelledby="workspace-settings-heading" style={card}>
    <h2 id="workspace-settings-heading">Workspace</h2><p>Change this workspace’s name and presentation.</p>
    <ResourceStatus {...resource}/>
-   {current?<><p><strong>{current.workspace.name}</strong> · Your role: {current.role}</p>{current.role==='OWNER'?<form onSubmit={event=>{event.preventDefault();void rename();}}><label>New workspace name <input required minLength={2} maxLength={120} value={name} disabled={busy} onChange={event=>setName(event.target.value)}/></label>{' '}<button disabled={busy||name.trim().length<2}>Save workspace name</button></form>:<p>Only the workspace Owner can change its name.</p>}</>:null}
+   {current?<><p><strong>{current.workspace.name}</strong> · Your role: {({OWNER:"Owner",ADMINISTRATOR:"Administrator",EDITOR:"Editor",VIEWER:"Viewer"} as Record<string,string>)[current.role]??current.role}</p>{current.role==='OWNER'?<form onSubmit={event=>{event.preventDefault();void rename();}}><label>New workspace name <input required minLength={2} maxLength={120} value={name} disabled={busy} onChange={event=>setName(event.target.value)}/></label>{' '}<button disabled={busy||name.trim().length<2}>Save workspace name</button></form>:<p>Only the workspace Owner can change its name.</p>}</>:null}
    <WorkspacePresentationForm workspaceId={workspaceId} canEdit={current?.role==='OWNER'}/>
    {error?<p role="alert">{error}</p>:null}{notice?<p role="status">{notice}</p>:null}
   </section>
