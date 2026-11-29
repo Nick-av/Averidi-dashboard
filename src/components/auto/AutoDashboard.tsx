@@ -91,7 +91,7 @@ export default function AutoDashboard({workspaceId,viewId}:{workspaceId:string;v
  const showBreakdown=Boolean(result?.breakdown&&!hiddenPanels.has('BREAKDOWN'));
  const showShare=Boolean(result?.share&&result.share.items.length>1&&!hiddenPanels.has('SHARE'));
  const displayPanelOrder=customising?orderAutoMetrics(availablePanels,draft?.panelOrder).map(panel=>panel.key):savedPanelOrder;
- const panelRank=new Map(displayPanelOrder.map((key,index)=>[key,index]));
+ const panelRank=new Map<AutoPanelKey,number>(displayPanelOrder.map((key,index)=>[key,index] as const));
  const customizationDirty=!!(customising&&draft&&JSON.stringify({name:draftName.trim(),settings:draft})!==JSON.stringify({name:data?.view.name??'',settings:savedCustomization}));
  const labelForMetric=(key:string,defaultLabel:string)=>((customising?draft?.labels:settings?.labels)?.[key]?.trim()||defaultLabel);
  useEffect(()=>{if(!customizationDirty)return;const warn=(event:BeforeUnloadEvent)=>{event.preventDefault();event.returnValue='';};window.addEventListener('beforeunload',warn);return()=>window.removeEventListener('beforeunload',warn);},[customizationDirty]);
