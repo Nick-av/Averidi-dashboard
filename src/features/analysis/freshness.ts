@@ -31,7 +31,7 @@ export async function readDashboardFreshness(actor:Parameters<typeof requireAnal
  const forVersion=(kind:string[])=>jobs.filter(job=>kind.includes(job.kind)&&payload(job).versionId===trackedVersionId);
  const dataJob=latest(forVersion(['DATASET_INGEST','DATASET_PROFILE']));
  const calculationJob=latest(forVersion(['DATASET_ANALYZE','METRICS_CALCULATE']));
- const sourceJob=latest(jobs.filter(job=>job.kind==='SOURCE_REFRESH'));
+ const sourceJob=latest(jobs.filter(job=>job.kind==='SOURCE_REFRESH'&&payload(job).datasetId===dataset.id));
  const run=versionId?await dashboardDb.dashboardAnalysisRun.findFirst({where:{workspaceId,datasetId:dataset.id,versionId,semanticRevision:dataset.activeVersion!.semanticRevision},orderBy:{createdAt:'desc'},select:{status:true,createdAt:true}}):null;
  const lastDataUpdate=dataset.activeVersion?.profiledAt??dataset.activeVersion?.createdAt??null;
  const lastSourceSync=dataset.source?.lastSyncedAt??null;
