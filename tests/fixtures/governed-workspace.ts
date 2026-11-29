@@ -9,7 +9,7 @@ import {verificationDatabases} from '../../scripts/verification/contracts.mjs';
 export async function governedWorkspace(){
  verificationDatabases(process.env.DASHBOARD_DATABASE_URL,process.env.DASHBOARD_MIGRATION_DATABASE_URL);
  const prior={worker:process.env.DASHBOARD_WORKER_ENABLED,secret:process.env.DASHBOARD_SESSION_SECRET};process.env.DASHBOARD_WORKER_ENABLED='true';process.env.DASHBOARD_SESSION_SECRET='governed-workspace-fixture-'.repeat(3);
- const subject=randomUUID(),user=await db.dashboardUser.create({data:{externalSubject:'governed|'+subject}}),viewerSubject=randomUUID(),viewer=await db.dashboardUser.create({data:{externalSubject:'governed-viewer|'+viewerSubject}});
+ const subject=randomUUID(),userEmail='owner-'+subject+'@example.test',user=await db.dashboardUser.create({data:{externalSubject:'governed|'+subject,email:userEmail,emailVerifiedAt:new Date()}}),viewerSubject=randomUUID(),readerEmail='reader-'+viewerSubject+'@example.test',viewer=await db.dashboardUser.create({data:{externalSubject:'governed-viewer|'+viewerSubject,email:readerEmail,emailVerifiedAt:new Date()}});
  const workspace=await db.dashboardWorkspace.create({data:{name:'Governed workspace'}}),foreign=await db.dashboardWorkspace.create({data:{name:'Foreign workspace'}});
  const actor={userId:user.id,issuer:'governed',subject},reader={userId:viewer.id,issuer:'governed-viewer',subject:viewerSubject};
  async function cleanup(){await db.dashboardWorkspace.deleteMany({where:{id:{in:[workspace.id,foreign.id]}}});await db.dashboardUser.deleteMany({where:{id:{in:[user.id,viewer.id]}}});for(const [key,value] of [['DASHBOARD_WORKER_ENABLED',prior.worker],['DASHBOARD_SESSION_SECRET',prior.secret]]){if(value===undefined)delete process.env[key!];else process.env[key!]=value;}}
