@@ -1,7 +1,7 @@
 import {quotaHttpError} from '../../../../../features/quotas/http';
 import {enforceWorkspacePermission} from '../../../../../features/permissions/http';
 import { dashboardSameOrigin } from "../../../../../server/request-origin";
-import {workspaceDashboardEntitlement} from "../../../../../features/subscriptions/entitlements";
+import {requireDashboardEntitlement,workspaceDashboardEntitlement} from "../../../../../features/subscriptions/entitlements";
 import { NextResponse } from "next/server";
 import { getAuthenticatedDashboardActor } from "../../../../../server/auth-boundary";
 import { createWorkspaceDataset, listWorkspaceDatasets } from "../../../../../features/datasets/service";
