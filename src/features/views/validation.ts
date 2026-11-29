@@ -38,12 +38,14 @@ export const definitionSchema = z.object({
     trend: z.array(z.string().min(1).max(40)).max(2).nullable().optional(),
     // The customer's answer to whether dates like 03/04/2026 are day first (DMY) or month first (MDY).
     dateOrder: z.enum(["DMY","MDY"]).nullable().optional(),
+    labels: z.record(z.string().min(1).max(40),z.string().trim().min(1).max(80)).optional(),
   }).strict().optional(),
 }).strict().superRefine((data,ctx) => {
   if (data.sectionTitles) for (const key of Object.keys(data.sectionTitles)) {
     if (!(key in DASHBOARD_SECTION_DEFAULTS)) ctx.addIssue({code:"custom",message:"Unknown dashboard section."});
   }
   if (data.auto && data.widgets.length) ctx.addIssue({code:"custom",message:"Automatic dashboards do not use governed widgets."});
+  if (data.auto?.labels && Object.keys(data.auto.labels).length>40) ctx.addIssue({code:"custom",message:"Too many automatic dashboard widget labels."});
   if (data.auto && data.template !== ({MARKETING:"MARKETING",FINANCE:"FINANCIAL",OPERATIONS:"OPERATIONS"} as const)[data.auto.category]) ctx.addIssue({code:"custom",message:"Automatic dashboard category must match its template."});
   if (new Set(data.widgets.map(x=>x.id)).size !== data.widgets.length)
     ctx.addIssue({code:"custom",message:"Duplicate widget identifiers."});
