@@ -26,6 +26,6 @@ export async function governedWorkspace(){
   assert.equal((await confirmWorkspaceDatasetMetricRules(actor,workspace.id,dataset.id,rules)).ok,true);
   const revision=(await db.dashboardDatasetVersion.findUniqueOrThrow({where:{id:versionId}})).semanticRevision;
   const analysis=await run('METRICS_CALCULATE',{datasetId:dataset.id,versionId,semanticRevision:revision}),view=await run('DASHBOARD_GENERATE',{datasetId:dataset.id,analysisId:analysis.analysisId,template:'SALES'});
-  return {actor,reader,workspace,foreign,dataset,versionId,analysisId:analysis.analysisId,viewId:view.viewId,rules,run,cleanup};
+  return {actor,reader,readerEmail,workspace,foreign,dataset,versionId,analysisId:analysis.analysisId,viewId:view.viewId,rules,run,cleanup};
  }catch(error){await cleanup();throw error;}
 }
