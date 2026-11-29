@@ -126,5 +126,5 @@ test('built-in and custom role permissions are shown before assignment',async()=
  assert.match(members,/rolePermissionSummary\(nextRole\)/);
  for(const role of ['OWNER','ADMINISTRATOR','EDITOR','VIEWER'])assert.ok(members.includes(role));
  assert.match(roles,/Permissions included:/);
- assert.match(roles,/resource\.data\.catalog\.find/);
+ assert.match(roles,/resource\\.data!?\\.catalog\\.find/);
 });
