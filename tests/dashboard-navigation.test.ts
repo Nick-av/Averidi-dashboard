@@ -52,7 +52,7 @@ test('primary navigation exposes only customer tasks and keeps administration un
  const primary=navigation.slice(navigation.indexOf('<div className={styles.links}>'),navigation.indexOf('<div className={styles.right}>'));
  for(const label of ["Overview","Dashboards","Data","Reports","Monitoring"])assert.match(primary,new RegExp(label));
  assert.doesNotMatch(primary,/Members|Billing|Connections|Roles|Integrations|Custom metrics|Jobs/);
- assert.match(navigation,/<Link className=\{styles\.create\} href=\{root\+'\/settings'\}>Settings<\/Link>/);
+ assert.match(navigation,/<Link className=\{styles\.settingsLink\} href=\{root\+'\/settings'\}>Settings<\/Link>/);
  assert.doesNotMatch(navigation,/<details className=\{styles\.menu\}>/);
  const settings=read('../src/app/workspaces/[workspaceId]/settings/page.tsx');
  for(const label of ['Account','Workspace','Members and permissions','Subscription and billing','Connections','Sharing','Advanced settings'])assert.match(settings,new RegExp(label));
