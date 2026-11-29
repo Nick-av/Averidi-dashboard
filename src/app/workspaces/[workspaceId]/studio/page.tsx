@@ -77,6 +77,11 @@ function ruleChoiceLabel(key:string,choice:string){
  return choice.replaceAll("_"," ");
 }
 type DatasetVersion={id:string;version:number;status:string;importMode:string;rowCount:number|null;sourceFormat:string;createdAt:string;importSummary:Record<string,unknown>|null};
+function versionSourceLabel(version:DatasetVersion){const name=version.importSummary?.sourceFileName;return typeof name==='string'&&name.trim()?name:`${version.sourceFormat} file`;}
+function versionChangeLabel(version:DatasetVersion){const summary=version.importSummary??{};const count=(key:string)=>typeof summary[key]==='number'&&Number.isFinite(summary[key])?Number(summary[key]):null;
+ if(version.importMode==='APPEND'){const added=count('addedRows'),skipped=count('duplicateRowsSkipped');return [added===null?null:`${added.toLocaleString()} added`,skipped===null?null:`${skipped.toLocaleString()} identical duplicates skipped`].filter(Boolean).join(' · ')||'Records appended';}
+ if(version.importMode==='SYNCHRONIZE'){const added=count('addedRows'),updated=count('updatedRows'),removed=count('removedRows');return [added===null?null:`${added.toLocaleString()} added`,updated===null?null:`${updated.toLocaleString()} updated`,removed===null?null:`${removed.toLocaleString()} removed`].filter(Boolean).join(' · ')||'Snapshot synchronized';}
+ return 'Previous records replaced after validation';}
 
 const readWorkspaceResource=dashboardAuthenticatedFetch;
 
@@ -205,7 +210,13 @@ export default function DashboardStudioPage() {
     if(!canUpload||uploadBusy||processingUpload||!uploadFile)return;
     if(!uploadPreview){setUploadMessage("Automatic data inspection has not completed. Please check the file message.");return;}
     if(!uploadDatasetId&&!uploadName.trim()){setUploadMessage("Enter a dataset name or select an existing dataset.");return;}
-    if(uploadMode!=="REPLACE"&&(!uploadDatasetId||!recordIdentityField.trim())){setUploadMessage("Appending requires an existing dataset and a record identity field.");return;}
+    if(uploadMode!=="REPLACE"&&(!uploadDatasetId||!recordIdentityField.trim())){setUploadMessage("Choose an existing dataset and a record identity field for this update.");return;}
+    if(uploadDatasetId){
+      const datasetName=datasets.find(item=>item.id===uploadDatasetId)?.name??'this dataset';
+      const effect=uploadMode==='REPLACE'?'Replace all current records with the uploaded file after it passes validation. The previous verified version remains in history.':uploadMode==='APPEND'?'Add records that are not already present. Identical records are skipped; an existing record with changed values is rejected rather than counted twice.':'Treat this file as the complete, authoritative record set. New and changed records are applied, and records missing from this file are removed from the active version.';
+      const confirmation=`Update ${datasetName} using ${uploadFile.name} (${uploadPreview.rowCount.toLocaleString()} uploaded records)?\\n\\n${effect}\\n\\nThe current version remains active until processing succeeds. Earlier verified versions can be restored while retained.`;
+      if(!window.confirm(confirmation))return;
+    }
     setUploadBusy(true);setUploadPercent(null);setUploadStage("REGISTERING");setUploadMessage("");
     try{
       let datasetId=uploadDatasetId;
@@ -640,16 +651,17 @@ export default function DashboardStudioPage() {
           <input value={uploadWorksheet} maxLength={120} disabled={uploadBusy||previewBusy} onChange={event=>{setUploadWorksheet(event.target.value);setUploadPreview(null);setPreserveTextFields([]);}} placeholder="Optional" style={{display:"block",width:"100%",padding:8}}/>
         </label></details>
         </details>
-        <details><summary>Advanced: how to update existing data</summary><label>Import mode
+        <section aria-label="How this file updates your data" style={{border:"1px solid #ccd4de",borderRadius:8,padding:12,display:"grid",gap:8}}><h4 style={{margin:0}}>How should this file update the dataset?</h4><label>Update method
           <select value={uploadMode} disabled={uploadBusy||!uploadDatasetId} onChange={event=>setUploadMode(event.target.value as "REPLACE"|"APPEND"|"SYNCHRONIZE")} style={{display:"block",padding:8,width:"100%"}}>
-            <option value="REPLACE">Replace dataset after successful validation</option>
-            {uploadDatasetId?<><option value="APPEND">Append new records (requires unique record ID)</option><option value="SYNCHRONIZE">Synchronize from a complete, authoritative snapshot</option></>:null}
+            <option value="REPLACE">Replace current data</option>
+            {uploadDatasetId?<><option value="APPEND">Add new records (Append)</option><option value="SYNCHRONIZE">Synchronize from a complete snapshot</option></>:null}
           </select>
         </label>
+        <p style={{margin:0}}>{uploadMode==='REPLACE'?'The uploaded file becomes the new dataset after validation. The previous verified version stays in version history.':uploadMode==='APPEND'?'New records are added. Identical records are skipped, and records with an existing ID but changed values are rejected for review.':'Use only when this file contains the complete, authoritative record set. New and changed records are applied; records missing from the file are removed from the active version after validation.'}</p>
         {uploadMode!=="REPLACE"&&uploadDatasetId?<label>Unique record identity field
           <input required maxLength={120} placeholder="e.g. order_id" value={recordIdentityField} disabled={uploadBusy} onChange={event=>setRecordIdentityField(event.target.value)} style={{display:"block",padding:8,width:"100%"}}/>
-          <small>{uploadMode==="APPEND"?"Matching identical records are skipped; changed overlaps are rejected.":"The uploaded file must be the complete authoritative record set; records missing from it will be removed after verification."}</small>
-        </label>:null}</details>
+          <small>This field must identify each record uniquely in both the current dataset and the uploaded file.</small>
+        </label>:null}</section>
         <div style={{display:"flex",gap:10,flexWrap:"wrap"}}>
           <button type="button" onClick={previewUpload} disabled={!canUpload||!uploadFile||previewBusy||uploadBusy}>{previewBusy?"Checking…":"Preview file again"}</button>
           <button type="submit" disabled={!canUpload||uploadBusy||previewBusy||!uploadFile||!uploadPreview}>{uploadBusy?"Uploading…":processingUpload?"Processing data…":"Upload my data"}</button>
@@ -677,18 +689,18 @@ export default function DashboardStudioPage() {
         {uploadMessage?<p role="status">{uploadMessage}</p>:null}
       </form>
       </>:null}
-      <details style={{padding:12,border:"1px solid #ccd4de",borderRadius:8,margin:"12px 0"}}>
-        <summary>Advanced: previous uploads and restoring data</summary>
-        <p>Only successfully profiled versions can be restored. Pending uploads are not active.</p>
+      <section aria-label="Dataset version history" style={{padding:12,border:"1px solid #ccd4de",borderRadius:8,margin:"12px 0"}}>
+        <h3 style={{marginTop:0}}>Version history</h3>
+        <p>Each successful upload creates a separate version. The active version supplies your dashboards. New uploads do not replace it until processing and validation succeed. You can restore an earlier verified version.</p>
         <label>Dataset
           <select value={historyDatasetId} onChange={event=>{setHistoryDatasetId(event.target.value);setHistoryMessage("");}} style={{display:"block",padding:8,maxWidth:"100%"}}>
             {datasets.map(dataset=><option key={dataset.id} value={dataset.id}>{dataset.name}</option>)}
           </select>
         </label>
-        {versionHistory.length>0?<div role="region" aria-label="Dataset version history" tabIndex={0} style={{overflowX:"auto",marginTop:12}}><table><thead><tr><th scope="col">Version</th><th scope="col">Status</th><th scope="col">Import</th><th scope="col">Rows</th><th scope="col">Date</th></tr></thead>
+        {versionHistory.length>0?<div role="region" aria-label="Dataset version history" tabIndex={0} style={{overflowX:"auto",marginTop:12}}><table><thead><tr><th scope="col">Version</th><th scope="col">Status</th><th scope="col">Source file</th><th scope="col">Update type</th><th scope="col">Records</th><th scope="col">Changes</th><th scope="col">Uploaded</th></tr></thead>
           <tbody>{versionHistory.map(version=><tr key={version.id}>
             <td>{version.version}{activeHistoryVersionId===version.id?" (active)":""}</td>
-            <td>{version.status}</td><td>{version.importMode}</td><td>{version.rowCount??"Pending"}</td><td>{new Date(version.createdAt).toLocaleDateString(presentation?.locale??'en-US',presentation?{timeZone:presentation.timezone}:undefined)}</td>
+            <td>{version.status}</td><td>{versionSourceLabel(version)}</td><td>{version.importMode}</td><td>{version.rowCount?.toLocaleString()??(typeof version.importSummary?.inputRows==='number'?`${version.importSummary.inputRows.toLocaleString()} submitted · processing`:'Pending')}</td><td>{versionChangeLabel(version)}</td><td>{new Date(version.createdAt).toLocaleString(presentation?.locale??'en-US',presentation?{timeZone:presentation.timezone}:undefined)}</td>
           </tr>)}</tbody></table></div>:<p>No versions recorded yet.</p>}
         {versionHistory.some(version=>version.status==="READY")?<div style={{display:"flex",gap:8,alignItems:"center",flexWrap:"wrap",marginTop:12}}>
           <label>Verified version
@@ -699,7 +711,7 @@ export default function DashboardStudioPage() {
           <button type="button" onClick={restoreVersion} disabled={!canUpload||rollbackBusy||!rollbackTarget||rollbackTarget===activeHistoryVersionId}>{rollbackBusy?"Restoring…":"Restore version"}</button>
         </div>:null}
         {historyMessage?<p role="status">{historyMessage}</p>:null}
-      </details>
+      </section>
       <p>We check your data before using it to create a dashboard.</p>
       {datasetsLoading?<p role="status">Loading datasets…</p>:null}
       {datasetError?<div role="alert"><p>{datasetError} Previously loaded datasets have not been deleted.</p><button type="button" onClick={()=>setDatasetPoll(value=>value+1)} disabled={datasetsLoading}>Retry loading datasets</button></div>:null}
