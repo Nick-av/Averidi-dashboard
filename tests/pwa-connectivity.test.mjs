@@ -10,7 +10,7 @@ test("PWA distinguishes offline devices from an unavailable hosted service",()=>
  assert.match(connectivity,/window\.addEventListener\("offline"/);
  assert.match(connectivity,/window\.addEventListener\("online"/);
  assert.match(connectivity,/navigator\.onLine/);
- assert.match(connectivity,/\/dashboard\/app\/api\/health/);
+ assert.match(connectivity,/api\\/health\\/ready/);
  assert.match(connectivity,/credentials:"omit"/);
  assert.match(connectivity,/cache:"no-store"/);
  assert.match(connectivity,/response\.ok\?"connected":"unavailable"/);
