@@ -62,11 +62,12 @@ export async function decryptFile(source,target,keyBytes){
  fail(raw?.version===1&&/^[a-f0-9]{24}$/.test(raw.nonce)&&/^[a-f0-9]{32}$/.test(raw.tag)&&/^[a-f0-9]{64}$/.test(raw.sha256)&&/^[a-f0-9]{64}$/.test(raw.encryptedSha256)&&/^\d+$/.test(raw.size)&&/^\d+$/.test(raw.encryptedBytes),'DATABASE_BACKUP_CORRUPT');
  const info=await lstat(source);fail(info.isFile()&&!info.isSymbolicLink()&&(info.mode&0o077)===0&&String(info.size)===raw.encryptedBytes&&await realpath(source)===source,'DATABASE_BACKUP_CORRUPT');
  const decipher=createDecipheriv('aes-256-gcm',keyBytes,Buffer.from(raw.nonce,'hex'));decipher.setAAD(aad);decipher.setAuthTag(Buffer.from(raw.tag,'hex'));
- const digest=createHash('sha256');let size=0;
+ const digest=createHash('sha256'),encryptedDigest=createHash('sha256');let size=0;
+ const encryptedMeter=new Transform({transform(chunk,encoding,callback){encryptedDigest.update(chunk);callback(null,chunk);}});
  const meter=new Transform({transform(chunk,encoding,callback){size+=chunk.length;digest.update(chunk);callback(null,chunk);}});
- try{await pipeline(createReadStream(source),decipher,meter,createWriteStream(target,{flags:'wx',mode:0o600}));}
+ try{await pipeline(createReadStream(source),encryptedMeter,decipher,meter,createWriteStream(target,{flags:'wx',mode:0o600}));}
  catch{await rm(target,{force:true});throw Error('DATABASE_BACKUP_CORRUPT');}
- const output=await stat(target);fail(String(size)===raw.size&&String(output.size)===raw.size&&digest.digest('hex')===raw.sha256,'DATABASE_BACKUP_CORRUPT');
+ const output=await stat(target);fail(String(size)===raw.size&&String(output.size)===raw.size&&digest.digest('hex')===raw.sha256&&encryptedDigest.digest('hex')===raw.encryptedSha256,'DATABASE_BACKUP_CORRUPT');
  return {size:String(size),sha256:raw.sha256};
 }
 function command(name){return process.env.DASHBOARD_PG_BIN?path.join(process.env.DASHBOARD_PG_BIN,name):name;}
@@ -129,7 +130,9 @@ async function backup(){
    await renew();
   });
   fail(!!database,'DATABASE_BACKUP_FAILED');
-  const manifest={version:1,status:'COMPLETE',createdAt:createdAt.toISOString(),database:{file:'database.dump.enc',...database},storage:{directory:'storage',...storageResult},retentionDays:retention};
+  const rpoMinutes=Number(process.env.DASHBOARD_BACKUP_RPO_MINUTES??1440),rtoMinutes=Number(process.env.DASHBOARD_BACKUP_RTO_MINUTES??240);
+  fail(Number.isInteger(rpoMinutes)&&rpoMinutes>=1&&rpoMinutes<=10080&&Number.isInteger(rtoMinutes)&&rtoMinutes>=1&&rtoMinutes<=10080,'BACKUP_OBJECTIVES_INVALID');
+  const manifest={version:1,status:'COMPLETE',createdAt:createdAt.toISOString(),objectives:{rpoMinutes,rtoMinutes},database:{file:'database.dump.enc',...database},storage:{directory:'storage',...storageResult},retentionDays:retention};
   await writePrivate(path.join(folder,'manifest.json'),Buffer.from(JSON.stringify(manifest,null,2)+'\n'));
   complete=true;
   const pruned=await prune(rootDir,retention);
@@ -137,7 +140,7 @@ async function backup(){
  }finally{if(!complete)await rm(folder,{recursive:true,force:true});}
 }
 async function restore(folder){
- fail(process.env.DASHBOARD_WORKER_ENABLED==='false','BACKUP_RESTORE_REQUIRES_WORKER_DISABLED');
+ fail(process.env.DASHBOARD_WORKER_ENABLED==='false','BACKUP_RESTORE_REQUIRES_WORKER_DISABLED');checkPgTools();
  const directory=await privateDirectory(path.resolve(folder));
  const manifest=JSON.parse(await readFile(path.join(directory,'manifest.json'),'utf8'));
  fail(manifest?.version===1&&manifest.status==='COMPLETE'&&manifest.database?.file==='database.dump.enc'&&manifest.storage?.directory==='storage','BACKUP_MANIFEST_INVALID');
