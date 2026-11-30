@@ -39,6 +39,17 @@ export async function verifyPassword(password:string,stored:string){
 export const tokenHash=(value:string)=>createHash('sha256').update(value).digest('hex');
 export const newToken=()=>randomBytes(32).toString('hex');
 
+/** Accept only the internal invitation route and its well-formed token as an auth return destination. */
+export function safeInvitationReturnPath(value:unknown):string|undefined{
+ if(typeof value!=='string'||value.length>512||!value.startsWith('/'))return undefined;
+ try{
+  const url=new URL(value,'https://averidi.invalid');
+  const entries=[...url.searchParams.entries()];
+  if(url.origin!=='https://averidi.invalid'||url.pathname!=='/dashboard/app/invitations/accept'||url.hash||url.username||url.password||entries.length!==1||entries[0][0]!=='token'||!/^[A-Za-z0-9_-]{43}$/.test(entries[0][1]))return undefined;
+  return url.pathname+'?token='+encodeURIComponent(entries[0][1]);
+ }catch{return undefined;}
+}
+
 export async function rateLimit(request:Request,action:string,identifier:string,max=8){
  // Only trust a client address supplied by an explicitly configured, exclusive ingress.
  const network=dashboardRateLimitNetwork(request,dashboardRateLimitSettings());
@@ -61,10 +72,12 @@ export async function rateLimit(request:Request,action:string,identifier:string,
 export const developmentEmailConsole=()=>process.env.DASHBOARD_DEVELOPMENT_EMAIL_CONSOLE==='true'&&/\/dashboard_dev\?/.test(process.env.DASHBOARD_DATABASE_URL??'');
 export const credentialEmailConfigured=()=>developmentEmailConsole()||Boolean(process.env.DASHBOARD_EMAIL_API_KEY&&process.env.DASHBOARD_EMAIL_FROM&&process.env.DASHBOARD_PUBLIC_URL);
 
-export async function sendCredentialEmail(request:Request,to:string,kind:'verify'|'reset',token:string){
+export async function sendCredentialEmail(request:Request,to:string,kind:'verify'|'reset',token:string,next?:unknown){
+ const returnTo=kind==='verify'?safeInvitationReturnPath(next):undefined;
  if(developmentEmailConsole()){
   const url=new URL('/dashboard/app/'+(kind==='verify'?'verify':'reset-password'),dashboardPublicOrigin(request));
   url.searchParams.set('token',token);
+  if(returnTo)url.searchParams.set('next',returnTo);
   console.log(`\n[Averidi development] ${kind==='verify'?'Verify account':'Reset password'} for ${to}:\n${url.toString()}\n`);
   return;
  }
@@ -79,6 +92,7 @@ export async function sendCredentialEmail(request:Request,to:string,kind:'verify
  if(canonical.origin!==origin)throw Error('EMAIL_ORIGIN_MISMATCH');
  const url=new URL('/dashboard/app/'+(kind==='verify'?'verify':'reset-password'),origin);
  url.searchParams.set('token',token);
+ if(returnTo)url.searchParams.set('next',returnTo);
  const subject=kind==='verify'?'Verify your Averidi Dashboard account':'Reset your Averidi Dashboard password';
  const result=await fetch('https://api.resend.com/emails',{method:'POST',headers:{Authorization:'Bearer '+apiKey,'Content-Type':'application/json'},body:JSON.stringify({from,to:[to],subject,text:subject+'\n\n'+url.toString()}),signal:AbortSignal.timeout(10000)});
  if(!result.ok)throw Error('EMAIL_DELIVERY_FAILED');
