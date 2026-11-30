@@ -6,6 +6,11 @@ import { startManagedService } from "../service-supervisor.mjs";
 const cwd = process.cwd();
 const env = { PATH: process.env.PATH ?? "", SYSTEMROOT: process.env.SYSTEMROOT ?? "" };
 
+function assertStopped(result) {
+  if (process.platform === "win32") assert.equal(result.signal, "SIGTERM");
+  else assert.equal(result.code, 0);
+}
+
 function serviceOptions(args, overrides = {}) {
   return {
     name: "test-server", command: process.execPath, args, cwd, env,
@@ -25,7 +30,7 @@ test("starts a child, waits for loopback readiness and stops it", async () => {
   assert.equal(handle.name, "test-server");
   assert.ok(Number.isInteger(handle.pid));
   await handle.stop();
-  assert.equal((await handle.exited).code, 0);
+  assertStopped(await handle.exited);
 });
 
 test("rejects health checks that could contact a non-local host", async () => {
@@ -68,7 +73,7 @@ test("stops a ready service when its lifetime signal is aborted", async () => {
     healthUrl: "http://127.0.0.1:39174/health"
   }), { signal: controller.signal });
   controller.abort();
-  assert.equal((await handle.exited).code, 0);
+  assertStopped(await handle.exited);
 });
 
 test("rejects runtime environment injection variables", async () => {
