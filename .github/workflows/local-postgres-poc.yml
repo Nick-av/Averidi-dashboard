@@ -67,7 +67,7 @@ jobs:
         run: |
           $ErrorActionPreference = "Stop"
           $username = "averidi-pg-poc"
-          $password = [guid]::NewGuid().ToString("N") + "Aa1!"
+          $password = [guid]::NewGuid().ToString("N").Substring(0, 10) + "Aa1!"
           $securePassword = ConvertTo-SecureString $password -AsPlainText -Force
           $credential = [System.Management.Automation.PSCredential]::new($username, $securePassword)
           $logDirectory = Join-Path $env:RUNNER_TEMP "averidi-local-postgres-poc"
