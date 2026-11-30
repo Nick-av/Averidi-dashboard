@@ -1,6 +1,4 @@
 import {spawn,spawnSync} from 'node:child_process';
-import * as backupModule from '../src/features/storage/backup.ts';
-const {createStorageBackup}=backupModule.default??backupModule;
 import {createCipheriv,createDecipheriv,createHash,randomBytes,randomUUID} from 'node:crypto';
 import {createReadStream,createWriteStream} from 'node:fs';
 import {mkdir,lstat,realpath,readdir,rm,stat,open,readFile} from 'node:fs/promises';
@@ -108,6 +106,8 @@ export async function prune(rootDir,days,now=new Date()){
 }
 async function backup(){
  fail(process.env.DASHBOARD_WORKER_ENABLED==='false','BACKUP_REQUIRES_WORKER_DISABLED');
+ const backupModule=await import('../src/features/storage/backup.ts');
+ const {createStorageBackup}=backupModule.default??backupModule;
  const rootDir=await privateDirectory(process.env.DASHBOARD_BACKUP_ROOT??'',true);
  await ensureSeparateRoots(rootDir);
  const retention=parseRetention(process.env.DASHBOARD_BACKUP_RETENTION_DAYS);
