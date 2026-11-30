@@ -10,10 +10,9 @@ import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 
 const root=fileURLToPath(new URL('../',import.meta.url));
-const magic=Buffer.from('DDB1');
+process.umask(0o077);
 const aad=Buffer.from('averidi-dashboard-database-backup-v1');
 const idPattern=/^dashboard-backup-\d{8}T\d{6}Z-[0-9a-f-]{36}$/;
-const sha=value=>createHash('sha256').update(value).digest('hex');
 const secret=value=>{if(!/^[a-fA-F0-9]{64}$/.test(value??''))throw Error('DATABASE_BACKUP_KEY_REQUIRED');return Buffer.from(value,'hex');};
 const fail=(condition,code)=>{if(!condition)throw Error(code);};
 function parsePgUrl(value){
