@@ -9,6 +9,12 @@ import {readDashboardObject,dashboardWorkspaceArtifactKey} from '../../../../../
 import {requireAnalysisAccess} from '../../../../../../../features/analysis/service';
 import {workerHeaders as headers,workerHttpError} from '../../../../../../../worker/http';
 type Context={params:Promise<{workspaceId:string;exportId:string}>};
+function reportDownloadDisposition(name:string,extension:string){
+ const filename=(name.replace(/[\u0000-\u001f\u007f"\\/]/g,'_').trim().slice(0,120)||'dashboard-report')+'.'+extension;
+ const fallback=filename.normalize('NFKD').replace(/[\u0300-\u036f]/g,'').replace(/[^A-Za-z0-9._-]+/g,'-').replace(/^-+|-+$/g,'').slice(0,120)||'dashboard-report.'+extension;
+ const encoded=encodeURIComponent(filename).replace(/[!'()*]/g,char=>'%'+char.charCodeAt(0).toString(16).toUpperCase());
+ return "attachment; filename=\"" + fallback + "\"; filename*=UTF-8''" + encoded;
+}
 export async function GET(request:Request,context:Context){
  const permissionDenied=await enforceWorkspacePermission(request,context,'reports.export');if(permissionDenied)return permissionDenied;
 
@@ -18,6 +24,6 @@ export async function GET(request:Request,context:Context){
  if(artifact.storageKey!==dashboardWorkspaceArtifactKey('reports',workspaceId,exportId))throw Error('REPORT_UNAVAILABLE');const bytes=await readDashboardObject(artifact.storageKey);if(BigInt(bytes.length)!==artifact.fileSize||createHash('sha256').update(bytes).digest('hex')!==artifact.checksum)throw Error('REPORT_UNAVAILABLE');
  await assertReportView(actor,workspaceId,report.viewId);await assertReportView(actor,workspaceId,artifact.sourceViewId);
  const parsed=reportFormatSchema.safeParse(artifact.format);if(!parsed.success)throw Error('REPORT_UNAVAILABLE');const descriptor=REPORT_TYPES[parsed.data];
- return new Response(new Uint8Array(bytes),{headers:{...headers,'Content-Type':descriptor.mime,'Content-Disposition':'attachment; filename="dashboard-report.'+descriptor.extension+'"','Content-Length':String(bytes.length),'X-Content-Type-Options':'nosniff'}});
+ return new Response(new Uint8Array(bytes),{headers:{...headers,'Content-Type':descriptor.mime,'Content-Disposition':reportDownloadDisposition(report.name,descriptor.extension),'Content-Length':String(bytes.length),'X-Content-Type-Options':'nosniff'}});
  }catch(error){return workerHttpError(error);}
 }
