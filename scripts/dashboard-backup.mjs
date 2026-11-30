@@ -68,7 +68,8 @@ export async function decryptFile(source,target,keyBytes){
  const meter=new Transform({transform(chunk,encoding,callback){size+=chunk.length;digest.update(chunk);callback(null,chunk);}});
  try{await pipeline(createReadStream(source),encryptedMeter,decipher,meter,createWriteStream(target,{flags:'wx',mode:0o600}));}
  catch{await rm(target,{force:true});throw Error('DATABASE_BACKUP_CORRUPT');}
- const output=await stat(target);fail(String(size)===raw.size&&String(output.size)===raw.size&&digest.digest('hex')===raw.sha256&&encryptedDigest.digest('hex')===raw.encryptedSha256,'DATABASE_BACKUP_CORRUPT');
+ const output=await stat(target);
+ if(String(size)!==raw.size||String(output.size)!==raw.size||digest.digest('hex')!==raw.sha256||encryptedDigest.digest('hex')!==raw.encryptedSha256){await rm(target,{force:true});throw Error('DATABASE_BACKUP_CORRUPT');}
  return {size:String(size),sha256:raw.sha256};
 }
 function command(name){return process.env.DASHBOARD_PG_BIN?path.join(process.env.DASHBOARD_PG_BIN,name):name;}
