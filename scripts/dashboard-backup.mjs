@@ -15,15 +15,16 @@ const fail=(condition,code)=>{if(!condition)throw Error(code);};
 function parsePgUrl(value){
  let url;try{url=new URL(value);}catch{throw Error('DATABASE_BACKUP_URL_INVALID');}
  fail(['postgres:','postgresql:'].includes(url.protocol)&&url.hostname&&url.username&&url.password&&/^\/[A-Za-z0-9_-]{1,63}$/.test(url.pathname)&&!url.hash,'DATABASE_BACKUP_URL_INVALID');
- const allowed=new Set(['schema','sslmode','sslrootcert','sslcert','sslkey','connect_timeout','application_name']);
+ const allowed=new Set(['schema','sslmode','sslrootcert','sslcert','sslkey','connect_timeout','application_name','connection_limit','pool_timeout','pgbouncer','socket_timeout','statement_cache_size']);
  for(const key of url.searchParams.keys())fail(allowed.has(key),'DATABASE_BACKUP_URL_INVALID');
- const schema=url.searchParams.get('schema');fail(!schema||schema==='public','DATABASE_BACKUP_URL_INVALID');
+ const schemas=url.searchParams.getAll('schema'),schema=schemas[0];fail(schemas.length<=1&&(!schema||schema==='public'),'DATABASE_BACKUP_URL_INVALID');
  const sslmode=url.searchParams.get('sslmode')??'prefer';fail(['disable','allow','prefer','require','verify-ca','verify-full'].includes(sslmode),'DATABASE_BACKUP_URL_INVALID');
  return url;
 }
 export function databaseEnvironment(value,base=process.env){
  const url=parsePgUrl(value),env={...base,PGHOST:url.hostname.replace(/^\[|\]$/g,''),PGPORT:url.port||'5432',PGUSER:decodeURIComponent(url.username),PGPASSWORD:decodeURIComponent(url.password),PGDATABASE:decodeURIComponent(url.pathname.slice(1)),PGSSLMODE:url.searchParams.get('sslmode')??'prefer'};
- for(const key of ['sslrootcert','sslcert','sslkey','connect_timeout','application_name'])if(url.searchParams.has(key))env['PG'+key.toUpperCase()]=url.searchParams.get(key);
+ for(const key of ['sslrootcert','sslcert','sslkey','connect_timeout'])if(url.searchParams.has(key))env['PG'+key.toUpperCase()]=url.searchParams.get(key);
+ if(url.searchParams.has('application_name'))env.PGAPPNAME=url.searchParams.get('application_name');
  return {env,identity:{host:url.hostname,port:url.port||'5432',database:decodeURIComponent(url.pathname.slice(1)),user:decodeURIComponent(url.username)}};
 }
 export function backupRetentionCandidates(entries,now,days){
