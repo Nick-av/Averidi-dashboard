@@ -19,7 +19,7 @@ test('POC is isolated from the production application dependency manifest', () =
 test('renderer uses a private secure application protocol', () => {
   assert.match(main, /registerSchemesAsPrivileged/);
   assert.match(main, /protocol\.handle\('averidi-poc'/);
-  assert.match(main, /url\.hostname !== 'app'/);
+  assert.match(main, /target\.hostname !== APP_HOST/);
   assert.match(main, /cache-control': 'no-store'/);
 });
 
@@ -30,6 +30,8 @@ test('renderer security settings stay locked down', () => {
   assert.match(main, /webSecurity: true/);
   assert.match(main, /setWindowOpenHandler\(\(\) => \(\{ action: 'deny' \}\)\)/);
   assert.match(main, /will-navigate/);
+  assert.match(main, /setPermissionRequestHandler/);
+  assert.match(main, /setPermissionCheckHandler/);
 });
 
 test('proof of concept explicitly disclaims database and offline application functionality', () => {
