@@ -27,7 +27,8 @@ test("only public immutable Next.js static assets are eligible for caching", () 
 
 test("navigation responses are never cached and offline fallback is generic", () => {
   assert.match(worker, /return await fetch\(request\)/);
-  assert.doesNotMatch(worker, /cache\.put\(request\.url,\s*response\.clone\(\)\)[\s\S]*?isDashboardNavigation/);
+  const navigationHandler = worker.slice(worker.indexOf("if (isDashboardNavigation"), worker.indexOf("if (!isAllowlistedStaticAsset"));
+  assert.doesNotMatch(navigationHandler, /cache\.put/);
   assert.match(worker, /cache\.match\(OFFLINE_URL\)/);
   assert.match(offline, /needs a connection to load your account and workspace data/i);
   assert.match(offline, /No changes or background operations have been saved or queued/i);
