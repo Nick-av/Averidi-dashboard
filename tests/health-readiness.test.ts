@@ -1,6 +1,7 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {checkDashboardReadiness} from "../src/server/health-readiness";
+import {GET as healthGET} from "../src/app/api/health/route";
 
 const base={DASHBOARD_RELEASE_MODE:"OFF",DASHBOARD_STORAGE_BACKEND:"local",DASHBOARD_STORAGE_ROOT:"./.local/dashboard-storage",DASHBOARD_WORKER_ENABLED:"false"};
 test("readiness checks standalone dependencies without enabling customer release",async()=>{
@@ -30,4 +31,11 @@ test("invalid storage or release configuration fails closed",async()=>{
 test("billing configuration fails readiness when explicitly enabled without dedicated credentials",async()=>{
  const result=await checkDashboardReadiness({...base,DASHBOARD_BILLING_ENABLED:"true"},{database:async()=>1,worker:async()=>1});
  assert.equal(result.ready,false);assert.equal(result.checks.billing,false);
+});
+
+test("liveness endpoint reports only process availability and does not expose dependency readiness",async()=>{
+ const response=healthGET();
+ assert.equal(response.status,200);
+ assert.equal(response.headers.get("Cache-Control"),"no-store");
+ assert.deepEqual(await response.json(),{product:"averidi-dashboard",status:"ok",live:true});
 });
