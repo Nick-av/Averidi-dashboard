@@ -106,7 +106,7 @@ try {
   assert.ok(nativeFeatures.utc_timestamp instanceof Date || typeof nativeFeatures.utc_timestamp === "string");
 
   await prisma.$transaction(async transaction => {
-    await transaction.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended('averidi-local-db-poc', 0))`;
+    await transaction.$queryRaw`SELECT 1 FROM pg_advisory_xact_lock(hashtextextended('averidi-local-db-poc', 0))`;
     await transaction.$queryRaw`
       SELECT "id"
       FROM "DashboardJob"
@@ -132,7 +132,13 @@ try {
     probes: ["complete Prisma migration history", "Prisma Client reads", "PostgreSQL arrays", "JSONB", "native enums", "numeric and UTC timestamp expressions", "advisory transaction locks", "FOR UPDATE SKIP LOCKED", "loopback-only listener"]
   }, null, 2));
 } finally {
-  if (prisma) await prisma.$disconnect();
-  if (postgresStarted) await postgres.stop();
-  await rm(dataDirectory, { recursive: true, force: true });
+  try {
+    if (prisma) await prisma.$disconnect();
+  } finally {
+    try {
+      if (postgresStarted) await postgres.stop();
+    } finally {
+      await rm(dataDirectory, { recursive: true, force: true });
+    }
+  }
 }
