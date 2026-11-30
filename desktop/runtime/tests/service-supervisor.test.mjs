@@ -55,3 +55,18 @@ test("fails promptly when a service exits before becoming ready", async () => {
     healthUrl: "http://127.0.0.1:1/health"
   })), /DESKTOP_RUNTIME_SERVICE_EXITED_BEFORE_READY/);
 });
+
+test("stops a ready service when its lifetime signal is aborted", async () => {
+  const controller = new AbortController();
+  const script = [
+    "const http=require('node:http');",
+    "const server=http.createServer((_req,res)=>{res.writeHead(200);res.end('ok');});",
+    "server.listen(39174,'127.0.0.1');",
+    "process.on('SIGTERM',()=>server.close(()=>process.exit(0)));"
+  ].join("");
+  const handle = await startManagedService(serviceOptions(["-e", script], {
+    healthUrl: "http://127.0.0.1:39174/health"
+  }), { signal: controller.signal });
+  controller.abort();
+  assert.equal((await handle.exited).code, 0);
+});
