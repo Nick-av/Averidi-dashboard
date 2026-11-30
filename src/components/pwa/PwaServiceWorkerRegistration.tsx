@@ -10,7 +10,6 @@ export default function PwaServiceWorkerRegistration() {
   useEffect(() => {
     if (process.env.NODE_ENV !== "production" || !("serviceWorker" in navigator)) return;
 
-    let active = true;
     void navigator.serviceWorker
       .register("/dashboard/app/sw.js", {
         scope: "/dashboard/app/",
@@ -20,10 +19,6 @@ export default function PwaServiceWorkerRegistration() {
         // The hosted app remains fully usable without service-worker support.
       });
 
-    return () => {
-      active = false;
-      void active;
-    };
   }, []);
 
   return null;
