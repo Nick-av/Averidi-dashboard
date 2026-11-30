@@ -17,7 +17,7 @@ export default function AcceptWorkspaceInvitationPage(){
  return <main style={{maxWidth:560,margin:"64px auto",padding:24,fontFamily:"system-ui"}}><h1>Join an Averidi workspace</h1>
   {status==="loading"?<p role="status">Checking invitation…</p>:null}
   {status==="ready"?<><p>This secure invitation is for a workspace on Averidi. Sign in with the verified email address that received the invitation, then accept it.</p><button type="button" disabled={busy} onClick={()=>void accept()}>{busy?"Accepting…":"Accept invitation"}</button></>:null}
-  {status==="login"?<><p>Sign in or create an Averidi account using the email address that received this invitation. After signing in, return to this invitation link.</p><p><Link href={loginHref}>Sign in to continue</Link> · <Link href={signupHref}>Create account</Link></p></>:null}
+  {status==="login"?<><p>Sign in or create an Averidi account using the email address that received this invitation. After signing in, Averidi will return you to this invitation automatically.</p><p><Link href={loginHref}>Sign in to continue</Link> · <Link href={signupHref}>Create account</Link></p></>:null}
   {status==="mismatch"?<p role="alert">This invitation was sent to a different email address. Sign in with the verified account that received the invitation.</p>:null}
   {status==="invalid"?<p role="alert">This invitation is invalid, expired, already used or has been revoked. Ask the workspace owner to send a new invitation.</p>:null}
   {status==="error"?<p role="alert">We could not accept this invitation because of a connection problem. Try again.</p>:null}
