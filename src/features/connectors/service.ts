@@ -9,13 +9,28 @@ import {sealDashboardCredential,openDashboardCredential} from '../data-sources/c
 import {connectorProviders,assertProviderConfigured,connectorCreateSchema,connectorConfiguration,apiCredentialSchema,credentialSchema,type ConnectorCredential,type ConnectorProvider} from './contracts';
 import {connectorScopes,connectorAuthorizationURL,verifyConnectorCallback,exchangeConnectorToken,revokeConnectorToken} from './oauth';
 import {connectorTransport,type ConnectorTransport,assertConnectorURL,connectorRequest,records} from './http';
-import {enqueueActorDashboardJob} from '../../worker/queue';
+import {enqueueActorDashboardJob,scheduleDashboardJob} from '../../worker/queue';
 async function editor(actor:VerifiedDashboardActor,workspaceId:string){
  if(!await requireWorkspaceRole(actor,workspaceId,'EDITOR'))throw Error('FORBIDDEN');
  await assertCustomPermission(actor,workspaceId,'connectors.manage');
  if(!await requireDashboardEntitlement(actor,workspaceId))throw Error('SUBSCRIPTION_REQUIRED');
 }
 async function connection(workspaceId:string,id:string){const found=await dashboardDb.dashboardConnectorConfiguration.findFirst({where:{id,workspaceId},include:{source:true}});if(!found)throw Error('CONNECTOR_NOT_FOUND');return found;}
+async function ensureGoogleSheetsRefreshSchedule(workspaceId:string,id:string){
+ const found=await connection(workspaceId,id);
+ if(found.provider!=='GOOGLE_SHEETS'||!found.enabled)throw Error('CONNECTOR_DISCONNECTED');
+ const dataset=await dashboardDb.dashboardDataset.findFirst({where:{workspaceId,sourceId:found.sourceId,status:{not:'ARCHIVED'}}});
+ if(!dataset)throw Error('DATASET_UNAVAILABLE');
+ const intervalSeconds=found.refreshIntervalSeconds??3600;
+ const payload={sourceId:found.sourceId,datasetId:dataset.id};
+ if(found.refreshScheduleId){
+  const changed=await dashboardDb.dashboardJobSchedule.updateMany({where:{id:found.refreshScheduleId,workspaceId},data:{kind:'SOURCE_REFRESH',payload,intervalSeconds,nextRunAt:new Date(),enabled:true,lastErrorCode:null}});
+  if(changed.count===1)return found.refreshScheduleId;
+ }
+ const schedule=await scheduleDashboardJob(workspaceId,'SOURCE_REFRESH',payload,intervalSeconds,new Date());
+ await dashboardDb.dashboardConnectorConfiguration.update({where:{id},data:{refreshScheduleId:schedule.id}});
+ return schedule.id;
+}
 export function connectorRedirectURL(){
  const origin=new URL(process.env.DASHBOARD_PUBLIC_ORIGIN??'');
  if(origin.protocol!=='https:'||origin.username||origin.password||origin.search||origin.hash||origin.pathname!=='/')throw Error('CONNECTOR_NOT_CONFIGURED');
@@ -49,6 +64,7 @@ export async function beginConnectorAuthorization(actor:VerifiedDashboardActor,w
  const url=connectorAuthorizationURL(provider,config,state,connectorRedirectURL(),verifier);
  await dashboardDb.$transaction(async tx=>{await setAuditActor(tx,actor,'APPLICATION');
   await lock(tx,id,workspaceId);
+  if(found.refreshScheduleId)await tx.dashboardJobSchedule.updateMany({where:{id:found.refreshScheduleId,workspaceId},data:{enabled:false}});
   await tx.dashboardConnectorOAuthAttempt.updateMany({where:{connectorId:id,consumedAt:null},data:{consumedAt:new Date()}});
   const attemptId=createHash('sha256').update(state).digest('hex');
   await tx.$executeRaw`UPDATE "DashboardConnectorConfiguration" SET "oauthAttemptId"=${attemptId} WHERE id=${id}`;
@@ -77,7 +93,9 @@ export async function completeConnectorAuthorization(actor:VerifiedDashboardActo
   await saveConnectorCredential(tx,workspaceId,found.sourceId,id,credential);
   await tx.dashboardConnectorConfiguration.update({where:{id},data:{enabled:true,oauthAttemptId:null,refreshNotBefore:null}});
   await tx.dashboardDataSource.update({where:{id:found.sourceId},data:{status:'CONNECTED',lastCheckedAt:new Date(),lastErrorCode:null}});
- });return {connected:true,connectorId:id};
+ });
+ if(provider==='GOOGLE_SHEETS')await ensureGoogleSheetsRefreshSchedule(workspaceId,id);
+ return {connected:true,connectorId:id};
 }
 export async function setConnectorApiCredential(actor:VerifiedDashboardActor,workspaceId:string,id:string,input:unknown,transport:ConnectorTransport=connectorTransport){
  await editor(actor,workspaceId);const found=await connection(workspaceId,id);if(found.provider!=='WOOCOMMERCE')throw Error('CONNECTOR_API_AUTH_UNSUPPORTED');assertProviderConfigured('WOOCOMMERCE');
@@ -98,6 +116,22 @@ export async function usableConnectorCredential(workspaceId:string,id:string,tra
   if(credential.expiresAt!==undefined&&credential.expiresAt<Date.now()+60000){credential=await exchangeConnectorToken(provider,connectorConfiguration(provider,found.configuration),{credential},transport,signal);await saveConnectorCredential(tx,workspaceId,found.sourceId,id,credential);}
   return {connector:found,credential};
  },{timeout:25000,maxWait:5000});
+}
+export async function setGoogleSheetsRefreshFrequency(actor:VerifiedDashboardActor,workspaceId:string,id:string,input:unknown){
+ await editor(actor,workspaceId);
+ if(!input||typeof input!=='object'||!('intervalSeconds' in input))throw Error('INVALID_REFRESH_INTERVAL');
+ const intervalSeconds=(input as {intervalSeconds?:unknown}).intervalSeconds;
+ if(typeof intervalSeconds!=='number'||![900,1800,3600,21600,86400].includes(intervalSeconds))throw Error('INVALID_REFRESH_INTERVAL');
+ const found=await connection(workspaceId,id);
+ if(found.provider!=='GOOGLE_SHEETS')throw Error('CONNECTOR_REFRESH_SCHEDULE_UNSUPPORTED');
+ if(!found.enabled)throw Error('CONNECTOR_DISCONNECTED');
+ if(!found.refreshScheduleId)await ensureGoogleSheetsRefreshSchedule(workspaceId,id);
+ const current=await connection(workspaceId,id);
+ if(!current.refreshScheduleId)throw Error('SCHEDULE_UNAVAILABLE');
+ const changed=await dashboardDb.dashboardJobSchedule.updateMany({where:{id:current.refreshScheduleId,workspaceId},data:{intervalSeconds,nextRunAt:new Date(Date.now()+intervalSeconds*1000),enabled:true,lastErrorCode:null}});
+ if(changed.count!==1)throw Error('SCHEDULE_UNAVAILABLE');
+ await dashboardDb.dashboardConnectorConfiguration.update({where:{id},data:{refreshIntervalSeconds:intervalSeconds}});
+ return {intervalSeconds,nextRunAt:new Date(Date.now()+intervalSeconds*1000)};
 }
 export async function queueConnectorRefresh(actor:VerifiedDashboardActor,workspaceId:string,id:string,key:string){
  await editor(actor,workspaceId);const found=await connection(workspaceId,id);assertProviderConfigured(found.provider as ConnectorProvider);if(!found.enabled)throw Error('CONNECTOR_DISCONNECTED');
