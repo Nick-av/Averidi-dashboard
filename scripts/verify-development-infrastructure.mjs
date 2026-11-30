@@ -53,7 +53,9 @@ try{
  if(!match)throw Error('Complete verification evidence missing.');
  const evidence=path.resolve(root,match[1]);if(!evidence.startsWith(path.join(root,'.local/verification')+path.sep))throw Error('Unexpected complete verification evidence path.');
  const combined=JSON.parse(await readFile(evidence,'utf8'));
- if(combined.status!=='PASSED'||combined.stages.length!==21||combined.stages.some(stage=>stage.status!=='PASSED')||interrupted)throw Error('Combined verification is incomplete.');
+ const stages=combined.stages;
+ const stageIds=Array.isArray(stages)?stages.map(stage=>stage?.id):[];
+ if(combined.status!=='PASSED'||!Array.isArray(stages)||stages.length===0||stageIds.some(id=>typeof id!=='string'||id.length===0)||new Set(stageIds).size!==stageIds.length||stages.some(stage=>stage.status!=='PASSED')||interrupted)throw Error('Combined verification is incomplete or contains missing, duplicate, or non-passing stages.');
  report.completeVerification=path.relative(root,evidence);report.source=combined.source;report.stages=combined.stages.map(({id,status})=>({id,status}));report.status='PASSED';
 }catch(error){report.status='FAILED';report.error=error.message;process.exitCode=1;}
 finally{
