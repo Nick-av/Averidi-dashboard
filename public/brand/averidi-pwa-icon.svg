@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
   <title>Averidi Dashboard</title>
-  <rect width="512" height="512" rx="112" fill="#174f76"/>
+  <rect width="512" height="512" fill="#174f76"/>
   <path d="M256 92 88 420h82l86-174 86 174h82L256 92Z" fill="#fff"/>
   <path d="M184 310h144l-36-68h-72l-36 68Z" fill="#9bd4ee"/>
 </svg>
