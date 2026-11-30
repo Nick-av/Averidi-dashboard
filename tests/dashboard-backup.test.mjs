@@ -36,6 +36,7 @@ test('database backups encrypt, authenticate and restore large-stream content wi
   await writeFile(source,original,{mode:0o600});
   const details=await encryptFile(source,encrypted,key);
   assert.equal(details.size,String(original.length));
+  assert.equal((await readFile(encrypted)).includes(Buffer.from('dashboard database recovery fixture:')),false);
   assert.equal((await stat(encrypted)).mode&0o077,0);
   assert.equal((await stat(encrypted+'.meta')).mode&0o077,0);
   await decryptFile(encrypted,restored,key);
