@@ -25,7 +25,7 @@ test("a waiting update is activated only after the user chooses Update now", () 
   assert.match(registration, /waiting\.postMessage\(\{ type: "AVERIDI_SKIP_WAITING" \}\)/);
   assert.match(registration, /Update now/);
   assert.match(registration, /Later/);
-  assert.match(registration, /window\\.confirm\\(/);
+  assert.ok(registration.includes("window.confirm("));
   assert.match(registration, /updateActivated/);
   assert.match(registration, /Reload now/);
   assert.match(registration, /reloadAfterControllerChange\.current = true/);
