@@ -131,6 +131,8 @@ async function backup(){
  fail(runtime.identity.host===source.identity.host&&runtime.identity.port===source.identity.port&&runtime.identity.database===source.identity.database&&runtime.identity.user!==source.identity.user,'DATABASE_BACKUP_IDENTITY_MISMATCH');
  const keyBytes=secret(process.env.DASHBOARD_DATABASE_BACKUP_KEY);
  secret(process.env.DASHBOARD_STORAGE_BACKUP_KEY);
+ const rpoMinutes=Number(process.env.DASHBOARD_BACKUP_RPO_MINUTES??1440),rtoMinutes=Number(process.env.DASHBOARD_BACKUP_RTO_MINUTES??240);
+ fail(Number.isInteger(rpoMinutes)&&rpoMinutes>=1&&rpoMinutes<=10080&&Number.isInteger(rtoMinutes)&&rtoMinutes>=1&&rtoMinutes<=10080,'BACKUP_OBJECTIVES_INVALID');
  checkPgTools();
  const createdAt=new Date(),name='dashboard-backup-'+createdAt.toISOString().replace(/[-:]/g,'').replace(/\.\d{3}Z$/,'Z')+'-'+randomUUID();
  const folder=path.join(rootDir,name);await mkdir(folder,{mode:0o700});
@@ -145,8 +147,6 @@ async function backup(){
    await renew();
   });
   fail(!!database,'DATABASE_BACKUP_FAILED');
-  const rpoMinutes=Number(process.env.DASHBOARD_BACKUP_RPO_MINUTES??1440),rtoMinutes=Number(process.env.DASHBOARD_BACKUP_RTO_MINUTES??240);
-  fail(Number.isInteger(rpoMinutes)&&rpoMinutes>=1&&rpoMinutes<=10080&&Number.isInteger(rtoMinutes)&&rtoMinutes>=1&&rtoMinutes<=10080,'BACKUP_OBJECTIVES_INVALID');
   const manifest={version:1,status:'COMPLETE',createdAt:createdAt.toISOString(),objectives:{rpoMinutes,rtoMinutes},database:{file:'database.dump.enc',...database},storage:{directory:'storage',...storageResult},retentionDays:retention};
   await writePrivate(path.join(folder,'manifest.json'),Buffer.from(JSON.stringify(manifest,null,2)+'\n'));
   complete=true;
