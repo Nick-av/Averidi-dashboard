@@ -25,7 +25,10 @@ try{
  if(version<170000||version>=180000)throw Error('DATABASE_RECOVERY_REQUIRES_POSTGRESQL_17');
  const storageRoot=path.join(folder,'source-storage'),backupRoot=path.join(folder,'backups'),recoveryRoot=path.join(folder,'recovery-storage');
  await mkdir(storageRoot,{recursive:true,mode:0o700});
+ process.env.DASHBOARD_STORAGE_BACKEND='local';process.env.DASHBOARD_STORAGE_ROOT=storageRoot;
  fixture=await db.$transaction(tx=>databaseDomainFixture(tx),{timeout:30000});
+ const storageModule=await import('../src/server/storage.ts');
+ for(const object of fixture.storageObjects)await storageModule.writeDashboardObject(object.key,object.bytes);
  const before=node(['--import','tsx','scripts/database-fingerprint.mjs'],{...baseEnv,DASHBOARD_DATABASE_URL:runtime.toString()});
  const backupEnv={
   ...process.env,
