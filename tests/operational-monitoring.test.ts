@@ -91,9 +91,11 @@ test('database monitoring detects failed uploads, calculations, authentication a
  const upload=await db.dashboardJob.create({data:{workspaceId:workspace.id,kind:'DATASET_PROFILE',status:'FAILED',payload:{},finishedAt:now}});
  const calculation=await db.dashboardJob.create({data:{workspaceId:workspace.id,kind:'METRICS_CALCULATE',status:'FAILED',payload:{},finishedAt:now}});
  const authWhere={window,kind:'REQUEST',name:'/api/auth/callback',outcome:'4xx'};
+ const uploadWhere={window,kind:'REQUEST',name:'/api/workspaces/[workspaceId]/datasets/[datasetId]/versions',outcome:'5xx'};
  const eventId='evt_'+randomUUID();
  try{
   await db.dashboardObservationBucket.create({data:{...authWhere,count:10,totalMs:100,maxMs:20}});
+  await db.dashboardObservationBucket.create({data:{...uploadWhere,count:5,totalMs:100,maxMs:20}});
   await db.dashboardBillingEvent.create({data:{id:eventId,type:'invoice.payment_failed',payloadDigest:'a'.repeat(64),workspaceId:workspace.id,outcome:'APPLIED'}});
   const run=(signal:string)=>probeChild(['--import','tsx','scripts/monitoring/database.mjs',signal],env);
   assert.equal(await run('uploadFailures'),false);
@@ -102,14 +104,14 @@ test('database monitoring detects failed uploads, calculations, authentication a
   assert.equal(await run('paymentFailures'),false);
   await db.dashboardJob.update({where:{id:upload.id},data:{finishedAt:new Date(now.getTime()-86400000)}});
   await db.dashboardJob.update({where:{id:calculation.id},data:{finishedAt:new Date(now.getTime()-86400000)}});
-  await db.dashboardObservationBucket.deleteMany({where:authWhere});
+  await db.dashboardObservationBucket.deleteMany({where:{OR:[authWhere,uploadWhere]}});
   await db.dashboardBillingEvent.delete({where:{id:eventId}});
   assert.equal(await run('uploadFailures'),true);
   assert.equal(await run('calculationFailures'),true);
   assert.equal(await run('authenticationFailures'),true);
   assert.equal(await run('paymentFailures'),true);
  }finally{
-  await db.dashboardObservationBucket.deleteMany({where:authWhere});
+  await db.dashboardObservationBucket.deleteMany({where:{OR:[authWhere,uploadWhere]}});
   await db.dashboardBillingEvent.deleteMany({where:{id:eventId}});
   await db.dashboardWorkspace.delete({where:{id:workspace.id}});
  }
