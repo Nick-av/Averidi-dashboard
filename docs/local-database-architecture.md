@@ -113,9 +113,9 @@ It:
 8. Executes the same advisory transaction lock function and `FOR UPDATE SKIP LOCKED` query forms used by the existing worker.
 9. Stops the test cluster and removes the temporary data directory.
 
-The CI workflow runs the experiment on native Windows x64, macOS Intel and macOS Apple-silicon runners. A successful run is required before calling cross-platform compatibility verified.
+The CI workflow runs the experiment on native Windows x64, macOS Intel and macOS Apple-silicon runners. **Run 46539953048 passed on all three targets**: Windows x64, macOS Intel x64 and macOS Apple silicon arm64. The successful run applied all 47 checked-in migrations and verified 72 Dashboard tables, 4 array columns, 35 JSONB columns, 3 native enum types, Prisma Client CRUD/relations, numeric and UTC timestamp expressions, advisory transaction locks, `FOR UPDATE SKIP LOCKED`, and loopback-only listening. [View the successful cross-platform run](https://github.com/Nick-av/Averidi-dashboard/actions/runs/46539953048).
 
-The POC dependency is intentionally installed without saving it to the root package manifest or lockfile. The beta-labelled wrapper and its native binaries require separate license, provenance, security-update, package-size and lifecycle review before production adoption.
+The POC dependency is intentionally installed without saving it to the root package manifest or lockfile. **The successful schema/SQL test does not approve this wrapper for production lifecycle management.** On the Windows run, after the POC reported PASS, PostgreSQL logged that the checkpointer exited with code 1 and that it was terminating the other server processes. The upstream project has an open Windows issue describing `stop()` resolving before a fork-child PostgreSQL process has fully exited ([embedded-postgres issue #41](https://github.com/leinelissen/embedded-postgres/issues/41)). The architecture decision therefore remains to bundle native PostgreSQL, but the specific beta wrapper must not be adopted for production until shutdown/process-tree cleanup is fixed or a different verified supervisor is selected. The wrapper and its native binaries also require separate license, provenance, security-update and package-size review before production adoption.
 
 ## 6. Security, reliability and operational requirements for later items
 
@@ -125,7 +125,7 @@ These are architectural constraints, not claims that the features have already b
 - No database listener on external network interfaces.
 - SCRAM credentials; store persistent secrets in the OS credential store or another protected mechanism, not in source files or renderer storage.
 - Non-superuser runtime role and tightly controlled schema-upgrade role.
-- PostgreSQL process supervision, single-instance protection, startup readiness checks, graceful shutdown and crash recovery.
+- PostgreSQL process supervision, single-instance protection, startup readiness checks, graceful shutdown and crash recovery. On Windows, confirm the postmaster and every forked PostgreSQL child have exited before releasing the data directory or reporting shutdown complete; the POC wrapper's current stop behaviour is not yet approved.
 - No automatic deletion or reinitialization of a damaged or incompatible customer data directory.
 - Consistent local backup, restore, export and data-migration tooling.
 - Disk-space checks, database health checks and clear recovery diagnostics.
@@ -142,13 +142,13 @@ Items 26–28 and 30–38 implement and test the relevant storage, runtime, work
 | Evaluate SQLite, PGlite, bundled PostgreSQL and system PostgreSQL | Completed; comparison documented |
 | Select a local database architecture | Bundled native PostgreSQL selected |
 | Preserve the existing schema and business logic | Architecture reuses the existing Prisma provider, schema, migrations and SQL; no product code changed |
-| Test the full migration history on local PostgreSQL | Implemented in cross-platform CI; **pending successful runs** |
-| Test PostgreSQL arrays, JSONB, enums and locking operations | Implemented in the POC; **pending successful runs** |
-| Verify Windows/macOS architecture compatibility | Native CI matrix added; **pending successful runs** |
+| Test the full migration history on local PostgreSQL | **Passed** — all 47 migrations applied on Windows x64, macOS Intel and macOS Apple silicon |
+| Test PostgreSQL arrays, JSONB, enums and locking operations | **Passed** — 4 array columns, 35 JSONB columns, 3 enum types and the advisory/row-lock probes |
+| Verify Windows/macOS architecture compatibility | **Passed** — Windows x64, macOS Intel x64 and macOS arm64 CI jobs succeeded |
 | Implement persistent customer database lifecycle | Deferred to later desktop runtime items |
 | Implement local backup, restore and customer data migration | Deferred to Items 26 and 33 |
 
-**Decision:** use a per-user, loopback-only bundled PostgreSQL cluster for the offline desktop application, retaining the current PostgreSQL Prisma schema and migration lineage. This decision is supported by the repository's existing database contract and a cross-platform migration/feature proof of concept. It becomes fully verified only when the Windows and macOS CI jobs pass.
+**Decision:** use a per-user, loopback-only bundled PostgreSQL cluster for the offline desktop application, retaining the current PostgreSQL Prisma schema and migration lineage. The database-engine compatibility decision is verified by the successful three-platform migration/feature proof of concept. The specific `embedded-postgres` wrapper is **not production-approved** until its Windows shutdown/process-tree lifecycle issue and the remaining package provenance, security and update requirements are resolved.
 
 ## References
 
