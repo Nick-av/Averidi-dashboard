@@ -70,6 +70,15 @@ test('PWA-controlled Chromium login, session persistence, expiry, refresh, isola
   assert.equal((await context.request.get(base+'/api/auth/me')).status(),200,'authenticated session must persist across PWA reloads');
   const cachedPaths=await page.evaluate(async()=>{const names=await caches.keys();const requests=await Promise.all(names.map(async name=>(await caches.open(name)).keys()));return requests.flat().map(request=>new URL(request.url).pathname);});
   assert.ok(cachedPaths.every(path=>!path.includes('/api/')),'PWA cache must not contain authentication or other API responses');
+  workerRevision=2;
+  await page.evaluate(async()=>{const registration=await navigator.serviceWorker.getRegistration();if(!registration)throw Error('PWA registration missing');await registration.update();});
+  await page.waitForFunction(async()=>Boolean((await navigator.serviceWorker.getRegistration())?.waiting));
+  assert.ok(workerRevisionTwoServed>0,'changed service-worker source must be fetched');
+  page.once('dialog',dialog=>void dialog.accept());
+  await page.getByRole('button',{name:'Update now',exact:true}).click();
+  await page.waitForURL(base+'/workspaces');
+  await page.waitForFunction(()=>Boolean(navigator.serviceWorker.controller));
+  assert.ok(await page.evaluate(async()=>Boolean((await navigator.serviceWorker.ready).active)),'new service worker must activate before reload completes');
   const isolated=await browser.newContext({ignoreHTTPSErrors:false});contexts.push(isolated);
   assert.equal((await isolated.request.get(base+'/api/auth/me')).status(),401);
   assert.equal((await isolated.request.get(base+'/api/auth/me',{headers:{authorization:'Bearer forged'}})).status(),401,'bearer tokens must not authenticate a PWA session');
