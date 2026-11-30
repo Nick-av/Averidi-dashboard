@@ -1,4 +1,4 @@
-import {randomUUID} from 'node:crypto';
+import {randomUUID,createHash} from 'node:crypto';
 import {Prisma} from '@prisma/client';
 const start=new Date('2026-01-01'),end=new Date('2026-02-01');
 // A complete relational fixture exercises persisted values, not schema-text assertions.
@@ -19,11 +19,14 @@ export async function databaseDomainFixture(tx:Prisma.TransactionClient){
  await put('dashboardPermissionGrant',{workspaceId:w,userId:user.id,roleId:role.id});
  const source=await tx.dashboardDataSource.create({data:{workspaceId:w,name:'Source',kind:'FILE'}});
  const dataset=await tx.dashboardDataset.create({data:{workspaceId:w,sourceId:source.id,name:'Dataset'}});
- const version=await tx.dashboardDatasetVersion.create({data:{datasetId:dataset.id,version:1,status:'READY',storageKey:`uploads/${w}/fixture`,checksum:'fixture',fileSize:BigInt(10)}});
+ const storageBytes=Buffer.from('0123456789'),storageChecksum=createHash('sha256').update(storageBytes).digest('hex');
+ const versionId='recovery_version_'+tag.replaceAll('-','');
+ const version=await tx.dashboardDatasetVersion.create({data:{id:versionId,datasetId:dataset.id,version:1,status:'READY',storageKey:`uploads/${w}/${dataset.id}/${versionId}/source.bin`,checksum:storageChecksum,fileSize:BigInt(storageBytes.length)}});
  await tx.dashboardDataset.update({where:{id:dataset.id},data:{activeVersionId:version.id}});
  const versionData={workspaceId:w,datasetId:dataset.id,versionId:version.id};
  await put('dashboardDatasetSchema',{...versionData,columns:[{name:'amount',type:'number'}]});
- await put('dashboardDatasetSnapshot',{...versionData,storageKey:`snapshots/${w}/fixture`,checksum:'fixture',fileSize:BigInt(10),rowCount:1});
+ const snapshotKey=`snapshots/${w}/recovery_snapshot_${tag.replaceAll('-','')}.bin`;
+ await put('dashboardDatasetSnapshot',{...versionData,storageKey:snapshotKey,checksum:storageChecksum,fileSize:BigInt(storageBytes.length),rowCount:1});
  const check=await put('dashboardQualityCheck',{...versionData,kind:'NOT_NULL',rule:{field:'amount'},status:'COMPLETE',summary:{issues:1}});
  await put('dashboardQualityIssue',{workspaceId:w,checkId:check.id,code:'MISSING',severity:'ERROR',field:'amount',rowNumber:1,details:{}});
  const entity=await put('dashboardBusinessEntity',{workspaceId:w,datasetId:dataset.id,key:'orders',fields:{id:'order_id'}});
@@ -44,7 +47,8 @@ export async function databaseDomainFixture(tx:Prisma.TransactionClient){
  await put('dashboardRefreshExecution',{workspaceId:w,sourceId:source.id,jobId:job.id,scheduleId:schedule.id});
  const report=await put('dashboardReportDefinition',{workspaceId:w,viewId:view.id,name:'Monthly report',format:'CSV',definition:{}});
  const reportSchedule=await put('dashboardReportSchedule',{workspaceId:w,reportId:report.id,intervalSeconds:3600,nextRunAt:end,recipients:[]});
- const reportExport=await put('dashboardReportExport',{workspaceId:w,reportId:report.id,status:'READY',storageKey:`reports/${w}/fixture`,checksum:'fixture',fileSize:BigInt(10),completedAt:start});
+ const reportExportId='recovery_report_'+tag.replaceAll('-',''),reportKey=`reports/${w}/${reportExportId}.bin`;
+ const reportExport=await put('dashboardReportExport',{id:reportExportId,workspaceId:w,reportId:report.id,status:'READY',storageKey:reportKey,checksum:storageChecksum,fileSize:BigInt(storageBytes.length),completedAt:start});
  await put('dashboardReportDelivery',{workspaceId:w,exportId:reportExport.id,scheduleId:reportSchedule.id,destination:'fixture@example.invalid',idempotencyKey:tag});
  const share=await put('dashboardShare',{workspaceId:w,viewId:view.id,tokenHash:tag,expiresAt:end});
  await put('dashboardAccessGrant',{workspaceId:w,shareId:share.id,userId:user.id,permission:'VIEW'});
@@ -62,6 +66,6 @@ export async function databaseDomainFixture(tx:Prisma.TransactionClient){
  await put('dashboardOperationalEvent',{workspaceId:w,kind:'FIXTURE',severity:'INFO',details:{}});
  await put('dashboardSupportCase',{workspaceId:w,requesterId:user.id,subject:'Fixture',details:{}});
  await put('dashboardConfiguration',{key:tag,value:{enabled:false}});
- return {ids,workspace,user,org,dataset,version,metric,connector,report,observationBucketKey};
+ return {ids,workspace,user,org,dataset,version,metric,connector,report,observationBucketKey,storageObjects:[{key:version.storageKey,bytes:storageBytes},{key:snapshotKey,bytes:storageBytes},{key:reportKey,bytes:storageBytes}]};
 }
 
