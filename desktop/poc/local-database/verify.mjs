@@ -36,8 +36,10 @@ const postgres = new EmbeddedPostgres({
   persistent: false,
   autoRehydrateSymlinks: true,
   postgresFlags: ["-c", "listen_addresses=127.0.0.1", "-c", "max_connections=30"],
-  onLog: message => process.stdout.write(`[embedded-postgres] ${message}\n`),
-  onError: error => process.stderr.write(`[embedded-postgres] ${String(error)}\n`)
+  onLog: message => process.stdout.write(`[embedded-postgres] ${message}
+`),
+  onError: error => process.stderr.write(`[embedded-postgres] ${String(error)}
+`)
 });
 
 let prisma;
@@ -83,7 +85,10 @@ try {
     SELECT
       (SELECT count(*)::int FROM information_schema.tables
        WHERE table_schema = 'public' AND table_type = 'BASE TABLE'
-         AND table_name <> '_prisma_migrations') AS dashboard_tables,\n      (SELECT count(*)::int FROM information_schema.tables\n       WHERE table_schema = 'public' AND table_type = 'BASE TABLE'\n         AND table_name <> '_prisma_migrations' AND table_name NOT LIKE 'Dashboard%') AS unexpected_tables,
+         AND table_name <> '_prisma_migrations') AS dashboard_tables,
+      (SELECT count(*)::int FROM information_schema.tables
+       WHERE table_schema = 'public' AND table_type = 'BASE TABLE'
+         AND table_name <> '_prisma_migrations' AND table_name NOT LIKE 'Dashboard%') AS unexpected_tables,
       (SELECT count(*)::int FROM information_schema.columns
        WHERE table_schema = 'public' AND data_type = 'ARRAY') AS array_columns,
       (SELECT count(*)::int FROM information_schema.columns
@@ -92,7 +97,8 @@ try {
        JOIN pg_namespace n ON n.oid = t.typnamespace
        WHERE n.nspname = 'public' AND t.typtype = 'e') AS enum_types
   `;
-  assert.ok(schemaObjects.dashboard_tables >= 60, "The migrated Dashboard schema should contain its existing relational tables.");\n  assert.equal(schemaObjects.unexpected_tables, 0, "The isolated local database must contain no non-Dashboard application tables.");
+  assert.ok(schemaObjects.dashboard_tables >= 60, "The migrated Dashboard schema should contain its existing relational tables.");
+  assert.equal(schemaObjects.unexpected_tables, 0, "The isolated local database must contain no non-Dashboard application tables.");
   assert.ok(schemaObjects.array_columns >= 1, "PostgreSQL array columns must be available.");
   assert.ok(schemaObjects.jsonb_columns >= 1, "JSONB columns must be available.");
   assert.ok(schemaObjects.enum_types >= 1, "PostgreSQL enum types must be available.");
@@ -130,7 +136,8 @@ try {
     result: "PASS",
     postgresVersion: serverInfo.version,
     migrationsApplied: migrationCount.count,
-    dashboardTables: schemaObjects.dashboard_tables,\n    unexpectedTables: schemaObjects.unexpected_tables,
+    dashboardTables: schemaObjects.dashboard_tables,
+    unexpectedTables: schemaObjects.unexpected_tables,
     arrayColumns: schemaObjects.array_columns,
     jsonbColumns: schemaObjects.jsonb_columns,
     enumTypes: schemaObjects.enum_types,
