@@ -42,15 +42,15 @@ The code encrypts backup contents and restricts local permissions. It does not p
 
 ## Schedule the backup
 
-Run the job at least daily, for example at 02:00 UTC, using the host's system scheduler. The separate Dashboard worker service must be stopped for the backup window; the runner requires `DASHBOARD_WORKER_ENABLED=false` and refuses to proceed if active jobs or storage cleanup make the storage-maintenance lease unsafe. The web application can remain online: storage mutation paths are fenced by that lease while the combined snapshot is taken.
+Run the job at least daily, for example at 02:00 UTC, using the host's system scheduler. Configure `DASHBOARD_BACKUP_WORKER_UNIT` with the actual systemd worker service name and grant the scheduler permission to call `systemctl`. `npm run backup:scheduled` checks whether that worker is active, stops it for the backup window, runs the coordinated backup with `DASHBOARD_WORKER_ENABLED=false`, and restarts it only if it was active beforehand. If active jobs or storage cleanup make the storage-maintenance lease unsafe, the backup fails; the worker is still restarted. The web application can remain online: storage mutation paths are fenced by that lease while the combined snapshot is taken.
 
-Example cron entry (run as the dedicated backup operator; load the required secrets and database settings from a protected environment file, and ensure the worker service is stopped for the window):
+Example cron entry (run as the dedicated backup operator; the protected environment file contains the backup keys, database URLs, backup root and worker unit):
 
 ```cron
-0 2 * * * cd /opt/averidi-dashboard && DASHBOARD_WORKER_ENABLED=false npm run backup:run
+0 2 * * * cd /opt/averidi-dashboard && set -a && . /etc/averidi-dashboard/backup.env && set +a && npm run backup:scheduled
 ```
 
-The path and service name above are deployment examples, not values installed by this repository. Configure scheduler failure notifications and verify that each scheduled run produces a new COMPLETE manifest. Do not treat a configured timer alone as evidence that backups are succeeding.
+The path and service name above are deployment examples, not values installed by this repository. Configure scheduler failure notifications and verify that each scheduled run produces a new COMPLETE manifest. Do not treat a configured cron entry alone as evidence that backups are succeeding.
 
 ## Restore into a separate environment
 
