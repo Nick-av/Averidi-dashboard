@@ -13,9 +13,10 @@ async function renewSessionOnce():Promise<boolean>{
  }catch{return false;}
 }
 
-async function renewSessionAfterLock():Promise<boolean>{
- // A different tab may have completed refresh while this tab waited for the lock.
- // Check the current cookie-backed identity before consuming another single-use token.
+async function renewSessionAfterLock(force:boolean):Promise<boolean>{
+ // Reactive recovery reuses a session another tab has already renewed.
+ // Proactive renewal deliberately rotates the current session before it expires.
+ if(force)return renewSessionOnce();
  try{
   const current=await fetch("/dashboard/app/api/auth/me",{
    method:"GET",credentials:"same-origin",cache:"no-store",
@@ -26,14 +27,12 @@ async function renewSessionAfterLock():Promise<boolean>{
  return renewSessionOnce();
 }
 
-export async function refreshDashboardSession():Promise<boolean>{
+export async function refreshDashboardSession(force=false):Promise<boolean>{
  if(!renewal){
   renewal=(async()=>{
    try{
-    // Web Locks coordinates refreshes across browser tabs/windows. Recheck the
-    // cookie-backed session after acquiring the lock to avoid rotating it twice.
     if(typeof navigator!=="undefined"&&navigator.locks){
-     return await navigator.locks.request("averidi-dashboard-session-refresh",renewSessionAfterLock);
+     return await navigator.locks.request("averidi-dashboard-session-refresh",()=>renewSessionAfterLock(force));
     }
     return await renewSessionOnce();
    }catch{return false;}
@@ -50,8 +49,6 @@ export async function dashboardAuthenticatedFetch(input:string,init:RequestInit=
  if(response.status!==401||init.signal?.aborted)return response;
  const refreshed=await refreshDashboardSession();
  if(!refreshed||init.signal?.aborted)return response;
- // Dataset preview is a read-only operation despite using POST for multipart input.
- // Its handler validates and profiles the file without persisting or changing state.
  let isDatasetPreview=false;
  try{
   const path=new URL(input,"https://dashboard.invalid").pathname;
@@ -59,7 +56,6 @@ export async function dashboardAuthenticatedFetch(input:string,init:RequestInit=
   isDatasetPreview=parts.length===8&&parts[1]==="dashboard"&&parts[2]==="app"&&parts[3]==="api"&&parts[4]==="workspaces"&&Boolean(parts[5])&&parts[6]==="datasets"&&parts[7]==="preview";
  }catch{}
  const retryable=method==="GET"||method==="HEAD"||(method==="POST"&&isDatasetPreview);
- // Never replay state-changing requests: they may already have reached the server.
  if(!retryable)return response;
  return fetch(input,options);
 }
