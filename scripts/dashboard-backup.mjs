@@ -8,7 +8,6 @@ import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 
 const root=fileURLToPath(new URL('../',import.meta.url));
-process.umask(0o077);
 const aad=Buffer.from('averidi-dashboard-database-backup-v1');
 const idPattern=/^dashboard-backup-\d{8}T\d{6}Z-[0-9a-f-]{36}$/;
 const secret=value=>{if(!/^[a-fA-F0-9]{64}$/.test(value??''))throw Error('DATABASE_BACKUP_KEY_REQUIRED');return Buffer.from(value,'hex');};
