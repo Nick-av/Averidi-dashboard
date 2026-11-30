@@ -180,7 +180,8 @@
     "backup:run": "node --import tsx scripts/dashboard-backup.mjs backup",
     "backup:restore": "node --import tsx scripts/dashboard-backup.mjs restore",
     "test:backup": "node --import tsx --test tests/dashboard-backup.test.mjs",
-    "verify:backup": "npm run test:backup && npm run test:storage-lifecycle && npm run verify:database:recovery"
+    "verify:backup": "npm run test:backup && npm run test:storage-lifecycle && npm run verify:database:recovery",
+    "backup:scheduled": "node scripts/scheduled-backup.mjs"
   },
   "dependencies": {
     "@duckdb/node-api": "1.4.5-r.1",
