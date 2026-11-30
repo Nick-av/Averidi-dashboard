@@ -34,6 +34,7 @@
     "test:workspaces": "node --import tsx --test tests/workspace-validation.test.ts",
     "test:browser-session": "node scripts/with-development-database.mjs -- node --import tsx --test tests/browser-session.test.ts",
     "test:auth-integration": "node scripts/with-development-database.mjs -- node --import tsx --test tests/auth-integration.test.ts",
+    "test:workspace-invitations": "node --import tsx --test tests/workspace-invitations-email.test.ts",
     "test:workspace-integration": "node scripts/with-development-database.mjs -- node --import tsx --test tests/workspace-integration.test.ts",
     "test:admin-access": "node scripts/with-development-database.mjs -- node --import tsx --test tests/admin-access.test.ts",
     "test:entitlements": "node scripts/with-development-database.mjs -- node --import tsx --test tests/entitlements.test.ts",
