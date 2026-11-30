@@ -24,7 +24,6 @@ export default function PwaServiceWorkerRegistration() {
     const showWaitingUpdate = () => {
       if (!disposed && registrationRef.current?.waiting && navigator.serviceWorker.controller) {
         setUpdateAvailable(true);
-        setUpdateDismissed(false);
       }
     };
 
@@ -67,7 +66,10 @@ export default function PwaServiceWorkerRegistration() {
           const installing = registration.installing;
           if (!installing) return;
           installing.addEventListener("statechange", () => {
-            if (installing.state === "installed") showWaitingUpdate();
+            if (installing.state === "installed") {
+              setUpdateDismissed(false);
+              showWaitingUpdate();
+            }
           });
         });
 
