@@ -129,7 +129,7 @@ test('actual monitor command probes storage and database and resumes failed HTTP
  try{
   const origin=`https://127.0.0.1:${(server.address() as {port:number}).port}`;
   // This fixture isolates failed-job delivery; separate probe tests cover request/job latency and errors.
-  const childEnv={...env,DASHBOARD_MONITOR_READY_URL:origin+'/dashboard/app/api/health/ready',DASHBOARD_MONITOR_STATE_DIRECTORY:stateRoot,DASHBOARD_STORAGE_ROOT:storageRoot,DASHBOARD_STORAGE_BACKEND:'local',DASHBOARD_MONITOR_WEBHOOK_URL:origin+'/alerts',DASHBOARD_MONITOR_WEBHOOK_TOKEN:'private-fixture',DASHBOARD_MONITOR_FAILURE_SAMPLES:'1',DASHBOARD_MONITOR_RECOVERY_SAMPLES:'1',DASHBOARD_MONITOR_REQUEST_ERRORS:'1000000',DASHBOARD_MONITOR_REQUEST_MAX_MS:'3600000',DASHBOARD_MONITOR_JOB_MAX_MS:'86400000'};
+  const childEnv={...env,DASHBOARD_MONITOR_READY_URL:origin+'/dashboard/app/api/health/ready',DASHBOARD_MONITOR_STATE_DIRECTORY:stateRoot,DASHBOARD_STORAGE_ROOT:storageRoot,DASHBOARD_STORAGE_BACKEND:'local',DASHBOARD_MONITOR_WEBHOOK_URL:origin+'/alerts',DASHBOARD_MONITOR_WEBHOOK_TOKEN:'private-fixture',DASHBOARD_MONITOR_FAILURE_SAMPLES:'1',DASHBOARD_MONITOR_RECOVERY_SAMPLES:'1',DASHBOARD_MONITOR_UPLOAD_FAILURES:'1',DASHBOARD_MONITOR_REQUEST_ERRORS:'1000000',DASHBOARD_MONITOR_REQUEST_MAX_MS:'3600000',DASHBOARD_MONITOR_JOB_MAX_MS:'86400000'};
   async function run(){
    await db.dashboardWorkerHeartbeat.upsert({where:{id:workerId},create:{id:workerId,version:2,capabilities:requiredWorkerCapabilities(),seenAt:new Date()},update:{seenAt:new Date()}});
    let output:string,code=0;try{output=(await promisify(execFile)(process.execPath,['scripts/monitor-dashboard.mjs'],{env:childEnv,timeout:60000})).stdout;}
