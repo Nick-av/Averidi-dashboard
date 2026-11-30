@@ -1,0 +1,151 @@
+import {spawnSync} from 'node:child_process';
+import {createCipheriv,createDecipheriv,createHash,randomBytes,randomUUID} from 'node:crypto';
+import {createReadStream,createWriteStream} from 'node:fs';
+import {mkdir,lstat,realpath,readdir,rm,stat,open,readFile} from 'node:fs/promises';
+import {Transform} from 'node:stream';
+import {pipeline} from 'node:stream/promises';
+import path from 'node:path';
+import {fileURLToPath} from 'node:url';
+
+const root=fileURLToPath(new URL('../',import.meta.url));
+const magic=Buffer.from('DDB1');
+const aad=Buffer.from('averidi-dashboard-database-backup-v1');
+const idPattern=/^dashboard-backup-\d{8}T\d{6}Z-[0-9a-f-]{36}$/;
+const sha=value=>createHash('sha256').update(value).digest('hex');
+const secret=value=>{if(!/^[a-fA-F0-9]{64}$/.test(value??''))throw Error('DATABASE_BACKUP_KEY_REQUIRED');return Buffer.from(value,'hex');};
+const fail=(condition,code)=>{if(!condition)throw Error(code);};
+function parsePgUrl(value){
+ let url;try{url=new URL(value);}catch{throw Error('DATABASE_BACKUP_URL_INVALID');}
+ fail(['postgres:','postgresql:'].includes(url.protocol)&&url.hostname&&url.username&&url.password&&/^\/[A-Za-z0-9_-]{1,63}$/.test(url.pathname)&&!url.hash,'DATABASE_BACKUP_URL_INVALID');
+ const allowed=new Set(['schema','sslmode','sslrootcert','sslcert','sslkey','connect_timeout','application_name']);
+ for(const key of url.searchParams.keys())fail(allowed.has(key),'DATABASE_BACKUP_URL_INVALID');
+ const schema=url.searchParams.get('schema');fail(!schema||schema==='public','DATABASE_BACKUP_URL_INVALID');
+ const sslmode=url.searchParams.get('sslmode')??'prefer';fail(['disable','allow','prefer','require','verify-ca','verify-full'].includes(sslmode),'DATABASE_BACKUP_URL_INVALID');
+ return url;
+}
+export function databaseEnvironment(value,base=process.env){
+ const url=parsePgUrl(value),env={...base,PGHOST:url.hostname.replace(/^\[|\]$/g,''),PGPORT:url.port||'5432',PGUSER:decodeURIComponent(url.username),PGPASSWORD:decodeURIComponent(url.password),PGDATABASE:decodeURIComponent(url.pathname.slice(1)),PGSSLMODE:url.searchParams.get('sslmode')??'prefer'};
+ for(const key of ['sslrootcert','sslcert','sslkey','connect_timeout','application_name'])if(url.searchParams.has(key))env['PG'+key.toUpperCase()]=url.searchParams.get(key);
+ return {env,identity:{host:url.hostname,port:url.port||'5432',database:decodeURIComponent(url.pathname.slice(1)),user:decodeURIComponent(url.username)}};
+}
+export function backupRetentionCandidates(entries,now,days){
+ fail(Number.isInteger(days)&&days>=7&&days<=3650,'BACKUP_RETENTION_INVALID');
+ const cutoff=now-days*86400000;
+ return entries.filter(entry=>entry.complete&&Number.isFinite(Date.parse(entry.createdAt))&&Date.parse(entry.createdAt)<cutoff).map(entry=>entry.name);
+}
+async function privateDirectory(folder,create=false){
+ fail(path.isAbsolute(folder)&&path.normalize(folder)===folder,'BACKUP_PATH_INVALID');
+ if(create)await mkdir(folder,{recursive:true,mode:0o700});
+ const info=await lstat(folder);
+ fail(await realpath(folder)===folder&&info.isDirectory()&&!info.isSymbolicLink()&&(info.mode&0o077)===0,'BACKUP_PATH_INVALID');
+ return folder;
+}
+async function writePrivate(file,bytes){
+ const handle=await open(file,'wx',0o600);
+ try{await handle.writeFile(bytes);await handle.sync();}finally{await handle.close();}
+}
+async function encryptFile(source,target,keyBytes){
+ const nonce=randomBytes(12),cipher=createCipheriv('aes-256-gcm',keyBytes,nonce);cipher.setAAD(aad);
+ const digest=createHash('sha256');let size=0;
+ const meter=new Transform({transform(chunk,encoding,callback){size+=chunk.length;digest.update(chunk);callback(null,chunk);}});
+ await pipeline(createReadStream(source),meter,cipher,createWriteStream(target,{flags:'wx',mode:0o600}));
+ const info=await stat(target);
+ await writePrivate(target+'.meta',Buffer.from(JSON.stringify({version:1,nonce:nonce.toString('hex'),tag:cipher.getAuthTag().toString('hex'),sha256:digest.digest('hex'),size:String(size),encryptedBytes:String(info.size)})));
+ return {sha256:sha(await readFile(target)),size:String(size),encryptedBytes:String(info.size)};
+}
+async function decryptFile(source,target,keyBytes){
+ const raw=JSON.parse(await readFile(source+'.meta','utf8'));
+ fail(raw?.version===1&&/^[a-f0-9]{24}$/.test(raw.nonce)&&/^[a-f0-9]{32}$/.test(raw.tag)&&/^[a-f0-9]{64}$/.test(raw.sha256)&&/^\d+$/.test(raw.size)&&/^\d+$/.test(raw.encryptedBytes),'DATABASE_BACKUP_CORRUPT');
+ const info=await lstat(source);fail(info.isFile()&&!info.isSymbolicLink()&&(info.mode&0o077)===0&&String(info.size)===raw.encryptedBytes,'DATABASE_BACKUP_CORRUPT');
+ const decipher=createDecipheriv('aes-256-gcm',keyBytes,Buffer.from(raw.nonce,'hex'));decipher.setAAD(aad);decipher.setAuthTag(Buffer.from(raw.tag,'hex'));
+ const digest=createHash('sha256');let size=0;
+ const meter=new Transform({transform(chunk,encoding,callback){size+=chunk.length;digest.update(chunk);callback(null,chunk);}});
+ try{await pipeline(createReadStream(source),decipher,meter,createWriteStream(target,{flags:'wx',mode:0o600}));}
+ catch{await rm(target,{force:true});throw Error('DATABASE_BACKUP_CORRUPT');}
+ const output=await stat(target);fail(String(size)===raw.size&&String(output.size)===raw.size&&digest.digest('hex')===raw.sha256,'DATABASE_BACKUP_CORRUPT');
+ return {size:String(size),sha256:raw.sha256};
+}
+function command(name){return process.env.DASHBOARD_PG_BIN?path.join(process.env.DASHBOARD_PG_BIN,name):name;}
+function run(name,args,env){
+ const result=spawnSync(command(name),args,{cwd:root,env,encoding:'utf8',stdio:['ignore','pipe','pipe'],maxBuffer:2*1024*1024});
+ if(result.error||result.status!==0)throw Error(name==='pg_dump'?'DATABASE_BACKUP_FAILED':name==='pg_restore'?'DATABASE_RESTORE_FAILED':'DATABASE_BACKUP_TOOL_FAILED');
+ return result.stdout.trim();
+}
+function checkPgTools(){
+ for(const name of ['pg_dump','pg_restore','psql']){
+  const version=run(name,['--version'],process.env);
+  if(!/\b17\.\d+/.test(version))throw Error('DATABASE_BACKUP_REQUIRES_POSTGRESQL_17_TOOLS');
+ }
+}
+async function ensureSeparateRoots(rootDir){
+ const storage=path.resolve(process.env.DASHBOARD_STORAGE_ROOT??path.join(root,'.local/dashboard-storage'));
+ fail(rootDir!==storage&&!rootDir.startsWith(storage+path.sep)&&!storage.startsWith(rootDir+path.sep),'BACKUP_PATH_INVALID');
+}
+function parseRetention(value){const n=Number(value??30);fail(Number.isInteger(n)&&n>=7&&n<=3650,'BACKUP_RETENTION_INVALID');return n;}
+async function prune(rootDir,days,now=new Date()){
+ const entries=[];
+ for(const item of await readdir(rootDir,{withFileTypes:true})){
+  if(!idPattern.test(item.name))continue;
+  const folder=path.join(rootDir,item.name),info=await lstat(folder);
+  fail(item.isDirectory()&&!info.isSymbolicLink()&&(info.mode&0o077)===0,'BACKUP_PATH_INVALID');
+  let manifest;try{manifest=JSON.parse(await readFile(path.join(folder,'manifest.json'),'utf8'));}catch{continue;}
+  entries.push({name:item.name,complete:manifest.status==='COMPLETE',createdAt:manifest.createdAt});
+ }
+ for(const name of backupRetentionCandidates(entries,now.getTime(),days))await rm(path.join(rootDir,name),{recursive:true,force:false});
+ return entries.length-backupRetentionCandidates(entries,now.getTime(),days).length+backupRetentionCandidates(entries,now.getTime(),days).length;
+}
+async function backup(){
+ fail(process.env.DASHBOARD_BACKUP_QUIESCED==='true'&&process.env.DASHBOARD_WORKER_ENABLED==='false','BACKUP_REQUIRES_QUIESCED_APPLICATION');
+ const rootDir=await privateDirectory(process.env.DASHBOARD_BACKUP_ROOT??'',true);
+ await ensureSeparateRoots(rootDir);
+ const retention=parseRetention(process.env.DASHBOARD_BACKUP_RETENTION_DAYS);
+ const runtime=databaseEnvironment(process.env.DASHBOARD_DATABASE_URL),source=databaseEnvironment(process.env.DASHBOARD_BACKUP_DATABASE_URL);
+ fail(runtime.identity.host===source.identity.host&&runtime.identity.port===source.identity.port&&runtime.identity.database===source.identity.database&&runtime.identity.user!==source.identity.user,'DATABASE_BACKUP_IDENTITY_MISMATCH');
+ const keyBytes=secret(process.env.DASHBOARD_DATABASE_BACKUP_KEY);
+ secret(process.env.DASHBOARD_STORAGE_BACKUP_KEY);
+ checkPgTools();
+ const createdAt=new Date(),name='dashboard-backup-'+createdAt.toISOString().replace(/[-:]/g,'').replace(/\.\d{3}Z$/,'Z')+'-'+randomUUID();
+ const folder=path.join(rootDir,name);await mkdir(folder,{mode:0o700});
+ const raw=path.join(folder,'database.dump'),encrypted=path.join(folder,'database.dump.enc'),storage=path.join(folder,'storage');
+ let complete=false;
+ try{
+  const pg=source.env;run('pg_dump',['--format=custom','--no-owner','--no-privileges','--file',raw],pg);
+  const database=await encryptFile(raw,encrypted,keyBytes);await rm(raw,{force:true});
+  await mkdir(storage,{mode:0o700});
+  const child=spawnSync(process.execPath,['--import','tsx','scripts/storage-backup.mjs','backup',storage],{cwd:root,env:{...process.env,DASHBOARD_WORKER_ENABLED:'false'},encoding:'utf8',stdio:['ignore','pipe','pipe'],maxBuffer:1024*1024});
+  if(child.error||child.status!==0)throw Error('STORAGE_BACKUP_FAILED');
+  let storageResult;try{storageResult=JSON.parse(child.stdout.trim().split('\n').at(-1));}catch{throw Error('STORAGE_BACKUP_FAILED');}
+  const manifest={version:1,status:'COMPLETE',createdAt:createdAt.toISOString(),database:{file:'database.dump.enc',...database},storage:{directory:'storage',...storageResult},retentionDays:retention};
+  await writePrivate(path.join(folder,'manifest.json'),Buffer.from(JSON.stringify(manifest,null,2)+'\n'));
+  complete=true;
+  const pruned=await prune(rootDir,retention);
+  console.log(JSON.stringify({status:'COMPLETE',backup:name,databaseBytes:database.size,storageObjects:storageResult.objects,storageBytes:storageResult.bytes,retentionDays:retention,pruned}));
+ }finally{if(!complete)await rm(folder,{recursive:true,force:true});}
+}
+async function restore(folder){
+ fail(process.env.DASHBOARD_WORKER_ENABLED==='false','BACKUP_RESTORE_REQUIRES_WORKER_DISABLED');
+ const directory=await privateDirectory(path.resolve(folder));
+ const manifest=JSON.parse(await readFile(path.join(directory,'manifest.json'),'utf8'));
+ fail(manifest?.version===1&&manifest.status==='COMPLETE'&&manifest.database?.file==='database.dump.enc'&&manifest.storage?.directory==='storage','BACKUP_MANIFEST_INVALID');
+ const keyBytes=secret(process.env.DASHBOARD_DATABASE_BACKUP_KEY);
+ const migration=databaseEnvironment(process.env.DASHBOARD_RECOVERY_MIGRATION_DATABASE_URL),runtime=databaseEnvironment(process.env.DASHBOARD_RECOVERY_DATABASE_URL),source=databaseEnvironment(process.env.DASHBOARD_BACKUP_DATABASE_URL);
+ fail(migration.identity.host===runtime.identity.host&&migration.identity.port===runtime.identity.port&&migration.identity.database===runtime.identity.database&&migration.identity.user!==runtime.identity.user,'RECOVERY_DATABASE_IDENTITY_INVALID');
+ fail(migration.identity.database!==source.identity.database||migration.identity.host!==source.identity.host||migration.identity.port!==source.identity.port,'RECOVERY_TARGET_MUST_BE_SEPARATE');
+ const tables=run('psql',['--no-psqlrc','--tuples-only','--no-align','--command',"SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='public' AND c.relkind IN ('r','p','v','m','S')"],migration.env);
+ fail(tables==='0','RECOVERY_TARGET_NOT_EMPTY');
+ const temp=path.join(directory,'.database-restore-'+randomUUID()+'.dump');
+ try{
+  await decryptFile(path.join(directory,'database.dump.enc'),temp,keyBytes);
+  run('pg_restore',['--no-owner','--no-privileges','--exit-on-error'],{...migration.env,PGDATABASE:migration.identity.database,PGOPTIONS:'--statement-timeout=0'});
+  // pg_restore reads stdin when no archive path is supplied.
+ }finally{await rm(temp,{force:true});}
+}
+async function main(){
+ const [action,folder]=process.argv.slice(2);
+ if(action==='backup'&&folder===undefined)return backup();
+ if(action==='restore'&&folder)return restore(folder);
+ throw Error('Usage: dashboard-backup.mjs backup | restore BACKUP_DIRECTORY');
+}
+if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url)){
+ main().catch(error=>{console.error(error instanceof Error&&/^[A-Z_]+$/.test(error.message)?error.message:'DASHBOARD_BACKUP_FAILED');process.exitCode=1;});
+}
