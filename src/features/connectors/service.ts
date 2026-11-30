@@ -51,7 +51,7 @@ export async function listConnectors(actor:VerifiedDashboardActor,workspaceId:st
  if(!await requireWorkspaceRole(actor,workspaceId,'VIEWER'))throw Error('FORBIDDEN');
  await assertCustomPermission(actor,workspaceId,'connectors.read');
  if(!await requireDashboardEntitlement(actor,workspaceId))throw Error('SUBSCRIPTION_REQUIRED');
- return dashboardDb.dashboardConnectorConfiguration.findMany({where:{workspaceId,provider:{in:[...connectorProviders]}},take:100,orderBy:{createdAt:'desc'},select:{id:true,provider:true,sourceId:true,configuration:true,scopes:true,enabled:true,updatedAt:true,source:{select:{name:true,status:true,lastCheckedAt:true,lastSyncedAt:true,lastErrorCode:true,datasets:{select:{id:true,name:true,activeVersionId:true}}}}}});
+ return dashboardDb.dashboardConnectorConfiguration.findMany({where:{workspaceId,provider:{in:[...connectorProviders]}},take:100,orderBy:{createdAt:'desc'},select:{id:true,provider:true,sourceId:true,configuration:true,scopes:true,enabled:true,refreshIntervalSeconds:true,refreshScheduleId:true,updatedAt:true,source:{select:{name:true,status:true,lastCheckedAt:true,lastSyncedAt:true,lastErrorCode:true,datasets:{select:{id:true,name:true,activeVersionId:true}}}}}});
 }
 async function lock(tx:Prisma.TransactionClient,id:string,workspaceId:string){await tx.$queryRaw`SELECT id FROM "DashboardConnectorConfiguration" WHERE id=${id} AND "workspaceId"=${workspaceId} FOR UPDATE`;}
 export async function saveConnectorCredential(tx:Prisma.TransactionClient,workspaceId:string,sourceId:string,connectorId:string,credential:ConnectorCredential){
