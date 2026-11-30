@@ -13,9 +13,9 @@ if(!/^[A-Za-z0-9_.@:-]{1,128}\.service$/.test(unit)){
   let stopped=false;
   try{
    if(wasActive){
+    stopped=true;
     const result=systemctl(['stop',unit]);
     if(result.error||result.status!==0)throw Error('BACKUP_WORKER_STOP_FAILED');
-    stopped=true;
    }
    const result=spawnSync('npm',['run','backup:run'],{stdio:'inherit',env:{...process.env,DASHBOARD_WORKER_ENABLED:'false'}});
    if(result.error||result.status!==0)throw Error('BACKUP_RUN_FAILED');
