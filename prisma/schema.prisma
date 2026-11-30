@@ -1018,6 +1018,8 @@ model DashboardConnectorConfiguration {
   activeRefreshLeaseToken String?
   oauthAttemptId String?
   refreshNotBefore DateTime?
+  refreshIntervalSeconds    Int                            @default(3600)
+  refreshScheduleId         String?
   id                         String                         @id @default(cuid())
   workspaceId                String
   workspace                  DashboardWorkspace             @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
