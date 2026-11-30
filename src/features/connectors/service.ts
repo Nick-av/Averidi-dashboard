@@ -145,6 +145,7 @@ export async function disconnectConnector(actor:VerifiedDashboardActor,workspace
  const found=await connection(workspaceId,id);
  const reference=await dashboardDb.$transaction(async tx=>{await setAuditActor(tx,actor,'APPLICATION');
   await lock(tx,id,workspaceId);
+  if(found.refreshScheduleId)await tx.dashboardJobSchedule.updateMany({where:{id:found.refreshScheduleId,workspaceId},data:{enabled:false}});
   await tx.dashboardConnectorConfiguration.update({where:{id},data:{enabled:false,oauthAttemptId:null,activeRefreshJobId:null,activeRefreshLeaseToken:null,refreshNotBefore:null}});
   await tx.dashboardConnectorOAuthAttempt.updateMany({where:{connectorId:id,consumedAt:null},data:{consumedAt:new Date()}});
   const ref=await tx.dashboardCredentialReference.findFirst({where:{connectorId:id,purpose:'ACCESS'}});
