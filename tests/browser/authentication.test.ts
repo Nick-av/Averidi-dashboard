@@ -5,7 +5,7 @@ import {readFile} from 'node:fs/promises';
 import {spawn} from 'node:child_process';
 import http from 'node:http';
 import https from 'node:https';
-import {chromium,type Browser,type BrowserContext} from 'playwright';
+import {chromium,webkit,type Browser,type BrowserContext} from 'playwright';
 import {dashboardDb as db} from '../../src/server/db';
 import {hashPassword} from '../../src/server/local-credentials';
 import {DASHBOARD_SESSION_COOKIE} from '../../src/server/session-cookie';
@@ -108,7 +108,20 @@ test('PWA-controlled Chromium login, session persistence, expiry, refresh, isola
   await page.goto(base+'/login');await page.getByLabel('Email',{exact:true}).fill(email);await page.getByLabel('Password',{exact:true}).fill(password);await page.getByRole('button',{name:'Sign in',exact:true}).click();await page.waitForURL(base+'/workspaces');
   assert.equal((await context.request.post(base+'/api/auth/logout',{headers:{origin}})).status(),200);
   assert.equal((await context.request.get(base+'/api/auth/me')).status(),401);
+  const safariBrowser=await webkit.launch({headless:true});
+  try{
+   const safariContext=await safariBrowser.newContext({ignoreHTTPSErrors:false,userAgent:'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15'});
+   const safariPage=await safariContext.newPage();safariPage.setDefaultTimeout(20000);
+   await safariPage.goto(base+'/login');await safariPage.getByRole('heading',{name:'Sign in to Averidi Dashboard'}).waitFor();
+   const safariManifestHref=await safariPage.locator('link[rel="manifest"]').getAttribute('href');assert.ok(safariManifestHref);
+   assert.equal((await safariContext.request.get(new URL(safariManifestHref!,origin).toString())).status(),200);
+   await safariPage.getByRole('button',{name:'How to install'}).click();
+   await safariPage.getByText('choose File, then Add to Dock',{exact:false}).waitFor();
+   const safariScope=await safariPage.evaluate(async()=> (await navigator.serviceWorker.ready).scope);assert.equal(safariScope,base+'/');
+   await safariBrowser.close();
+  }catch(error){await safariBrowser.close();throw error;}
   console.log('PASS: Chromium PWA manifest/icon, installation prompt, service-worker update/reload, offline fallback/reconnect, login, session persistence/rotation/expiry, CSRF, isolation and logout.');
+  console.log('PASS: desktop Safari/WebKit manifest, scoped service worker and Add to Dock installation guidance.');
  }finally{
   if(browser)await browser.close();
   for(const child of children.reverse())if(child.exitCode===null){child.kill('SIGTERM');await Promise.race([new Promise(resolve=>child.once('exit',resolve)),new Promise(resolve=>setTimeout(resolve,3000))]);if(child.exitCode===null)child.kill('SIGKILL');}
