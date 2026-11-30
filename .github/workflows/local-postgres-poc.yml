@@ -38,6 +38,7 @@ jobs:
       matrix:
         os: [windows-latest, macos-15-intel, macos-latest]
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
     steps:
       - name: Check out source
         uses: actions/checkout@v4
@@ -56,5 +57,42 @@ jobs:
       - name: Install isolated embedded PostgreSQL experiment
         run: npm install --no-save --package-lock=false embedded-postgres@18.7.0-beta.19
 
-      - name: Apply all existing migrations and verify PostgreSQL compatibility
+      - name: Apply migrations and verify PostgreSQL compatibility
+        if: runner.os != 'Windows'
         run: node desktop/poc/local-database/verify.mjs
+
+      - name: Apply migrations and verify PostgreSQL compatibility as an unprivileged Windows user
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $username = "averidi-pg-poc"
+          $password = [guid]::NewGuid().ToString("N") + "Aa1!"
+          $securePassword = ConvertTo-SecureString $password -AsPlainText -Force
+          $credential = [System.Management.Automation.PSCredential]::new($username, $securePassword)
+          $logDirectory = Join-Path $env:RUNNER_TEMP "averidi-local-postgres-poc"
+          New-Item -ItemType Directory -Force -Path $logDirectory | Out-Null
+          $stdout = Join-Path $logDirectory "stdout.log"
+          $stderr = Join-Path $logDirectory "stderr.log"
+
+          try {
+            & net.exe user $username $password /add
+            if ($LASTEXITCODE -ne 0) { throw "Could not create the unprivileged PostgreSQL test account." }
+            & net.exe localgroup Users $username /add
+            if ($LASTEXITCODE -ne 0) { throw "Could not add the PostgreSQL test account to the standard Users group." }
+
+            & icacls.exe $env:GITHUB_WORKSPACE /grant "$($username):(OI)(CI)RX" /T /C | Out-Null
+            if ($LASTEXITCODE -ne 0) { throw "Could not grant the test account read access to the checked-out repository." }
+            & icacls.exe $logDirectory /grant "$($username):(OI)(CI)M" /T /C | Out-Null
+            if ($LASTEXITCODE -ne 0) { throw "Could not grant the test account access to its test logs." }
+
+            $node = (Get-Command node.exe).Source
+            $process = Start-Process -FilePath $node -ArgumentList @("desktop/poc/local-database/verify.mjs") -WorkingDirectory $env:GITHUB_WORKSPACE -Credential $credential -LoadUserProfile -RedirectStandardOutput $stdout -RedirectStandardError $stderr -Wait -PassThru
+
+            if (Test-Path $stdout) { Get-Content $stdout }
+            if (Test-Path $stderr) { Get-Content $stderr }
+            if ($process.ExitCode -ne 0) { throw "Local PostgreSQL compatibility verification failed under the unprivileged Windows account (exit $($process.ExitCode))." }
+          }
+          finally {
+            & net.exe user $username /delete 2>$null | Out-Null
+          }
