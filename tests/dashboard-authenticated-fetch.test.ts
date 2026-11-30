@@ -83,3 +83,27 @@ test("refresh reuses a session refreshed by another tab while waiting for the lo
   else delete (globalThis as {navigator?:Navigator}).navigator;
  }
 });
+
+
+test("proactive renewal rotates a still-valid session before its expiry",async()=>{
+ const original=globalThis.fetch;
+ const originalNavigator=Object.getOwnPropertyDescriptor(globalThis,"navigator");
+ let identityChecks=0,refreshes=0;
+ Object.defineProperty(globalThis,"navigator",{configurable:true,value:{
+  locks:{request:async(_name:string,callback:()=>Promise<boolean>)=>callback()},
+ }});
+ globalThis.fetch=async(input)=>{
+  if(String(input).endsWith("/api/auth/me")){identityChecks++;return new Response('{"authenticated":true}',{status:200});}
+  if(String(input).endsWith("/api/auth/refresh")){refreshes++;return new Response('{"authenticated":true}',{status:200});}
+  return new Response("{}",{status:404});
+ };
+ try{
+  assert.equal(await refreshDashboardSession(true),true);
+  assert.equal(identityChecks,0,"proactive renewal must not mistake a valid session for one that needs no rotation");
+  assert.equal(refreshes,1);
+ }finally{
+  globalThis.fetch=original;
+  if(originalNavigator)Object.defineProperty(globalThis,"navigator",originalNavigator);
+  else delete (globalThis as {navigator?:Navigator}).navigator;
+ }
+});
