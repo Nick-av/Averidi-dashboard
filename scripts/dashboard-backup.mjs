@@ -153,6 +153,8 @@ async function restore(folder){
  try{
   await decryptFile(path.join(directory,'database.dump.enc'),temp,keyBytes);
   run('pg_restore',['--no-owner','--no-privileges','--exit-on-error',temp],{...migration.env,PGDATABASE:migration.identity.database,PGOPTIONS:'--statement-timeout=0'});
+  // Maintenance leases are process-lifetime coordination state, never portable recovery data.
+  run('psql',['--no-psqlrc','--command','DELETE FROM "DashboardStorageMaintenance"'],migration.env);
   const targetEnv={...process.env,DASHBOARD_DATABASE_URL:process.env.DASHBOARD_RECOVERY_DATABASE_URL,DASHBOARD_MIGRATION_DATABASE_URL:process.env.DASHBOARD_RECOVERY_MIGRATION_DATABASE_URL};
   const grants=spawnSync(process.execPath,['--import','tsx','scripts/grant-database-access.mjs'],{cwd:root,env:targetEnv,encoding:'utf8',stdio:['ignore','pipe','pipe'],maxBuffer:1024*1024});
   if(grants.error||grants.status!==0)throw Error('RECOVERY_DATABASE_GRANTS_FAILED');
