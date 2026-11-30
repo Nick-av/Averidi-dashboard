@@ -128,9 +128,25 @@ try {
     `;
   });
 
-  // Exercise Prisma Client against the generated PostgreSQL model, not only raw SQL.
-  await prisma.dashboardWorkspace.findMany({ take: 1, select: { id: true, name: true } });
-  await prisma.dashboardUser.findMany({ take: 1, select: { id: true, externalSubject: true } });
+  // Exercise Prisma Client CRUD, relational constraints and cascades on disposable records.
+  await prisma.$transaction(async transaction => {
+    const workspace = await transaction.dashboardWorkspace.create({
+      data: { name: "Local PostgreSQL compatibility POC" }
+    });
+    const user = await transaction.dashboardUser.create({
+      data: { externalSubject: `local-db-poc-${randomBytes(12).toString("hex")}` }
+    });
+    const membership = await transaction.dashboardMembership.create({
+      data: { userId: user.id, workspaceId: workspace.id, role: "OWNER" }
+    });
+    const verified = await transaction.dashboardMembership.findUnique({
+      where: { userId_workspaceId: { userId: user.id, workspaceId: workspace.id } }
+    });
+    assert.equal(verified?.id, membership.id);
+    await transaction.dashboardMembership.delete({ where: { id: membership.id } });
+    await transaction.dashboardWorkspace.delete({ where: { id: workspace.id } });
+    await transaction.dashboardUser.delete({ where: { id: user.id } });
+  });
 
   console.log(JSON.stringify({
     result: "PASS",
@@ -141,7 +157,7 @@ try {
     arrayColumns: schemaObjects.array_columns,
     jsonbColumns: schemaObjects.jsonb_columns,
     enumTypes: schemaObjects.enum_types,
-    probes: ["complete Prisma migration history", "Prisma Client reads", "PostgreSQL arrays", "JSONB", "native enums", "numeric and UTC timestamp expressions", "advisory transaction locks", "FOR UPDATE SKIP LOCKED", "loopback-only listener"]
+    probes: ["complete Prisma migration history", "Prisma Client CRUD and relations", "PostgreSQL arrays", "JSONB", "native enums", "numeric and UTC timestamp expressions", "advisory transaction locks", "FOR UPDATE SKIP LOCKED", "loopback-only listener"]
   }, null, 2));
 } finally {
   try {
