@@ -108,7 +108,7 @@ test('PWA-controlled Chromium login, session persistence, expiry, refresh, isola
   await page.goto(base+'/login');await page.getByLabel('Email',{exact:true}).fill(email);await page.getByLabel('Password',{exact:true}).fill(password);await page.getByRole('button',{name:'Sign in',exact:true}).click();await page.waitForURL(base+'/workspaces');
   assert.equal((await context.request.post(base+'/api/auth/logout',{headers:{origin}})).status(),200);
   assert.equal((await context.request.get(base+'/api/auth/me')).status(),401);
-  console.log('PASS: PWA-controlled Chromium login, scoped cookie persistence, refresh rotation, expiry, CSRF protection, isolation, logout-all and logout.');
+  console.log('PASS: Chromium PWA manifest/icon, installation prompt, service-worker update/reload, offline fallback/reconnect, login, session persistence/rotation/expiry, CSRF, isolation and logout.');
  }finally{
   if(browser)await browser.close();
   for(const child of children.reverse())if(child.exitCode===null){child.kill('SIGTERM');await Promise.race([new Promise(resolve=>child.once('exit',resolve)),new Promise(resolve=>setTimeout(resolve,3000))]);if(child.exitCode===null)child.kill('SIGKILL');}
