@@ -4,7 +4,7 @@ import { mkdtemp, mkdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import process from "node:process";
-import { startDashboardServer } from "../dashboard-server.mjs";
+import { assertSupportedNodeVersion, startDashboardServer, validateDesktopServerEnvironment } from "../dashboard-server.mjs";
 
 test("launches the existing Next.js CLI under Node 22 on loopback and waits for readiness", async () => {
   const root = await mkdtemp(path.join(tmpdir(), "averidi-dashboard-runtime-"));
@@ -24,7 +24,13 @@ test("launches the existing Next.js CLI under Node 22 on loopback and waits for 
       nodeExecutable: process.execPath,
       applicationRoot: root,
       port: 39175,
-      env: { PATH: process.env.PATH ?? "", DASHBOARD_WORKER_ENABLED: "false" }
+      env: {
+        PATH: process.env.PATH ?? "",
+        DASHBOARD_DATABASE_URL: "postgresql://desktop_user:local-password@127.0.0.1:5432/averidi_dashboard_desktop",
+        DASHBOARD_STORAGE_BACKEND: "local",
+        DASHBOARD_STORAGE_ROOT: path.join(root, "customer-data"),
+        DASHBOARD_WORKER_ENABLED: "false"
+      }
     });
     assert.equal(handle.name, "dashboard-web");
     assert.ok(Number.isInteger(handle.pid));
@@ -37,13 +43,26 @@ test("launches the existing Next.js CLI under Node 22 on loopback and waits for 
   }
 });
 
-test("rejects a non-Node-22 runtime before launching the app", async () => {
-  await assert.rejects(startDashboardServer({
-    nodeExecutable: process.execPath,
-    applicationRoot: process.cwd(),
-    port: 39176,
-    env: { PATH: process.env.PATH ?? "" }
-  }), /DESKTOP_RUNTIME_REQUIRES_NODE_22/);
+test("enforces the pinned Node.js 22 runtime version", () => {
+  assert.equal(assertSupportedNodeVersion("v22.23.5"), "v22.23.5");
+  assert.throws(() => assertSupportedNodeVersion("v20.19.0"), /DESKTOP_RUNTIME_REQUIRES_NODE_22/);
+});
+
+test("requires a dedicated loopback PostgreSQL database and local filesystem storage", () => {
+  assert.doesNotThrow(() => validateDesktopServerEnvironment({
+    DASHBOARD_DATABASE_URL: "postgresql://desktop_user:local-password@127.0.0.1:5432/averidi_dashboard_desktop",
+    DASHBOARD_STORAGE_BACKEND: "local",
+    DASHBOARD_STORAGE_ROOT: path.join(tmpdir(), "averidi-dashboard-data")
+  }));
+  assert.throws(() => validateDesktopServerEnvironment({
+    DASHBOARD_DATABASE_URL: "postgresql://user:password@database.example:5432/averidi_dashboard_desktop",
+    DASHBOARD_STORAGE_ROOT: path.join(tmpdir(), "averidi-dashboard-data")
+  }), /DESKTOP_RUNTIME_LOCAL_DATABASE_REQUIRED/);
+  assert.throws(() => validateDesktopServerEnvironment({
+    DASHBOARD_DATABASE_URL: "postgresql://desktop_user:local-password@127.0.0.1:5432/averidi_dashboard_desktop",
+    DASHBOARD_STORAGE_BACKEND: "object",
+    DASHBOARD_STORAGE_ROOT: path.join(tmpdir(), "averidi-dashboard-data")
+  }), /DESKTOP_RUNTIME_LOCAL_STORAGE_REQUIRED/);
 });
 
 test("refuses a missing Next.js server entry point", async () => {
