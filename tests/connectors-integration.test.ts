@@ -56,6 +56,66 @@ test('all eight connectors: scoped credentials, OAuth/renewal/revocation, persis
    const bytes=await readDashboardObject(dashboardStorageKey(workspaceId,created.datasetId,dataset.activeVersionId!));if(provider==='GOOGLE_SHEETS')assert.match(bytes.toString(),/"001"/);
    assert.equal(await db.dashboardRefreshExecution.count({where:{jobId:job!.id,status:'COMPLETED'}}),1);
   }
+  // Exercise a second successful synchronization and every important failure mode for every adapter.
+  for(const provider of connectorProviders){
+   const created=connections.get(provider)!,fixture=fixtures.get(provider)!;
+   const before=await db.dashboardDataset.findUniqueOrThrow({where:{id:created.datasetId}});
+   const refresh=await queueConnectorRefresh(actor,workspaceId,created.connectorId,'acceptance-refresh-'+provider);
+   const refreshClaim=await claimDashboardJob();assert.equal(refreshClaim?.id,refresh.id);
+   const refreshResult=await processConnectorRefresh(refreshClaim!,undefined,fixture.transport);
+   await finishDashboardJob(refresh.id,refreshClaim!.leaseToken!,true,undefined,refreshResult);
+   const refreshed=await db.dashboardDataset.findUniqueOrThrow({where:{id:created.datasetId},include:{versions:true}});
+   assert.equal(refreshed.versions.length,2,provider+' must persist a second successful snapshot');
+   assert.notEqual(refreshed.activeVersionId,before.activeVersionId,provider+' must activate the refreshed snapshot');
+   const lastGoodVersion=refreshed.activeVersionId!;
+
+   const limited=await queueConnectorRefresh(actor,workspaceId,created.connectorId,'acceptance-limit-'+provider);
+   const limitedClaim=await claimDashboardJob();assert.equal(limitedClaim?.id,limited.id);
+   await assert.rejects(()=>processConnectorRefresh(limitedClaim!,undefined,async()=>({status:429,headers:{'retry-after':'120'},body:{error:'private provider response'}})),error=>error instanceof ConnectorError&&error.message==='CONNECTOR_RATE_LIMITED');
+   await finishDashboardJob(limited.id,limitedClaim!.leaseToken!,false,'CONNECTOR_RATE_LIMITED',undefined,120);
+   const delayedSource=await db.dashboardDataSource.findUniqueOrThrow({where:{id:created.sourceId}});
+   assert.equal(delayedSource.status,'DELAYED',provider+' rate limits must be visible as delayed');
+   assert.equal((await db.dashboardDataset.findUniqueOrThrow({where:{id:created.datasetId}})).activeVersionId,lastGoodVersion,provider+' rate limits must preserve the last good data');
+   await db.dashboardJob.update({where:{id:limited.id},data:{status:'CANCELLED',finishedAt:new Date(),availableAt:new Date()}});
+   await markFailedDashboardProfile(limitedClaim!);
+   await db.$executeRaw`UPDATE "DashboardConnectorConfiguration" SET "refreshNotBefore"=NULL WHERE id=${created.connectorId}`;
+
+   const revoked=await queueConnectorRefresh(actor,workspaceId,created.connectorId,'acceptance-revoked-'+provider);
+   const revokedClaim=await claimDashboardJob();assert.equal(revokedClaim?.id,revoked.id);
+   await assert.rejects(()=>processConnectorRefresh(revokedClaim!,undefined,async()=>({status:401,headers:{},body:{error:'invalid_token'}})),error=>error instanceof ConnectorError&&error.message==='CONNECTOR_AUTH_REQUIRED');
+   await finishDashboardJob(revoked.id,revokedClaim!.leaseToken!,false,'CONNECTOR_AUTH_REQUIRED');
+   await markFailedDashboardProfile(revokedClaim!);
+   const expiredSource=await db.dashboardDataSource.findUniqueOrThrow({where:{id:created.sourceId}});
+   assert.equal(expiredSource.status,'EXPIRED',provider+' revoked credentials must require reconnection');
+   assert.equal(expiredSource.lastErrorCode,'CONNECTOR_AUTH_REQUIRED');
+   assert.equal((await db.dashboardConnectorConfiguration.findUniqueOrThrow({where:{id:created.connectorId}})).enabled,true,provider+' must remain reconnectable');
+   assert.equal((await db.dashboardDataset.findUniqueOrThrow({where:{id:created.datasetId}})).activeVersionId,lastGoodVersion,provider+' revoked access must preserve the last good data');
+
+   if(provider==='WOOCOMMERCE'){
+    await setConnectorApiCredential(actor,workspaceId,created.connectorId,{consumerKey:'ck_'+'c'.repeat(32),consumerSecret:'cs_'+'d'.repeat(32)},fixture.transport);
+   }else{
+    const authorization=await beginConnectorAuthorization(actor,workspaceId,created.connectorId),authorizationUrl=new URL(authorization.authorizationUrl);
+    const params=new URLSearchParams({state:authorizationUrl.searchParams.get('state')!,code:'fixture-code'});
+    if(provider==='QUICKBOOKS')params.set('realmId',connectorConfigs.QUICKBOOKS.realmId!);
+    if(provider==='SHOPIFY'){
+     params.set('shop',connectorConfigs.SHOPIFY.shop!);params.set('timestamp',String(Math.floor(Date.now()/1000)));
+     const message=[...params].sort(([a],[b])=>a.localeCompare(b)).map(([k,v])=>`${k}=${v}`).join('&');
+     params.set('hmac',createHmac('sha256','secret-SHOPIFY').update(message).digest('hex'));
+    }
+    await completeConnectorAuthorization(actor,workspaceId,created.connectorId,params,fixture.transport);
+   }
+
+   const failedSync=await queueConnectorRefresh(actor,workspaceId,created.connectorId,'acceptance-sync-failure-'+provider);
+   const failedSyncClaim=await claimDashboardJob();assert.equal(failedSyncClaim?.id,failedSync.id);
+   let syncError='';
+   await assert.rejects(()=>processConnectorRefresh(failedSyncClaim!,undefined,async()=>({status:200,headers:{},body:{}})),error=>{syncError=error instanceof Error?error.message:'';return /^CONNECTOR_/.test(syncError);});
+   await finishDashboardJob(failedSync.id,failedSyncClaim!.leaseToken!,false,syncError);
+   await markFailedDashboardProfile(failedSyncClaim!);
+   const failedSource=await db.dashboardDataSource.findUniqueOrThrow({where:{id:created.sourceId}});
+   assert.equal(failedSource.status,'FAILED',provider+' must not remain marked connected after a failed synchronization');
+   assert.equal(failedSource.lastErrorCode,syncError,provider+' must retain the actual synchronization error');
+   assert.equal((await db.dashboardDataset.findUniqueOrThrow({where:{id:created.datasetId}})).activeVersionId,lastGoodVersion,provider+' failed synchronization must preserve the last good data');
+  }
   const safe=JSON.stringify(await listConnectors(actor,workspaceId));assert.ok(!safe.includes('access-')&&!safe.includes('refresh-')&&!safe.includes('consumerSecret')&&!safe.includes('encryptedValue'));
   const google=connections.get('GOOGLE_SHEETS')!,active=(await db.dashboardDataset.findUniqueOrThrow({where:{id:google.datasetId}})).activeVersionId;
   // Native queue retry preserves Retry-After and leaves the last-good version untouched.

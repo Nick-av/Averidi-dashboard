@@ -17,7 +17,7 @@ const fields:Partial<Record<ConnectorProvider,{key:string;label:string;placehold
 };
 // Phase 1 offers Google Sheets; other adapters stay in code until their accounts are set up.
 // Plain-language connection problems instead of internal codes.
-const statusLabel:Record<string,string>={CONNECTED:'Connected',DISCONNECTED:'Not connected yet',FAILED:'Last import failed',PENDING:'Waiting',REFRESHING:'Importing',READY:'Ready',SYNCING:'Importing'};
+const statusLabel:Record<string,string>={CONNECTED:'Connected',DISCONNECTED:'Not connected yet',EXPIRED:'Reconnect required',DELAYED:'Retry scheduled',FAILED:'Last import failed',PENDING:'Waiting',REFRESHING:'Importing',READY:'Ready',SYNCING:'Importing'};
 function connectionProblem(provider:ConnectorProvider,code:string){
  const empty:Partial<Record<ConnectorProvider,string>>={SHOPIFY:'No orders were found in this store yet. Add a few orders in Shopify (Orders > Create order, then mark as paid), then click Refresh data.',GOOGLE_SHEETS:'The sheet or tab is empty. Check the link and tab name, make sure the first row has column headings, then click Refresh data.'};
  const messages:Record<string,string>={
@@ -29,7 +29,7 @@ function connectionProblem(provider:ConnectorProvider,code:string){
   CONNECTOR_LIMIT_EXCEEDED:'This source is larger than the current import limit (50,000 rows). Use a smaller range or tab.',
   CONNECTOR_INVALID_RESPONSE:provider==='SHOPIFY'?'Shopify did not allow the orders to be read. In your Shopify app settings, check the read_orders scope and protected customer data access, then Reconnect.':'The service returned data we could not read. Click Refresh data to try again.',
   CONNECTOR_NOT_CONFIGURED:'This connection is not switched on for the app yet. See the setup guide.',
-  CONNECTOR_AUTH_REQUIRED:'Click Connect to sign in and approve access.',
+  CONNECTOR_AUTH_REQUIRED:'Access has expired or been revoked. Click Reconnect to sign in and approve access again.',
   CONNECTOR_DISCONNECTED:'This connection is disconnected. Click Connect to sign in again.',
   CONNECTOR_PERMISSION_REQUIRED:'The account you signed in with cannot read this data. Check its permissions, then Reconnect.',
   CONNECTOR_ENDPOINT_FORBIDDEN:'The account you signed in with cannot read this data. Check its permissions, then Reconnect.',
