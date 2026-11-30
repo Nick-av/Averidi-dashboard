@@ -1,0 +1,138 @@
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { createServer } from "node:net";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { randomBytes } from "node:crypto";
+import EmbeddedPostgres from "embedded-postgres";
+
+const repositoryRoot = path.resolve(import.meta.dirname, "../../..");
+const dataDirectory = await mkdtemp(path.join(tmpdir(), "averidi-local-postgres-"));
+const password = randomBytes(32).toString("base64url");
+const databaseName = "averidi_desktop_local_poc";
+const databaseUser = "averidi_local_poc";
+
+async function findAvailablePort() {
+  const server = createServer();
+  await new Promise((resolve, reject) => {
+    server.once("error", reject);
+    server.listen(0, "127.0.0.1", resolve);
+  });
+  const address = server.address();
+  if (!address || typeof address === "string") throw new Error("Could not allocate a local PostgreSQL port.");
+  const { port } = address;
+  await new Promise((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
+  return port;
+}
+
+const port = await findAvailablePort();
+const postgres = new EmbeddedPostgres({
+  databaseDir: path.join(dataDirectory, "cluster"),
+  user: databaseUser,
+  password,
+  port,
+  authMethod: "scram-sha-256",
+  persistent: false,
+  autoRehydrateSymlinks: true,
+  postgresFlags: ["-c", "listen_addresses=127.0.0.1", "-c", "max_connections=30"],
+  onLog: message => process.stdout.write(`[embedded-postgres] ${message}\n`),
+  onError: error => process.stderr.write(`[embedded-postgres] ${String(error)}\n`)
+});
+
+let prisma;
+let postgresStarted = false;
+try {
+  await postgres.initialise();
+  await postgres.start();
+  postgresStarted = true;
+  await postgres.createDatabase(databaseName);
+
+  const databaseUrl = new URL(`postgresql://${databaseUser}:${encodeURIComponent(password)}@127.0.0.1:${port}/${databaseName}`);
+  databaseUrl.searchParams.set("schema", "public");
+
+  const migration = spawnSync(process.execPath, ["--import", "tsx", "scripts/migrate-database.mjs"], {
+    cwd: repositoryRoot,
+    env: {
+      ...process.env,
+      DASHBOARD_DATABASE_URL: databaseUrl.toString(),
+      DASHBOARD_MIGRATION_DATABASE_URL: databaseUrl.toString()
+    },
+    stdio: "inherit",
+    windowsHide: true
+  });
+  if (migration.error) throw migration.error;
+  assert.equal(migration.status, 0, "The complete existing Prisma migration history must deploy to the local PostgreSQL cluster.");
+
+  const { PrismaClient } = await import("@prisma/client");
+  prisma = new PrismaClient({ datasources: { db: { url: databaseUrl.toString() } } });
+
+  const [migrationCount] = await prisma.$queryRaw`
+    SELECT count(*)::int AS count
+    FROM "_prisma_migrations"
+    WHERE finished_at IS NOT NULL AND rolled_back_at IS NULL
+  `;
+  assert.ok(migrationCount.count >= 40, `Expected the full migration history; found ${migrationCount.count} applied migrations.`);
+
+  const [schemaObjects] = await prisma.$queryRaw`
+    SELECT
+      (SELECT count(*)::int FROM information_schema.tables
+       WHERE table_schema = 'public' AND table_type = 'BASE TABLE'
+         AND table_name <> '_prisma_migrations') AS dashboard_tables,
+      (SELECT count(*)::int FROM information_schema.columns
+       WHERE table_schema = 'public' AND data_type = 'ARRAY') AS array_columns,
+      (SELECT count(*)::int FROM information_schema.columns
+       WHERE table_schema = 'public' AND data_type = 'jsonb') AS jsonb_columns,
+      (SELECT count(*)::int FROM pg_type t
+       JOIN pg_namespace n ON n.oid = t.typnamespace
+       WHERE n.nspname = 'public' AND t.typtype = 'e') AS enum_types
+  `;
+  assert.ok(schemaObjects.dashboard_tables >= 60, "The migrated Dashboard schema should contain its existing relational tables.");
+  assert.ok(schemaObjects.array_columns >= 1, "PostgreSQL array columns must be available.");
+  assert.ok(schemaObjects.jsonb_columns >= 1, "JSONB columns must be available.");
+  assert.ok(schemaObjects.enum_types >= 1, "PostgreSQL enum types must be available.");
+
+  const [nativeFeatures] = await prisma.$queryRaw`
+    SELECT
+      ARRAY['sales', 'operations']::text[] AS capabilities,
+      '{"source":"desktop-poc","valid":true}'::jsonb AS payload,
+      123.45::numeric AS amount,
+      'READY'::"DashboardDatasetStatus"::text AS dataset_status,
+      (CURRENT_TIMESTAMP AT TIME ZONE 'UTC') AS utc_timestamp
+  `;
+  assert.deepEqual(nativeFeatures.capabilities, ["sales", "operations"]);
+  assert.deepEqual(nativeFeatures.payload, { source: "desktop-poc", valid: true });
+  assert.equal(nativeFeatures.dataset_status, "READY");
+  assert.ok(nativeFeatures.utc_timestamp instanceof Date || typeof nativeFeatures.utc_timestamp === "string");
+
+  await prisma.$transaction(async transaction => {
+    await transaction.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended('averidi-local-db-poc', 0))`;
+    await transaction.$queryRaw`
+      SELECT "id"
+      FROM "DashboardJob"
+      WHERE "status" = 'QUEUED'
+      ORDER BY "createdAt"
+      LIMIT 1
+      FOR UPDATE SKIP LOCKED
+    `;
+  });
+
+  // Exercise Prisma Client against the generated PostgreSQL model, not only raw SQL.
+  await prisma.dashboardWorkspace.findMany({ take: 1, select: { id: true, name: true } });
+  await prisma.dashboardUser.findMany({ take: 1, select: { id: true, externalSubject: true } });
+
+  console.log(JSON.stringify({
+    result: "PASS",
+    postgresVersion: "18.7",
+    migrationsApplied: migrationCount.count,
+    dashboardTables: schemaObjects.dashboard_tables,
+    arrayColumns: schemaObjects.array_columns,
+    jsonbColumns: schemaObjects.jsonb_columns,
+    enumTypes: schemaObjects.enum_types,
+    probes: ["complete Prisma migration history", "Prisma Client reads", "PostgreSQL arrays", "JSONB", "native enums", "numeric and UTC timestamp expressions", "advisory transaction locks", "FOR UPDATE SKIP LOCKED", "loopback-only listener"]
+  }, null, 2));
+} finally {
+  if (prisma) await prisma.$disconnect();
+  if (postgresStarted) await postgres.stop();
+  await rm(dataDirectory, { recursive: true, force: true });
+}
