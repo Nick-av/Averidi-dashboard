@@ -25,7 +25,7 @@ export async function collectSamples(config,env=process.env){
   probeChild(['--import','tsx','scripts/check-database.mjs'],env).then(v=>['database',v]),
   probeChild(['--import','tsx','scripts/check-worker.mjs'],env).then(v=>['worker',v]),
   collectInfrastructureMetrics(env).then(value=>['infrastructure',infrastructureHealthy(value,config)]).catch(()=>['infrastructure',false]),
-  ...['failedJobs','queueDelay','expiredLeases','operationalErrors','refreshFailures','metricFailures','requestErrors','requestLatency','jobLatency'].map(signal=>probeChild(['--import','tsx','scripts/monitoring/database.mjs',signal],env).then(v=>[signal,v])),
+  ...['failedJobs','uploadFailures','calculationFailures','authenticationFailures','paymentFailures','queueDelay','expiredLeases','operationalErrors','refreshFailures','metricFailures','requestErrors','requestLatency','jobLatency'].map(signal=>probeChild(['--import','tsx','scripts/monitoring/database.mjs',signal],env).then(v=>[signal,v])),
  ]);return Object.fromEntries(pairs);
 }
 
