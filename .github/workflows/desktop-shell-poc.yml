@@ -1,0 +1,52 @@
+name: Desktop shell proof of concept
+
+on:
+  push:
+    branches: [app-creation]
+    paths:
+      - "desktop/poc/electron/**"
+      - ".github/workflows/desktop-shell-poc.yml"
+  pull_request:
+    branches: [app-creation]
+    paths:
+      - "desktop/poc/electron/**"
+      - ".github/workflows/desktop-shell-poc.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: desktop-shell-poc-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  shell-poc:
+    name: Electron shell POC (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        working-directory: desktop/poc/electron
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: desktop/poc/electron/package-lock.json
+
+      - name: Install isolated POC dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Run shell security and scope tests
+        run: npm test
+
+      - name: Build unpacked native desktop package
+        run: npm run pack
