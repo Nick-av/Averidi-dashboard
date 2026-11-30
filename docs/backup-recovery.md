@@ -17,7 +17,7 @@ Run `npm run backup:run` from the repository root using Node 22 and PostgreSQL 1
 
 The runner creates one timestamped, uniquely named backup directory containing:
 
-- `database.dump.enc` and its authenticated metadata: a PostgreSQL custom-format dump encrypted with AES-256-GCM. The dump is streamed to disk and the plaintext temporary dump is removed.
+- `database.dump.enc` and its authenticated metadata: a PostgreSQL custom-format dump encrypted with AES-256-GCM. The dump is streamed directly through encryption to disk; no plaintext database dump file is written.
 - `storage/`: the existing encrypted storage backup, including its manifest, checksums, object sizes and exact database references.
 - `manifest.json`: completion status, timestamp, database checksum/size, storage object counts and configured RPO/RTO.
 
