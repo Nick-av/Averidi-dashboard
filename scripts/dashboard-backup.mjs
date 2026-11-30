@@ -1,4 +1,6 @@
-import {spawnSync} from 'node:child_process';
+import {spawn,spawnSync} from 'node:child_process';
+import * as backupModule from '../src/features/storage/backup.ts';
+const {createStorageBackup}=backupModule.default??backupModule;
 import {createCipheriv,createDecipheriv,createHash,randomBytes,randomUUID} from 'node:crypto';
 import {createReadStream,createWriteStream} from 'node:fs';
 import {mkdir,lstat,realpath,readdir,rm,stat,open,readFile} from 'node:fs/promises';
@@ -71,6 +73,12 @@ function run(name,args,env){
  if(result.error||result.status!==0)throw Error(name==='pg_dump'?'DATABASE_BACKUP_FAILED':name==='pg_restore'?'DATABASE_RESTORE_FAILED':'DATABASE_BACKUP_TOOL_FAILED');
  return result.stdout.trim();
 }
+async function runLong(name,args,env,renew){
+ const child=spawn(command(name),args,{cwd:root,env,stdio:['ignore','ignore','ignore']});
+ let renewalFailed=false;const timer=setInterval(()=>{renew().catch(()=>{renewalFailed=true;child.kill('SIGTERM');});},60000);timer.unref();
+ try{const code=await new Promise((resolve,reject)=>{child.once('error',reject);child.once('close',resolve);});if(code!==0||renewalFailed)throw Error('DATABASE_BACKUP_FAILED');}
+ finally{clearInterval(timer);}
+}
 function checkPgTools(){
  for(const name of ['pg_dump','pg_restore','psql']){
   const version=run(name,['--version'],process.env);
@@ -96,7 +104,7 @@ export async function prune(rootDir,days,now=new Date()){
  return expired.length;
 }
 async function backup(){
- fail(process.env.DASHBOARD_BACKUP_QUIESCED==='true'&&process.env.DASHBOARD_WORKER_ENABLED==='false','BACKUP_REQUIRES_QUIESCED_APPLICATION');
+ fail(process.env.DASHBOARD_WORKER_ENABLED==='false','BACKUP_REQUIRES_WORKER_DISABLED');
  const rootDir=await privateDirectory(process.env.DASHBOARD_BACKUP_ROOT??'',true);
  await ensureSeparateRoots(rootDir);
  const retention=parseRetention(process.env.DASHBOARD_BACKUP_RETENTION_DAYS);
@@ -110,12 +118,15 @@ async function backup(){
  const raw=path.join(folder,'database.dump'),encrypted=path.join(folder,'database.dump.enc'),storage=path.join(folder,'storage');
  let complete=false;
  try{
-  const pg=source.env;run('pg_dump',['--format=custom','--no-owner','--no-privileges','--file',raw],pg);
-  const database=await encryptFile(raw,encrypted,keyBytes);await rm(raw,{force:true});
   await mkdir(storage,{mode:0o700});
-  const child=spawnSync(process.execPath,['--import','tsx','scripts/storage-backup.mjs','backup',storage],{cwd:root,env:{...process.env,DASHBOARD_WORKER_ENABLED:'false'},encoding:'utf8',stdio:['ignore','pipe','pipe'],maxBuffer:1024*1024});
-  if(child.error||child.status!==0)throw Error('STORAGE_BACKUP_FAILED');
-  let storageResult;try{storageResult=JSON.parse(child.stdout.trim().split('\n').at(-1));}catch{throw Error('STORAGE_BACKUP_FAILED');}
+  let database,storageResult;
+  storageResult=await createStorageBackup(storage,process.env.DASHBOARD_STORAGE_BACKUP_KEY,undefined,undefined,async renew=>{
+   await renew();
+   await runLong('pg_dump',['--format=custom','--no-owner','--no-privileges','--file',raw],source.env,renew);
+   database=await encryptFile(raw,encrypted,keyBytes);await rm(raw,{force:true});
+   await renew();
+  });
+  fail(!!database,'DATABASE_BACKUP_FAILED');
   const manifest={version:1,status:'COMPLETE',createdAt:createdAt.toISOString(),database:{file:'database.dump.enc',...database},storage:{directory:'storage',...storageResult},retentionDays:retention};
   await writePrivate(path.join(folder,'manifest.json'),Buffer.from(JSON.stringify(manifest,null,2)+'\n'));
   complete=true;
