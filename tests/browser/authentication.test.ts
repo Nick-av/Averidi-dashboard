@@ -23,7 +23,16 @@ test('PWA-controlled Chromium login, session persistence, expiry, refresh, isola
  try{
   const user=await db.dashboardUser.create({data:{externalSubject:'dashboard-local|'+id,email,displayName:'Browser Test',passwordHash:await hashPassword(password),emailVerifiedAt:new Date()}});
   userId=user.id;
-  proxy=https.createServer({cert,key},(req,res)=>{const upstream=http.request({hostname:'127.0.0.1',port:appPort,path:req.url,method:req.method,headers:req.headers},reply=>{res.writeHead(reply.statusCode??502,reply.headers);reply.pipe(res);});upstream.on('error',()=>{res.writeHead(502);res.end();});req.pipe(upstream);});
+  const workerSource=await readFile(new URL('../../public/dashboard/app/sw.js',import.meta.url),'utf8');
+  let workerRevision=1,workerRevisionTwoServed=0;
+  proxy=https.createServer({cert,key},(req,res)=>{
+   if(new URL(req.url??'/', 'https://localhost').pathname==='/dashboard/app/sw.js'){
+    if(workerRevision===2)workerRevisionTwoServed++;
+    res.writeHead(200,{'Content-Type':'application/javascript; charset=utf-8','Cache-Control':'no-cache','Service-Worker-Allowed':'/dashboard/app/'});
+    res.end(workerSource+'\\n/* PWA acceptance revision '+workerRevision+' */');return;
+   }
+   const upstream=http.request({hostname:'127.0.0.1',port:appPort,path:req.url,method:req.method,headers:req.headers},reply=>{res.writeHead(reply.statusCode??502,reply.headers);reply.pipe(res);});upstream.on('error',()=>{res.writeHead(502);res.end();});req.pipe(upstream);
+  });
   const tlsPort=await listen(proxy),origin='https://localhost:'+tlsPort,base=origin+'/dashboard/app';
   const env:NodeJS.ProcessEnv={...process.env,CHECKPOINT_DISABLE:'1',NEXT_TELEMETRY_DISABLED:'1',DASHBOARD_PUBLIC_ORIGIN:origin,DASHBOARD_SESSION_SECRET:secret,DASHBOARD_SESSION_VERSION:'browser-test',DASHBOARD_WORKER_ENABLED:'false',DASHBOARD_EXTERNAL_INTEGRATIONS_ENABLED:'false',DASHBOARD_RELEASE_MODE:'GENERAL',DASHBOARD_BETA_WORKSPACE_IDS:''};
   delete env.DASHBOARD_MIGRATION_DATABASE_URL;
