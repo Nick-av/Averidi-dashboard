@@ -40,7 +40,7 @@ export default function PwaInstallationExperience() {
     const isSafari = /Safari/i.test(ua)
       && !/(?:CriOS|FxiOS|EdgiOS|OPiOS|Chrome|Chromium|Edg)/i.test(ua);
 
-    if (isIOS && isSafari) setPlatform("safari-ios");
+    if (isIOS) setPlatform("safari-ios");
     else if (!isIOS && isSafari && /Macintosh/i.test(ua)) setPlatform("safari-macos");
     else if (!isIOS && /(?:Chrome|Chromium|Edg)/i.test(ua)) setPlatform("chromium");
 
@@ -92,7 +92,7 @@ export default function PwaInstallationExperience() {
   if (!platform || installed || dismissed) return null;
 
   const instructions = platform === "safari-ios"
-    ? "In Safari, tap Share, then choose Add to Home Screen. Confirm Add to place Averidi on your Home Screen."
+    ? "On your iPhone or iPad, tap Share in Safari or another supported browser, then choose Add to Home Screen. Confirm Add to place Averidi on your Home Screen."
     : platform === "safari-macos"
       ? "In Safari on a supported macOS version, choose File, then Add to Dock. Averidi will open in its own window."
       : "Use the browser's Install Averidi Dashboard option from the address-bar install icon or the browser menu. In Microsoft Edge, look under Apps.";
