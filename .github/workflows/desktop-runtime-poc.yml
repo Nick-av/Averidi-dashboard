@@ -1,0 +1,37 @@
+name: Desktop local runtime proof of concept
+
+on:
+  push:
+    branches: [app-creation]
+    paths:
+      - "desktop/runtime/**"
+      - ".github/workflows/desktop-runtime-poc.yml"
+  pull_request:
+    paths:
+      - "desktop/runtime/**"
+      - ".github/workflows/desktop-runtime-poc.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: desktop-runtime-poc-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  runtime-supervisor:
+    name: Runtime supervisor (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-15-intel, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Test local service process lifecycle
+        run: node --test desktop/runtime/tests/*.test.mjs
