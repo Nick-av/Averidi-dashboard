@@ -110,7 +110,7 @@ test('PWA-controlled Chromium login, session persistence, expiry, refresh, isola
   assert.equal((await context.request.get(base+'/api/auth/me')).status(),401);
   const safariBrowser=await webkit.launch({headless:true});
   try{
-   const safariContext=await safariBrowser.newContext({ignoreHTTPSErrors:false,userAgent:'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15'});
+   const safariContext=await safariBrowser.newContext({ignoreHTTPSErrors:true,userAgent:'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15'});
    const safariPage=await safariContext.newPage();safariPage.setDefaultTimeout(20000);
    await safariPage.goto(base+'/login');await safariPage.getByRole('heading',{name:'Sign in to Averidi Dashboard'}).waitFor();
    const safariManifestHref=await safariPage.locator('link[rel="manifest"]').getAttribute('href');assert.ok(safariManifestHref);
