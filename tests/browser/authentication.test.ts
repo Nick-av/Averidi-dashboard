@@ -33,6 +33,11 @@ test('PWA-controlled Chromium login, session persistence, expiry, refresh, isola
   const context=await browser.newContext({ignoreHTTPSErrors:false});contexts.push(context);
   const page=await context.newPage();page.setDefaultTimeout(20000);
   await page.goto(base+'/login');await page.getByRole('heading',{name:'Sign in to Averidi Dashboard'}).waitFor();
+  const manifestHref=await page.locator('link[rel="manifest"]').getAttribute('href');assert.ok(manifestHref);
+  const manifestResponse=await context.request.get(new URL(manifestHref!,origin).toString());assert.equal(manifestResponse.status(),200);
+  const manifest=await manifestResponse.json() as {name?:string;short_name?:string;start_url?:string;scope?:string;display?:string;icons?:Array<{src:string}>};
+  assert.equal(manifest.name,'Averidi Dashboard');assert.equal(manifest.short_name,'Averidi');assert.equal(manifest.start_url,'./');assert.equal(manifest.scope,'./');assert.equal(manifest.display,'standalone');
+  assert.ok(manifest.icons?.length);assert.equal((await context.request.get(new URL(manifest.icons[0].src,new URL(manifestHref!,origin)).toString())).status(),200);
   const workerScope=await page.evaluate(async()=> (await navigator.serviceWorker.ready).scope);
   assert.equal(workerScope,base+'/');
   await page.waitForFunction(()=>Boolean(navigator.serviceWorker.controller));
