@@ -187,7 +187,7 @@ async function restore(folder){
   }else{
    const pairs=[['DASHBOARD_RECOVERY_OBJECT_ENDPOINT','DASHBOARD_OBJECT_ENDPOINT'],['DASHBOARD_RECOVERY_OBJECT_BUCKET','DASHBOARD_OBJECT_BUCKET'],['DASHBOARD_RECOVERY_OBJECT_REGION','DASHBOARD_OBJECT_REGION'],['DASHBOARD_RECOVERY_OBJECT_ACCESS_KEY_ID','DASHBOARD_OBJECT_ACCESS_KEY_ID'],['DASHBOARD_RECOVERY_OBJECT_SECRET_ACCESS_KEY','DASHBOARD_OBJECT_SECRET_ACCESS_KEY']];
    for(const [sourceKey,targetKey] of pairs){fail(!!process.env[sourceKey],'RECOVERY_OBJECT_STORAGE_TARGET_REQUIRED');storageEnv[targetKey]=process.env[sourceKey];}
-   fail(storageEnv.DASHBOARD_OBJECT_BUCKET!==process.env.DASHBOARD_OBJECT_BUCKET,'RECOVERY_STORAGE_TARGET_MUST_BE_SEPARATE');
+   fail(storageEnv.DASHBOARD_OBJECT_BUCKET!==process.env.DASHBOARD_OBJECT_BUCKET&&storageEnv.DASHBOARD_OBJECT_ACCESS_KEY_ID!==process.env.DASHBOARD_OBJECT_ACCESS_KEY_ID,'RECOVERY_STORAGE_TARGET_MUST_BE_SEPARATE');
   }
   const storage=spawnSync(process.execPath,['--import','tsx','scripts/storage-backup.mjs','restore',path.join(directory,'storage')],{cwd:root,env:storageEnv,encoding:'utf8',stdio:['ignore','pipe','pipe'],maxBuffer:1024*1024});
   if(storage.error||storage.status!==0)throw Error('RECOVERY_STORAGE_RESTORE_FAILED');
