@@ -3,7 +3,7 @@ import {randomUUID} from 'node:crypto';
 /** @typedef {{id:string,createdAt:number,changes:Array<{signal:string,status:string}>}} MonitorEvent */
 /** @typedef {{version:number,updatedAt:number,signals:Record<string,{active:boolean,failures:number,successes:number,lastSent:number}>,pending:MonitorEvent|null}} MonitorState */
 
-export const signalNames=['application','storage','database','worker','failedJobs','queueDelay','expiredLeases','operationalErrors','refreshFailures','metricFailures','requestErrors','requestLatency','jobLatency','infrastructure'];
+export const signalNames=['application','storage','database','worker','failedJobs','uploadFailures','calculationFailures','authenticationFailures','paymentFailures','queueDelay','expiredLeases','operationalErrors','refreshFailures','metricFailures','requestErrors','requestLatency','jobLatency','infrastructure'];
 export function monitoringConfig(env){
  const integer=(key,fallback,min,max)=>{const raw=env[key]??String(fallback);if(!/^\d+$/.test(raw)||!Number.isSafeInteger(Number(raw))||Number(raw)<min||Number(raw)>max)throw Error('MONITOR_CONFIGURATION_INVALID');return Number(raw);};
  let url;try{url=new URL(env.DASHBOARD_MONITOR_READY_URL);}catch{throw Error('MONITOR_CONFIGURATION_INVALID');}
@@ -17,7 +17,7 @@ export function monitoringConfig(env){
   failureSamples:integer('DASHBOARD_MONITOR_FAILURE_SAMPLES',2,1,20),recoverySamples:integer('DASHBOARD_MONITOR_RECOVERY_SAMPLES',2,1,20),
   reminderMs:integer('DASHBOARD_MONITOR_REMINDER_SECONDS',1800,60,86400)*1000,
   windowSeconds:integer('DASHBOARD_MONITOR_WINDOW_SECONDS',900,60,86400),queueSeconds:integer('DASHBOARD_MONITOR_QUEUE_SECONDS',300,30,86400),
-  refreshFailures:integer('DASHBOARD_MONITOR_REFRESH_FAILURES',1,1,1000000),metricFailures:integer('DASHBOARD_MONITOR_METRIC_FAILURES',1,1,1000000),requestErrors:integer('DASHBOARD_MONITOR_REQUEST_ERRORS',1,1,1000000),requestMaxMs:integer('DASHBOARD_MONITOR_REQUEST_MAX_MS',15000,1,3600000),jobMaxMs:integer('DASHBOARD_MONITOR_JOB_MAX_MS',600000,1000,86400000),cpuLoadPerCore:integer('DASHBOARD_MONITOR_CPU_LOAD_PER_CORE',2,1,100),memoryPercent:integer('DASHBOARD_MONITOR_MEMORY_PERCENT',95,1,100),diskPercent:integer('DASHBOARD_MONITOR_DISK_PERCENT',90,1,100),
+  refreshFailures:integer('DASHBOARD_MONITOR_REFRESH_FAILURES',1,1,1000000),metricFailures:integer('DASHBOARD_MONITOR_METRIC_FAILURES',1,1,1000000),uploadFailures:integer('DASHBOARD_MONITOR_UPLOAD_FAILURES',1,1,1000000),calculationFailures:integer('DASHBOARD_MONITOR_CALCULATION_FAILURES',1,1,1000000),authenticationFailures:integer('DASHBOARD_MONITOR_AUTHENTICATION_FAILURES',10,1,1000000),paymentFailures:integer('DASHBOARD_MONITOR_PAYMENT_FAILURES',1,1,1000000),requestErrors:integer('DASHBOARD_MONITOR_REQUEST_ERRORS',1,1,1000000),requestMaxMs:integer('DASHBOARD_MONITOR_REQUEST_MAX_MS',15000,1,3600000),jobMaxMs:integer('DASHBOARD_MONITOR_JOB_MAX_MS',600000,1000,86400000),cpuLoadPerCore:integer('DASHBOARD_MONITOR_CPU_LOAD_PER_CORE',2,1,100),memoryPercent:integer('DASHBOARD_MONITOR_MEMORY_PERCENT',95,1,100),diskPercent:integer('DASHBOARD_MONITOR_DISK_PERCENT',90,1,100),
   failedJobs:integer('DASHBOARD_MONITOR_FAILED_JOBS',1,1,1000000),expiredLeases:integer('DASHBOARD_MONITOR_EXPIRED_LEASES',1,1,1000000),operationalErrors:integer('DASHBOARD_MONITOR_OPERATIONAL_ERRORS',1,1,1000000)};
 }
 /** @returns {MonitorState} */
