@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>Averidi Dashboard — Desktop Shell POC</title>
+  <link rel="stylesheet" href="./styles.css">
+  <script defer src="./renderer.js"></script>
+</head>
+<body>
+  <main>
+    <p class="eyebrow">AVERIDI DASHBOARD · DESKTOP TECHNICAL POC</p>
+    <h1>Desktop shell is running.</h1>
+    <p>This proof of concept verifies a packaged Electron window, a private application protocol, and a sandboxed renderer.</p>
+    <section aria-labelledby="runtime-title">
+      <h2 id="runtime-title">Runtime boundary</h2>
+      <dl>
+        <div><dt>Shell</dt><dd>Electron main process</dd></div>
+        <div><dt>Renderer</dt><dd id="renderer-status">Checking…</dd></div>
+        <div><dt>Application data</dt><dd>Not accessed by this proof of concept</dd></div>
+      </dl>
+    </section>
+    <p class="notice">This is a shell demonstration only. It does not connect to a database, start the Dashboard server or worker, or provide offline Dashboard functionality.</p>
+  </main>
+</body>
+</html>
