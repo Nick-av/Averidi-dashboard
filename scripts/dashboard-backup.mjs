@@ -48,17 +48,19 @@ async function writePrivate(file,bytes){
 }
 export async function encryptFile(source,target,keyBytes){
  const nonce=randomBytes(12),cipher=createCipheriv('aes-256-gcm',keyBytes,nonce);cipher.setAAD(aad);
- const digest=createHash('sha256');let size=0;
- const meter=new Transform({transform(chunk,encoding,callback){size+=chunk.length;digest.update(chunk);callback(null,chunk);}});
- await pipeline(createReadStream(source),meter,cipher,createWriteStream(target,{flags:'wx',mode:0o600}));
- const info=await stat(target);
- await writePrivate(target+'.meta',Buffer.from(JSON.stringify({version:1,nonce:nonce.toString('hex'),tag:cipher.getAuthTag().toString('hex'),sha256:digest.digest('hex'),size:String(size),encryptedBytes:String(info.size)})));
- return {sha256:sha(await readFile(target)),size:String(size),encryptedBytes:String(info.size)};
+ const plainDigest=createHash('sha256'),encryptedDigest=createHash('sha256');let size=0,encryptedBytes=0;
+ const plainMeter=new Transform({transform(chunk,encoding,callback){size+=chunk.length;plainDigest.update(chunk);callback(null,chunk);}});
+ const encryptedMeter=new Transform({transform(chunk,encoding,callback){encryptedBytes+=chunk.length;encryptedDigest.update(chunk);callback(null,chunk);}});
+ await pipeline(createReadStream(source),plainMeter,cipher,encryptedMeter,createWriteStream(target,{flags:'wx',mode:0o600}));
+ const plainHash=plainDigest.digest('hex'),encryptedHash=encryptedDigest.digest('hex');
+ await writePrivate(target+'.meta',Buffer.from(JSON.stringify({version:1,nonce:nonce.toString('hex'),tag:cipher.getAuthTag().toString('hex'),sha256:plainHash,size:String(size),encryptedSha256:encryptedHash,encryptedBytes:String(encryptedBytes)})));
+ return {sha256:plainHash,size:String(size),encryptedSha256:encryptedHash,encryptedBytes:String(encryptedBytes)};
 }
 export async function decryptFile(source,target,keyBytes){
+ const metaInfo=await lstat(source+'.meta');fail(metaInfo.isFile()&&!metaInfo.isSymbolicLink()&&(metaInfo.mode&0o077)===0&&await realpath(source+'.meta')===source+'.meta','BACKUP_FILE_INVALID');
  const raw=JSON.parse(await readFile(source+'.meta','utf8'));
- fail(raw?.version===1&&/^[a-f0-9]{24}$/.test(raw.nonce)&&/^[a-f0-9]{32}$/.test(raw.tag)&&/^[a-f0-9]{64}$/.test(raw.sha256)&&/^\d+$/.test(raw.size)&&/^\d+$/.test(raw.encryptedBytes),'DATABASE_BACKUP_CORRUPT');
- const info=await lstat(source);fail(info.isFile()&&!info.isSymbolicLink()&&(info.mode&0o077)===0&&String(info.size)===raw.encryptedBytes,'DATABASE_BACKUP_CORRUPT');
+ fail(raw?.version===1&&/^[a-f0-9]{24}$/.test(raw.nonce)&&/^[a-f0-9]{32}$/.test(raw.tag)&&/^[a-f0-9]{64}$/.test(raw.sha256)&&/^[a-f0-9]{64}$/.test(raw.encryptedSha256)&&/^\d+$/.test(raw.size)&&/^\d+$/.test(raw.encryptedBytes),'DATABASE_BACKUP_CORRUPT');
+ const info=await lstat(source);fail(info.isFile()&&!info.isSymbolicLink()&&(info.mode&0o077)===0&&String(info.size)===raw.encryptedBytes&&await realpath(source)===source,'DATABASE_BACKUP_CORRUPT');
  const decipher=createDecipheriv('aes-256-gcm',keyBytes,Buffer.from(raw.nonce,'hex'));decipher.setAAD(aad);decipher.setAuthTag(Buffer.from(raw.tag,'hex'));
  const digest=createHash('sha256');let size=0;
  const meter=new Transform({transform(chunk,encoding,callback){size+=chunk.length;digest.update(chunk);callback(null,chunk);}});
