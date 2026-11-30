@@ -1,16 +1,19 @@
 "use client";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 type ConnectionState = "checking" | "connected" | "offline" | "unavailable";
-const HEALTH_URL = "/dashboard/app/api/health";
+const HEALTH_URL = "/dashboard/app/api/health/ready";
 const CHECK_INTERVAL_MS = 30_000;
 const REQUEST_INTERRUPTED_EVENT = "averidi:request-interrupted";
 /** Reports hosted-service connectivity without caching or exposing customer data. */
 export default function PwaConnectivityStatus() {
- const [connection,setConnection]=useState<ConnectionState>("checking");
+ const [connection,setConnection]=useState<ConnectionState>("connected");
+ const checkInFlight=useRef(false);
  const [requestInterrupted,setRequestInterrupted]=useState(false);
  const [checking,setChecking]=useState(false);
  const checkConnection=useCallback(async()=>{
   if(!navigator.onLine){setConnection("offline");setChecking(false);return;}
+  if(checkInFlight.current)return;
+  checkInFlight.current=true;
   setChecking(true);
   const controller=new AbortController();
   const timeout=window.setTimeout(()=>controller.abort(),8_000);
@@ -18,7 +21,7 @@ export default function PwaConnectivityStatus() {
    const response=await fetch(HEALTH_URL,{method:"GET",credentials:"omit",cache:"no-store",headers:{Accept:"application/json"},signal:controller.signal});
    setConnection(response.ok?"connected":"unavailable");
   }catch{setConnection(navigator.onLine?"unavailable":"offline");}
-  finally{window.clearTimeout(timeout);setChecking(false);}
+  finally{window.clearTimeout(timeout);checkInFlight.current=false;setChecking(false);}
  },[]);
  useEffect(()=>{
   const onOffline=()=>setConnection("offline");
