@@ -8,7 +8,7 @@ try{
   const [clock]=await tx.$queryRaw`SELECT now() AT TIME ZONE 'UTC' AS now`;
   const now=clock.now,since=new Date(now.getTime()-config.windowSeconds*1000);
   if(signal==='failedJobs')return tx.dashboardJob.count({where:{status:'FAILED',finishedAt:{gte:since,lte:now}}});
-  if(signal==='uploadFailures')return tx.dashboardJob.count({where:{kind:{in:['DATASET_PROFILE','DATASET_INGEST']},status:'FAILED',finishedAt:{gte:since,lte:now}}});
+  if(signal==='uploadFailures'){const [jobs,requests]=await Promise.all([tx.dashboardJob.count({where:{kind:{in:['DATASET_PROFILE','DATASET_INGEST']},status:'FAILED',finishedAt:{gte:since,lte:now}}}),tx.dashboardObservationBucket.aggregate({where:{kind:'REQUEST',name:'/api/workspaces/[workspaceId]/datasets/[datasetId]/versions',outcome:{in:['4xx','5xx']},window:{gte:since,lte:now}},_sum:{count:true}})]);return jobs+(requests._sum.count??0);}
   if(signal==='calculationFailures')return tx.dashboardJob.count({where:{kind:{in:['DATASET_ANALYZE','METRICS_CALCULATE']},status:'FAILED',finishedAt:{gte:since,lte:now}}});
   if(signal==='authenticationFailures'){const value=await tx.dashboardObservationBucket.aggregate({where:{kind:'REQUEST',name:{in:['/api/auth/callback','/api/auth/me','/api/auth/refresh','/api/auth/session','/api/auth/logout','/api/auth/logout-all']},outcome:{in:['4xx','5xx']},window:{gte:since,lte:now}},_sum:{count:true}});return value._sum.count??0;}
   if(signal==='paymentFailures')return tx.dashboardBillingEvent.count({where:{type:{in:['invoice.payment_failed','checkout.session.async_payment_failed']},createdAt:{gte:since,lte:now}}});
