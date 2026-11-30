@@ -64,7 +64,6 @@ export async function beginConnectorAuthorization(actor:VerifiedDashboardActor,w
  const url=connectorAuthorizationURL(provider,config,state,connectorRedirectURL(),verifier);
  await dashboardDb.$transaction(async tx=>{await setAuditActor(tx,actor,'APPLICATION');
   await lock(tx,id,workspaceId);
-  if(found.refreshScheduleId)await tx.dashboardJobSchedule.updateMany({where:{id:found.refreshScheduleId,workspaceId},data:{enabled:false}});
   await tx.dashboardConnectorOAuthAttempt.updateMany({where:{connectorId:id,consumedAt:null},data:{consumedAt:new Date()}});
   const attemptId=createHash('sha256').update(state).digest('hex');
   await tx.$executeRaw`UPDATE "DashboardConnectorConfiguration" SET "oauthAttemptId"=${attemptId} WHERE id=${id}`;
