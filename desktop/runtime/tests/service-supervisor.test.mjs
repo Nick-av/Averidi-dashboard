@@ -39,7 +39,7 @@ test("does not inherit the parent environment implicitly", async () => {
   process.env.DESKTOP_TEST_SECRET = "must-not-leak";
   try {
     await assert.rejects(
-      startManagedService(serviceOptions(["-e", "if(process.env.DESKTOP_TEST_SECRET)process.exit(9);setTimeout(()=>{},10000)"], {
+      startManagedService(serviceOptions(["-e", "if(!process.env.DESKTOP_TEST_SECRET)process.exit(9);setTimeout(()=>{},10000)"], {
         healthUrl: "http://127.0.0.1:1/health", startupTimeoutMs: 5000
       })),
       /DESKTOP_RUNTIME_SERVICE_EXITED_BEFORE_READY/
