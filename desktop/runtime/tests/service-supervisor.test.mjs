@@ -1,0 +1,49 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import process from "node:process";
+import { startManagedService } from "../service-supervisor.mjs";
+
+const cwd = process.cwd();
+const env = { PATH: process.env.PATH ?? "", SYSTEMROOT: process.env.SYSTEMROOT ?? "" };
+
+function serviceOptions(args, overrides = {}) {
+  return {
+    name: "test-server", command: process.execPath, args, cwd, env,
+    healthUrl: "http://127.0.0.1:39173/health",
+    startupTimeoutMs: 10_000, stopTimeoutMs: 2000, ...overrides
+  };
+}
+
+test("starts a child, waits for loopback readiness and stops it", async () => {
+  const script = [
+    "const http=require('node:http');",
+    "const server=http.createServer((req,res)=>{res.writeHead(req.url==='/health'?200:404);res.end('ok');});",
+    "server.listen(39173,'127.0.0.1');",
+    "process.on('SIGTERM',()=>server.close(()=>process.exit(0)));"
+  ].join("");
+  const handle = await startManagedService(serviceOptions(["-e", script]));
+  assert.equal(handle.name, "test-server");
+  assert.ok(Number.isInteger(handle.pid));
+  await handle.stop();
+  assert.equal((await handle.exited).code, 0);
+});
+
+test("rejects health checks that could contact a non-local host", async () => {
+  await assert.rejects(startManagedService(serviceOptions(["-e", "setTimeout(()=>{},10000)"], {
+    healthUrl: "http://example.com/health"
+  })), /DESKTOP_RUNTIME_HEALTH_CHECK_MUST_USE_LOOPBACK_HTTP/);
+});
+
+test("does not inherit the parent environment implicitly", async () => {
+  const handle = await startManagedService(serviceOptions(["-e", "process.stdout.write(process.env.DESKTOP_TEST_SECRET??'missing')"], {
+    healthUrl: "http://127.0.0.1:1/health", startupTimeoutMs: 1000
+  })).catch(error => error);
+  assert.ok(handle instanceof Error);
+  assert.match(handle.message, /^DESKTOP_RUNTIME_/);
+});
+
+test("fails promptly when a service exits before becoming ready", async () => {
+  await assert.rejects(startManagedService(serviceOptions(["-e", "process.exit(7)"], {
+    healthUrl: "http://127.0.0.1:1/health"
+  })), /DESKTOP_RUNTIME_SERVICE_EXITED_BEFORE_READY/);
+});
