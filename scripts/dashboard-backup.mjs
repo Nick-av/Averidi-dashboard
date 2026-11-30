@@ -66,8 +66,9 @@ export async function decryptFile(source,target,keyBytes){
  const digest=createHash('sha256'),encryptedDigest=createHash('sha256');let size=0;
  const encryptedMeter=new Transform({transform(chunk,encoding,callback){encryptedDigest.update(chunk);callback(null,chunk);}});
  const meter=new Transform({transform(chunk,encoding,callback){size+=chunk.length;digest.update(chunk);callback(null,chunk);}});
- try{await pipeline(createReadStream(source),encryptedMeter,decipher,meter,createWriteStream(target,{flags:'wx',mode:0o600}));}
- catch{await rm(target,{force:true});throw Error('DATABASE_BACKUP_CORRUPT');}
+ let outputCreated=false;const outputStream=createWriteStream(target,{flags:'wx',mode:0o600});outputStream.once('open',()=>{outputCreated=true;});
+ try{await pipeline(createReadStream(source),encryptedMeter,decipher,meter,outputStream);}
+ catch{if(outputCreated)await rm(target,{force:true});throw Error('DATABASE_BACKUP_CORRUPT');}
  const output=await stat(target);
  if(String(size)!==raw.size||String(output.size)!==raw.size||digest.digest('hex')!==raw.sha256||encryptedDigest.digest('hex')!==raw.encryptedSha256){await rm(target,{force:true});throw Error('DATABASE_BACKUP_CORRUPT');}
  return {size:String(size),sha256:raw.sha256};
@@ -102,7 +103,8 @@ function checkPgTools(){
 }
 async function ensureSeparateRoots(rootDir){
  const storage=path.resolve(process.env.DASHBOARD_STORAGE_ROOT??path.join(root,'.local/dashboard-storage'));
- fail(rootDir!==storage&&!rootDir.startsWith(storage+path.sep)&&!storage.startsWith(rootDir+path.sep),'BACKUP_PATH_INVALID');
+ const application=path.resolve(root);
+ for(const protectedRoot of [storage,application])fail(rootDir!==protectedRoot&&!rootDir.startsWith(protectedRoot+path.sep)&&!protectedRoot.startsWith(rootDir+path.sep),'BACKUP_PATH_INVALID');
 }
 function parseRetention(value){const n=Number(value??30);fail(Number.isInteger(n)&&n>=7&&n<=3650,'BACKUP_RETENTION_INVALID');return n;}
 export async function prune(rootDir,days,now=new Date()){
