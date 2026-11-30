@@ -46,7 +46,7 @@ function presetRange(preset:string,latest:string|null):{start:string;end:string}
 
 export default function AutoDashboard({workspaceId,viewId}:{workspaceId:string;viewId:string}){
  const api='/dashboard/app/api/workspaces/'+encodeURIComponent(workspaceId)+'/views/'+encodeURIComponent(viewId);
- const root='/dashboard/app/workspaces/'+encodeURIComponent(workspaceId);
+ const root='/workspaces/'+encodeURIComponent(workspaceId);
  const canEdit=useWorkspacePermission('views.manage');
  const [data,setData]=useState<Payload|null>(null);
  const [error,setError]=useState('');const [temporaryFailure,setTemporaryFailure]=useState(false);const [loading,setLoading]=useState(true);
