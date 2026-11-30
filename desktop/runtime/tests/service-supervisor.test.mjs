@@ -70,3 +70,19 @@ test("stops a ready service when its lifetime signal is aborted", async () => {
   controller.abort();
   assert.equal((await handle.exited).code, 0);
 });
+
+test("rejects runtime environment injection variables", async () => {
+  await assert.rejects(
+    startManagedService(serviceOptions(["-e", "process.exit(0)"], {
+      env: { PATH: process.env.PATH ?? "", NODE_OPTIONS: "--require=untrusted.cjs" }
+    })),
+    /DESKTOP_RUNTIME_INVALID_ENVIRONMENT/
+  );
+});
+
+test("requires absolute executable and working-directory paths", async () => {
+  await assert.rejects(
+    startManagedService(serviceOptions(["-e", "process.exit(0)"], { command: "node" })),
+    /DESKTOP_RUNTIME_INVALID_PROCESS_CONFIGURATION/
+  );
+});
