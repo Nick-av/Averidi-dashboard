@@ -6,7 +6,7 @@ import { startManagedService } from "./service-supervisor.mjs";
 const LOOPBACK_DATABASE_HOSTS = new Set(["127.0.0.1", "[::1]", "::1", "localhost"]);
 
 export function assertSupportedNodeVersion(version) {
-  if (typeof version !== "string" || !/^v22\\./.test(version)) throw new Error("DESKTOP_RUNTIME_REQUIRES_NODE_22");
+  if (typeof version !== "string" || !version.startsWith("v22.")) throw new Error("DESKTOP_RUNTIME_REQUIRES_NODE_22");
   return version;
 }
 
@@ -14,7 +14,7 @@ export function validateDesktopServerEnvironment(env) {
   if (!env || typeof env !== "object" || Array.isArray(env)) throw new Error("DESKTOP_RUNTIME_INVALID_DASHBOARD_ENVIRONMENT");
   let database;
   try { database = new URL(env.DASHBOARD_DATABASE_URL ?? ""); } catch { throw new Error("DESKTOP_RUNTIME_LOCAL_DATABASE_REQUIRED"); }
-  const databaseName = decodeURIComponent(database.pathname.replace(/^\\//, "")).toLowerCase();
+  const databaseName = decodeURIComponent(database.pathname.slice(1)).toLowerCase();
   if (!["postgres:", "postgresql:"].includes(database.protocol) ||
       !LOOPBACK_DATABASE_HOSTS.has(database.hostname) || !database.username || !database.password ||
       !databaseName || /^(averidi|averidi_dev|sales_solutions|analyst|postgres|template0|template1)$/.test(databaseName)) {
@@ -63,7 +63,8 @@ export async function startDashboardServer({
   } catch {
     throw new Error("DESKTOP_RUNTIME_NODE_EXECUTABLE_UNAVAILABLE");
   }
-  if (!/^v22\./.test(version)) throw new Error("DESKTOP_RUNTIME_REQUIRES_NODE_22");
+  assertSupportedNodeVersion(version);
+  validateDesktopServerEnvironment(env);
 
   const root = await realpath(applicationRoot);
   const nextCli = path.join(root, "node_modules", "next", "dist", "bin", "next");
