@@ -136,12 +136,12 @@ test('actual monitor command probes storage and database and resumes failed HTTP
    catch(e){const error=e as {stdout:string,code:number};code=error.code;output=error.stdout;}
    assert.ok(output);assert.equal(output.includes('private-fixture'),false);return {code,result:JSON.parse(output)};
   }
-  const first=await run();assert.equal(first.code,1);assert.equal(first.result.alertDelivery,'PENDING');assert.equal(first.result.signals.failedJobs,false);
+  const first=await run();assert.equal(first.code,1);assert.equal(first.result.alertDelivery,'PENDING');assert.equal(first.result.signals.failedJobs,false);assert.equal(first.result.signals.uploadFailures,false);
   const persisted=await loadMonitorState(stateRoot);assert.ok(persisted.pending);
-  for(const [name,healthy] of Object.entries(first.result.signals))if(name!=='failedJobs')assert.equal(healthy,true,name);
+  for(const [name,healthy] of Object.entries(first.result.signals))if(!['failedJobs','uploadFailures'].includes(name))assert.equal(healthy,true,name);
   responseStatus=204;const retry=await run();assert.equal(retry.code,1);assert.equal(retry.result.alertDelivery,'ACKNOWLEDGED_OR_NONE');assert.equal((await loadMonitorState(stateRoot)).pending,null);
   assert.equal(events.length,2);assert.deepEqual(events[0],events[1]);assert.equal(events[0].eventId,persisted.pending?.id);
   await db.dashboardJob.update({where:{id:job.id},data:{status:'COMPLETED'}});
-  const recovered=await run();assert.equal(recovered.code,0);assert.deepEqual(recovered.result.active,[]);assert.deepEqual(events[2].changes,[{signal:'failedJobs',status:'RESOLVED'}]);
+  const recovered=await run();assert.equal(recovered.code,0);assert.deepEqual(recovered.result.active,[]);assert.deepEqual(events[2].changes,[{signal:'failedJobs',status:'RESOLVED'},{signal:'uploadFailures',status:'RESOLVED'}]);
  }finally{server.closeAllConnections();await new Promise<void>(resolve=>server.close(()=>resolve()));await db.dashboardWorkerHeartbeat.deleteMany({where:{id:workerId}});await db.dashboardWorkspace.delete({where:{id:workspace.id}});await rm(directory,{recursive:true,force:true});}
 });
