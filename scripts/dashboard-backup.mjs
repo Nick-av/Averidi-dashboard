@@ -1,6 +1,6 @@
 import {spawn,spawnSync} from 'node:child_process';
 import {createCipheriv,createDecipheriv,createHash,randomBytes,randomUUID} from 'node:crypto';
-import {createReadStream,createWriteStream} from 'node:fs';
+import {constants,createReadStream,createWriteStream} from 'node:fs';
 import {mkdir,lstat,realpath,readdir,rm,stat,open,readFile} from 'node:fs/promises';
 import {Transform} from 'node:stream';
 import {pipeline} from 'node:stream/promises';
@@ -42,6 +42,11 @@ async function writePrivate(file,bytes){
  const handle=await open(file,'wx',0o600);
  try{await handle.writeFile(bytes);await handle.sync();}finally{await handle.close();}
 }
+async function readPrivate(file,maxBytes){
+ const info=await lstat(file);fail(info.isFile()&&!info.isSymbolicLink()&&(info.mode&0o077)===0&&info.size<=maxBytes&&await realpath(file)===file,'BACKUP_FILE_INVALID');
+ const handle=await open(file,constants.O_RDONLY|constants.O_NOFOLLOW);
+ try{const current=await handle.stat();fail(current.dev===info.dev&&current.ino===info.ino,'BACKUP_FILE_INVALID');return await handle.readFile();}finally{await handle.close();}
+}
 async function encryptStream(readable,target,keyBytes){
  const nonce=randomBytes(12),cipher=createCipheriv('aes-256-gcm',keyBytes,nonce);cipher.setAAD(aad);
  const plainDigest=createHash('sha256'),encryptedDigest=createHash('sha256');let size=0,encryptedBytes=0;
@@ -54,8 +59,7 @@ async function encryptStream(readable,target,keyBytes){
 }
 export async function encryptFile(source,target,keyBytes){return encryptStream(createReadStream(source),target,keyBytes);}
 export async function decryptFile(source,target,keyBytes){
- const metaInfo=await lstat(source+'.meta');fail(metaInfo.isFile()&&!metaInfo.isSymbolicLink()&&(metaInfo.mode&0o077)===0&&await realpath(source+'.meta')===source+'.meta','BACKUP_FILE_INVALID');
- const raw=JSON.parse(await readFile(source+'.meta','utf8'));
+ const raw=JSON.parse((await readPrivate(source+'.meta',4096)).toString('utf8'));
  fail(raw?.version===1&&/^[a-f0-9]{24}$/.test(raw.nonce)&&/^[a-f0-9]{32}$/.test(raw.tag)&&/^[a-f0-9]{64}$/.test(raw.sha256)&&/^[a-f0-9]{64}$/.test(raw.encryptedSha256)&&/^\d+$/.test(raw.size)&&/^\d+$/.test(raw.encryptedBytes),'DATABASE_BACKUP_CORRUPT');
  const info=await lstat(source);fail(info.isFile()&&!info.isSymbolicLink()&&(info.mode&0o077)===0&&String(info.size)===raw.encryptedBytes&&await realpath(source)===source,'DATABASE_BACKUP_CORRUPT');
  const decipher=createDecipheriv('aes-256-gcm',keyBytes,Buffer.from(raw.nonce,'hex'));decipher.setAAD(aad);decipher.setAuthTag(Buffer.from(raw.tag,'hex'));
@@ -106,7 +110,7 @@ export async function prune(rootDir,days,now=new Date()){
   if(!idPattern.test(item.name))continue;
   const folder=path.join(rootDir,item.name),info=await lstat(folder);
   fail(item.isDirectory()&&!info.isSymbolicLink()&&(info.mode&0o077)===0,'BACKUP_PATH_INVALID');
-  let manifest;try{manifest=JSON.parse(await readFile(path.join(folder,'manifest.json'),'utf8'));}catch{continue;}
+  let manifest;try{manifest=JSON.parse((await readPrivate(path.join(folder,'manifest.json'),65536)).toString('utf8'));}catch{continue;}
   entries.push({name:item.name,complete:manifest.status==='COMPLETE',createdAt:manifest.createdAt});
  }
  const expired=backupRetentionCandidates(entries,now.getTime(),days);
@@ -150,7 +154,7 @@ async function backup(){
 async function restore(folder){
  fail(process.env.DASHBOARD_WORKER_ENABLED==='false','BACKUP_RESTORE_REQUIRES_WORKER_DISABLED');checkPgTools();
  const directory=await privateDirectory(path.resolve(folder));
- const manifest=JSON.parse(await readFile(path.join(directory,'manifest.json'),'utf8'));
+ const manifest=JSON.parse((await readPrivate(path.join(directory,'manifest.json'),65536)).toString('utf8'));
  fail(manifest?.version===1&&manifest.status==='COMPLETE'&&manifest.database?.file==='database.dump.enc'&&manifest.storage?.directory==='storage','BACKUP_MANIFEST_INVALID');
  const keyBytes=secret(process.env.DASHBOARD_DATABASE_BACKUP_KEY);
  const migration=databaseEnvironment(process.env.DASHBOARD_RECOVERY_MIGRATION_DATABASE_URL),runtime=databaseEnvironment(process.env.DASHBOARD_RECOVERY_DATABASE_URL),source=databaseEnvironment(process.env.DASHBOARD_BACKUP_DATABASE_URL);
