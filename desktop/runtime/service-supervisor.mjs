@@ -74,7 +74,15 @@ export async function startManagedService(options, { signal } = {}) {
       if (exitInfo) throw new Error("DESKTOP_RUNTIME_SERVICE_EXITED_BEFORE_READY");
       try {
         const response = await fetch(config.health, { method: "GET", cache: "no-store", redirect: "error", signal: AbortSignal.timeout(1500) });
-        if (response.ok) return { name: config.name, pid: child.pid, exited, stop: terminate };
+        if (response.ok) {
+          ready = true;
+          const stop = async () => {
+            signal?.removeEventListener("abort", onAbort);
+            await terminate();
+          };
+          void exited.then(() => signal?.removeEventListener("abort", onAbort));
+          return { name: config.name, pid: child.pid, exited, stop };
+        }
         lastError = new Error("DESKTOP_RUNTIME_SERVICE_NOT_READY");
       } catch (error) { lastError = error; }
       await Promise.race([delay(250), exited]);
