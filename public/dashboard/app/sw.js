@@ -4,12 +4,17 @@
  * is the Dashboard application path, never the public website root.
  */
 const CACHE_PREFIX = "averidi-dashboard-shell-";
-const CACHE_NAME = "averidi-dashboard-shell-v1";
+// Increment this cache version whenever the worker asset policy changes.
+const CACHE_NAME = "averidi-dashboard-shell-v2";
 const APP_SCOPE = "/dashboard/app/";
 const OFFLINE_URL = "/dashboard/app/offline.html";
 const MAX_STATIC_ENTRIES = 100;
 const STATIC_DESTINATIONS = new Set(["script", "style", "font", "image"]);
 const STATIC_EXTENSIONS = /\.(?:js|mjs|css|woff2?|ttf|otf|svg|png|jpe?g|webp|avif)$/i;
+
+self.addEventListener("message", (event) => {
+  if (event.data?.type === "AVERIDI_SKIP_WAITING") void self.skipWaiting();
+});
 
 self.addEventListener("install", (event) => {
   event.waitUntil((async () => {
