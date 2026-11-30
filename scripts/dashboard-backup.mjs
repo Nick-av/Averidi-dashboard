@@ -44,7 +44,7 @@ async function writePrivate(file,bytes){
  const handle=await open(file,'wx',0o600);
  try{await handle.writeFile(bytes);await handle.sync();}finally{await handle.close();}
 }
-async function encryptFile(source,target,keyBytes){
+export async function encryptFile(source,target,keyBytes){
  const nonce=randomBytes(12),cipher=createCipheriv('aes-256-gcm',keyBytes,nonce);cipher.setAAD(aad);
  const digest=createHash('sha256');let size=0;
  const meter=new Transform({transform(chunk,encoding,callback){size+=chunk.length;digest.update(chunk);callback(null,chunk);}});
@@ -53,7 +53,7 @@ async function encryptFile(source,target,keyBytes){
  await writePrivate(target+'.meta',Buffer.from(JSON.stringify({version:1,nonce:nonce.toString('hex'),tag:cipher.getAuthTag().toString('hex'),sha256:digest.digest('hex'),size:String(size),encryptedBytes:String(info.size)})));
  return {sha256:sha(await readFile(target)),size:String(size),encryptedBytes:String(info.size)};
 }
-async function decryptFile(source,target,keyBytes){
+export async function decryptFile(source,target,keyBytes){
  const raw=JSON.parse(await readFile(source+'.meta','utf8'));
  fail(raw?.version===1&&/^[a-f0-9]{24}$/.test(raw.nonce)&&/^[a-f0-9]{32}$/.test(raw.tag)&&/^[a-f0-9]{64}$/.test(raw.sha256)&&/^\d+$/.test(raw.size)&&/^\d+$/.test(raw.encryptedBytes),'DATABASE_BACKUP_CORRUPT');
  const info=await lstat(source);fail(info.isFile()&&!info.isSymbolicLink()&&(info.mode&0o077)===0&&String(info.size)===raw.encryptedBytes,'DATABASE_BACKUP_CORRUPT');
@@ -82,7 +82,7 @@ async function ensureSeparateRoots(rootDir){
  fail(rootDir!==storage&&!rootDir.startsWith(storage+path.sep)&&!storage.startsWith(rootDir+path.sep),'BACKUP_PATH_INVALID');
 }
 function parseRetention(value){const n=Number(value??30);fail(Number.isInteger(n)&&n>=7&&n<=3650,'BACKUP_RETENTION_INVALID');return n;}
-async function prune(rootDir,days,now=new Date()){
+export async function prune(rootDir,days,now=new Date()){
  const entries=[];
  for(const item of await readdir(rootDir,{withFileTypes:true})){
   if(!idPattern.test(item.name))continue;
@@ -91,8 +91,9 @@ async function prune(rootDir,days,now=new Date()){
   let manifest;try{manifest=JSON.parse(await readFile(path.join(folder,'manifest.json'),'utf8'));}catch{continue;}
   entries.push({name:item.name,complete:manifest.status==='COMPLETE',createdAt:manifest.createdAt});
  }
- for(const name of backupRetentionCandidates(entries,now.getTime(),days))await rm(path.join(rootDir,name),{recursive:true,force:false});
- return entries.length-backupRetentionCandidates(entries,now.getTime(),days).length+backupRetentionCandidates(entries,now.getTime(),days).length;
+ const expired=backupRetentionCandidates(entries,now.getTime(),days);
+ for(const name of expired)await rm(path.join(rootDir,name),{recursive:true,force:false});
+ return expired.length;
 }
 async function backup(){
  fail(process.env.DASHBOARD_BACKUP_QUIESCED==='true'&&process.env.DASHBOARD_WORKER_ENABLED==='false','BACKUP_REQUIRES_QUIESCED_APPLICATION');
@@ -136,8 +137,24 @@ async function restore(folder){
  const temp=path.join(directory,'.database-restore-'+randomUUID()+'.dump');
  try{
   await decryptFile(path.join(directory,'database.dump.enc'),temp,keyBytes);
-  run('pg_restore',['--no-owner','--no-privileges','--exit-on-error'],{...migration.env,PGDATABASE:migration.identity.database,PGOPTIONS:'--statement-timeout=0'});
-  // pg_restore reads stdin when no archive path is supplied.
+  run('pg_restore',['--no-owner','--no-privileges','--exit-on-error',temp],{...migration.env,PGDATABASE:migration.identity.database,PGOPTIONS:'--statement-timeout=0'});
+  const targetEnv={...process.env,DASHBOARD_DATABASE_URL:process.env.DASHBOARD_RECOVERY_DATABASE_URL,DASHBOARD_MIGRATION_DATABASE_URL:process.env.DASHBOARD_RECOVERY_MIGRATION_DATABASE_URL};
+  const grants=spawnSync(process.execPath,['--import','tsx','scripts/grant-database-access.mjs'],{cwd:root,env:targetEnv,encoding:'utf8',stdio:['ignore','pipe','pipe'],maxBuffer:1024*1024});
+  if(grants.error||grants.status!==0)throw Error('RECOVERY_DATABASE_GRANTS_FAILED');
+  const storageEnv={...targetEnv,DASHBOARD_WORKER_ENABLED:'false'};
+  if((process.env.DASHBOARD_STORAGE_BACKEND??'local')==='local'){
+   const recoveryRoot=process.env.DASHBOARD_RECOVERY_STORAGE_ROOT;
+   fail(!!recoveryRoot&&path.isAbsolute(recoveryRoot)&&path.normalize(recoveryRoot)===recoveryRoot,'RECOVERY_STORAGE_TARGET_REQUIRED');
+   const sourceRoot=path.resolve(process.env.DASHBOARD_STORAGE_ROOT??path.join(root,'.local/dashboard-storage'));
+   fail(recoveryRoot!==sourceRoot&&!recoveryRoot.startsWith(sourceRoot+path.sep)&&!sourceRoot.startsWith(recoveryRoot+path.sep),'RECOVERY_STORAGE_TARGET_MUST_BE_SEPARATE');
+   storageEnv.DASHBOARD_STORAGE_ROOT=recoveryRoot;
+  }else{
+   const pairs=[['DASHBOARD_RECOVERY_OBJECT_ENDPOINT','DASHBOARD_OBJECT_ENDPOINT'],['DASHBOARD_RECOVERY_OBJECT_BUCKET','DASHBOARD_OBJECT_BUCKET'],['DASHBOARD_RECOVERY_OBJECT_REGION','DASHBOARD_OBJECT_REGION'],['DASHBOARD_RECOVERY_OBJECT_ACCESS_KEY_ID','DASHBOARD_OBJECT_ACCESS_KEY_ID'],['DASHBOARD_RECOVERY_OBJECT_SECRET_ACCESS_KEY','DASHBOARD_OBJECT_SECRET_ACCESS_KEY']];
+   for(const [sourceKey,targetKey] of pairs){fail(!!process.env[sourceKey],'RECOVERY_OBJECT_STORAGE_TARGET_REQUIRED');storageEnv[targetKey]=process.env[sourceKey];}
+   fail(storageEnv.DASHBOARD_OBJECT_BUCKET!==process.env.DASHBOARD_OBJECT_BUCKET,'RECOVERY_STORAGE_TARGET_MUST_BE_SEPARATE');
+  }
+  const storage=spawnSync(process.execPath,['--import','tsx','scripts/storage-backup.mjs','restore',path.join(directory,'storage')],{cwd:root,env:storageEnv,encoding:'utf8',stdio:['ignore','pipe','pipe'],maxBuffer:1024*1024});
+  if(storage.error||storage.status!==0)throw Error('RECOVERY_STORAGE_RESTORE_FAILED');
  }finally{await rm(temp,{force:true});}
 }
 async function main(){
