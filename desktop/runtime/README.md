@@ -1,12 +1,12 @@
 # Desktop local runtime — implementation-plan item 27
 
-This package provides the process boundary required to run trusted local services beside the Electron shell. It does not copy or reimplement Dashboard business logic.
+This package separates the desktop application's trusted local runtime from the Electron renderer. It reuses the existing Dashboard application and does not copy or reimplement business logic.
 
 ## Runtime dependency separation
 
 | Existing dependency | Desktop runtime equivalent | Boundary |
 | --- | --- | --- |
-| Next.js App Router application and server-side API routes | Existing application started as a local Node.js 22 process | Same application, routes, Prisma client and domain engines; no second business-logic implementation |
+| Next.js App Router application and server-side API routes | Existing application started by the separately bundled Node.js 22 runtime | Same application, routes, Prisma client and domain engines; no second business-logic implementation |
 | PostgreSQL database | Per-user bundled PostgreSQL cluster selected in Item 25 | Loopback-only listener, authenticated connection, existing PostgreSQL schema and migrations |
 | Dashboard file/object storage | Per-user local filesystem store selected in Item 26 | Existing storage abstraction with the local backend; no dependency on hosted S3/R2 for local data |
 | Native analytics and document libraries | Existing Node.js application dependencies, installed/bundled for each target OS and CPU | DuckDB, Prisma, Sharp, Resvg and spreadsheet dependencies must load in the Node 22 runtime for each supported target |
@@ -14,13 +14,17 @@ This package provides the process boundary required to run trusted local service
 | Resend, Stripe, PayPal and remote connectors | Existing providers when online; explicit unavailable state when offline | External services, not local runtime dependencies; no fake local payment, email or connector success |
 | Hosted reverse proxy, TLS termination and release supervisor | Local desktop-origin and local process lifecycle, integrated with Electron later | Current hosted release supervisor is Linux/server-specific and is not reused as a desktop supervisor |
 
+## Local application server
+
+The dashboard-server launcher invokes the repository's existing Next.js CLI using a separately bundled Node.js 22 executable. It verifies the Node major version, confirms the Next.js entry point is inside the application directory, validates that PostgreSQL is authenticated and loopback-only, requires the local filesystem storage backend, starts the server with an explicit environment and no shell, binds the server to 127.0.0.1 only, and waits for the existing readiness endpoint under the application's configured base path.
+
+The launcher deliberately does not use Electron's embedded Node runtime for the Dashboard's native dependencies. The application runtime and Electron shell remain separate processes.
+
 ## Process boundary
 
-The service supervisor starts a child process using an explicit executable, arguments, working directory and environment. It never invokes a shell and never inherits the parent environment implicitly. It waits for a readiness endpoint restricted to loopback HTTP, detects early process exit, supports abort-triggered shutdown and escalates to forced termination after a bounded grace period.
+The service supervisor starts a child process using an explicit absolute executable, arguments, working directory and environment. It never invokes a shell and never inherits the parent environment implicitly. It waits for a readiness endpoint restricted to loopback HTTP, detects early process exit, supports abort-triggered shutdown and escalates to forced termination after a bounded grace period.
 
-The caller must construct the environment from trusted desktop configuration and supply only the secrets required by that service. Database URLs, session secrets, filesystem paths and provider credentials must never be sent to the renderer or stored in browser storage.
-
-The desktop application runtime will use a separately bundled, pinned Node.js 22 executable. It must not rely on Electron's embedded Node ABI for the repository's native modules. Native modules and Prisma Client must be installed/generated and smoke-tested for each supported OS/CPU target.
+The caller must construct the environment from trusted desktop configuration and supply only the secrets required by that service. Database URLs, session secrets, filesystem paths and provider credentials must never be sent to the renderer or stored in browser storage. Environment injection variables such as NODE_OPTIONS, NODE_PATH, LD_PRELOAD and DYLD_INSERT_LIBRARIES are rejected.
 
 ## Existing application compatibility constraints
 
@@ -35,9 +39,9 @@ The desktop application runtime will use a separately bundled, pinned Node.js 22
 
 ## Deliberate scope boundary
 
-Implemented here: a reusable, tested local child-process supervisor and the explicit mapping of hosted dependencies to local desktop equivalents.
+Implemented here: a reusable process supervisor, a Node 22 Next.js application-server launcher, local PostgreSQL/filesystem dependency validation, dependency mapping and cross-platform regression tests.
 
-Not implemented here: Electron integration, starting the local PostgreSQL cluster, customer data-directory creation, local worker startup, HTTPS/local-origin setup, local authentication, licensing, backup, installers or production packaging. Those belong to Items 26, 28–38. The process supervisor is intentionally isolated so Item 29 can wire it into the Electron main process without modifying dashboard domain logic.
+Not implemented here: Electron integration, starting the local PostgreSQL cluster, customer data-directory creation, local worker startup, HTTPS/local-origin setup, local authentication, licensing, backup, installers or production packaging. Those belong to Items 25–38. The process supervisor and launcher are isolated so the Electron main process can wire them in Item 29 without modifying dashboard domain logic.
 
 ## Verification
 
@@ -45,4 +49,4 @@ Run:
 
     node --test desktop/runtime/tests/*.test.mjs
 
-Tests exercise real child-process startup/readiness/shutdown, early process exit, loopback-only health-check enforcement and explicit environment isolation. They do not claim that the complete Dashboard server has already been packaged or launched on Windows/macOS.
+Tests exercise real child-process startup/readiness/shutdown, Node 22 enforcement, Next.js entry-point validation, early process exit, loopback-only health-check enforcement and environment isolation. They do not claim that the complete Dashboard server has already been packaged or launched on Windows/macOS.
