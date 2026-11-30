@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {randomUUID,randomBytes,createHmac} from 'node:crypto';
 import {dashboardDb as db} from '../src/server/db';
 import {connectorProviders,type ConnectorProvider,ConnectorError} from '../src/features/connectors/contracts';
-import {createConnector,listConnectors,beginConnectorAuthorization,completeConnectorAuthorization,setConnectorApiCredential,saveConnectorCredential,usableConnectorCredential,queueConnectorRefresh,disconnectConnector} from '../src/features/connectors/service';
+import {createConnector,listConnectors,beginConnectorAuthorization,completeConnectorAuthorization,setConnectorApiCredential,setGoogleSheetsRefreshFrequency,saveConnectorCredential,usableConnectorCredential,queueConnectorRefresh,disconnectConnector} from '../src/features/connectors/service';
 import {openDashboardCredential} from '../src/features/data-sources/credentials';
 import {processConnectorRefresh} from '../src/worker/handlers/connectors';
 import {claimDashboardJob,finishDashboardJob} from '../src/worker/job-claim';
@@ -38,6 +38,17 @@ test('all eight connectors: scoped credentials, OAuth/renewal/revocation, persis
     if(provider==='SHOPIFY'){params.set('shop',connectorConfigs.SHOPIFY.shop!);params.set('timestamp',String(Math.floor(Date.now()/1000)));const message=[...params].sort(([a],[b])=>a.localeCompare(b)).map(([k,v])=>`${k}=${v}`).join('&');params.set('hmac',createHmac('sha256','secret-SHOPIFY').update(message).digest('hex'));}
     await assert.rejects(()=>completeConnectorAuthorization(peerActor,workspaceId,created.connectorId,params,fixture.transport),/CONNECTOR_OAUTH_REJECTED/);
     await completeConnectorAuthorization(actor,workspaceId,created.connectorId,params,fixture.transport);
+    if(provider==='GOOGLE_SHEETS'){
+     const configured=await db.dashboardConnectorConfiguration.findUniqueOrThrow({where:{id:created.connectorId}});
+     assert.ok(configured.refreshScheduleId,'Google Sheets connection must create an automatic refresh schedule');
+     assert.equal(configured.refreshIntervalSeconds,3600);
+     const automatic=await db.dashboardJobSchedule.findUniqueOrThrow({where:{id:configured.refreshScheduleId}});
+     assert.equal(automatic.kind,'SOURCE_REFRESH');assert.equal(automatic.intervalSeconds,3600);assert.equal(automatic.enabled,true);
+     await setGoogleSheetsRefreshFrequency(actor,workspaceId,created.connectorId,{intervalSeconds:1800});
+     const adjusted=await db.dashboardConnectorConfiguration.findUniqueOrThrow({where:{id:created.connectorId}});
+     assert.equal(adjusted.refreshIntervalSeconds,1800);
+     assert.equal((await db.dashboardJobSchedule.findUniqueOrThrow({where:{id:adjusted.refreshScheduleId!}})).intervalSeconds,1800);
+    }
     await assert.rejects(()=>completeConnectorAuthorization(actor,workspaceId,created.connectorId,params,fixture.transport),/CONNECTOR_OAUTH_REJECTED/);
     const reference=await db.dashboardCredentialReference.findFirstOrThrow({where:{connectorId:created.connectorId}});
     assert.ok(reference.encryptedValue&&!reference.encryptedValue.includes('access-'));
@@ -129,6 +140,7 @@ test('all eight connectors: scoped credentials, OAuth/renewal/revocation, persis
   await finishDashboardJob(blocked.id,blockedClaim!.leaseToken!,false,'CONNECTOR_RATE_LIMITED',undefined,180);
   const superseded=await beginConnectorAuthorization(actor,workspaceId,google.connectorId);await beginConnectorAuthorization(actor,workspaceId,google.connectorId);
   await assert.rejects(()=>completeConnectorAuthorization(actor,workspaceId,google.connectorId,new URLSearchParams({state:new URL(superseded.authorizationUrl).searchParams.get('state')!,code:'fixture-code'}),fixtures.get('GOOGLE_SHEETS')!.transport),/CONNECTOR_OAUTH_REJECTED/);
+  const googleConfiguration=await db.dashboardConnectorConfiguration.findUniqueOrThrow({where:{id:google.connectorId}});if(googleConfiguration.refreshScheduleId)await db.dashboardJobSchedule.update({where:{id:googleConfiguration.refreshScheduleId},data:{enabled:false}});
   const schedule=await scheduleDashboardJob(workspaceId,'SOURCE_REFRESH',{sourceId:google.sourceId,datasetId:google.datasetId},60,new Date(Date.now()-1000));
   await Promise.all([dispatchDueDashboardSchedules(),dispatchDueDashboardSchedules()]);assert.equal(await db.dashboardJob.count({where:{workspaceId,idempotencyKey:{startsWith:'schedule_'}}}),1);
   await db.dashboardJobSchedule.update({where:{id:schedule.id},data:{enabled:false}});
