@@ -100,6 +100,7 @@ export default function PwaServiceWorkerRegistration() {
   }, []);
 
   function applyUpdate() {
+    if (!window.confirm("Update and reload Averidi Dashboard now? Save any work in progress first.")) return;
     if (updateActivated) {
       window.location.reload();
       return;
@@ -138,7 +139,7 @@ export default function PwaServiceWorkerRegistration() {
       <p style={{ margin: 0, color: "var(--av-muted, #526779)", fontSize: "13px", lineHeight: 1.45 }}>
         {updateActivated
           ? "A newer version is active. Reload this tab to use it."
-          : "A newer version is ready. Update when convenient; the application will reload to use it."}
+          : "A newer version is ready. Save work in progress, then update when convenient."}
       </p>
       <div style={{ display: "flex", flexWrap: "wrap", gap: "8px", marginTop: "12px" }}>
         <button
