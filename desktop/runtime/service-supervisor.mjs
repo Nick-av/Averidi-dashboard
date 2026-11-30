@@ -63,6 +63,7 @@ export async function startManagedService(options, { signal } = {}) {
   };
   const onAbort = () => { void terminate(); };
   signal?.addEventListener("abort", onAbort, { once: true });
+  let ready = false;
 
   try {
     await waitForSpawn;
@@ -85,6 +86,6 @@ export async function startManagedService(options, { signal } = {}) {
     await terminate();
     throw error;
   } finally {
-    signal?.removeEventListener("abort", onAbort);
+    if (!ready) signal?.removeEventListener("abort", onAbort);
   }
 }
