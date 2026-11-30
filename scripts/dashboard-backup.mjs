@@ -43,16 +43,17 @@ async function writePrivate(file,bytes){
  const handle=await open(file,'wx',0o600);
  try{await handle.writeFile(bytes);await handle.sync();}finally{await handle.close();}
 }
-export async function encryptFile(source,target,keyBytes){
+async function encryptStream(readable,target,keyBytes){
  const nonce=randomBytes(12),cipher=createCipheriv('aes-256-gcm',keyBytes,nonce);cipher.setAAD(aad);
  const plainDigest=createHash('sha256'),encryptedDigest=createHash('sha256');let size=0,encryptedBytes=0;
  const plainMeter=new Transform({transform(chunk,encoding,callback){size+=chunk.length;plainDigest.update(chunk);callback(null,chunk);}});
  const encryptedMeter=new Transform({transform(chunk,encoding,callback){encryptedBytes+=chunk.length;encryptedDigest.update(chunk);callback(null,chunk);}});
- await pipeline(createReadStream(source),plainMeter,cipher,encryptedMeter,createWriteStream(target,{flags:'wx',mode:0o600}));
+ await pipeline(readable,plainMeter,cipher,encryptedMeter,createWriteStream(target,{flags:'wx',mode:0o600}));
  const plainHash=plainDigest.digest('hex'),encryptedHash=encryptedDigest.digest('hex');
  await writePrivate(target+'.meta',Buffer.from(JSON.stringify({version:1,nonce:nonce.toString('hex'),tag:cipher.getAuthTag().toString('hex'),sha256:plainHash,size:String(size),encryptedSha256:encryptedHash,encryptedBytes:String(encryptedBytes)})));
  return {sha256:plainHash,size:String(size),encryptedSha256:encryptedHash,encryptedBytes:String(encryptedBytes)};
 }
+export async function encryptFile(source,target,keyBytes){return encryptStream(createReadStream(source),target,keyBytes);}
 export async function decryptFile(source,target,keyBytes){
  const metaInfo=await lstat(source+'.meta');fail(metaInfo.isFile()&&!metaInfo.isSymbolicLink()&&(metaInfo.mode&0o077)===0&&await realpath(source+'.meta')===source+'.meta','BACKUP_FILE_INVALID');
  const raw=JSON.parse(await readFile(source+'.meta','utf8'));
@@ -73,12 +74,21 @@ function run(name,args,env){
  if(result.error||result.status!==0)throw Error(name==='pg_dump'?'DATABASE_BACKUP_FAILED':name==='pg_restore'?'DATABASE_RESTORE_FAILED':'DATABASE_BACKUP_TOOL_FAILED');
  return result.stdout.trim();
 }
-async function runLong(name,args,env,renew){
- const child=spawn(command(name),args,{cwd:root,env,stdio:['ignore','ignore','ignore']});
+async function encryptCommand(name,args,env,target,keyBytes,renew){
+ const child=spawn(command(name),args,{cwd:root,env,stdio:['ignore','pipe','ignore']});
+ const closed=new Promise((resolve,reject)=>{child.once('error',reject);child.once('close',(code,signal)=>resolve({code,signal}));});
  let renewalFailed=false,renewal=Promise.resolve();
  const timer=setInterval(()=>{renewal=renewal.then(()=>renew()).catch(()=>{renewalFailed=true;child.kill('SIGTERM');});},60000);timer.unref();
- try{const code=await new Promise((resolve,reject)=>{child.once('error',reject);child.once('close',resolve);});await renewal;if(code!==0||renewalFailed)throw Error('DATABASE_BACKUP_FAILED');}
- finally{clearInterval(timer);await renewal;}
+ try{
+  const details=await encryptStream(child.stdout,target,keyBytes);
+  const result=await closed;await renewal;
+  if(result.code!==0||renewalFailed)throw Error('DATABASE_BACKUP_FAILED');
+  return details;
+ }catch{
+  child.kill('SIGTERM');await closed.catch(()=>{});
+  await rm(target,{force:true});await rm(target+'.meta',{force:true});
+  throw Error('DATABASE_BACKUP_FAILED');
+ }finally{clearInterval(timer);await renewal;}
 }
 function checkPgTools(){
  for(const name of ['pg_dump','pg_restore','psql']){
@@ -118,15 +128,14 @@ async function backup(){
  checkPgTools();
  const createdAt=new Date(),name='dashboard-backup-'+createdAt.toISOString().replace(/[-:]/g,'').replace(/\.\d{3}Z$/,'Z')+'-'+randomUUID();
  const folder=path.join(rootDir,name);await mkdir(folder,{mode:0o700});
- const raw=path.join(folder,'database.dump'),encrypted=path.join(folder,'database.dump.enc'),storage=path.join(folder,'storage');
+ const encrypted=path.join(folder,'database.dump.enc'),storage=path.join(folder,'storage');
  let complete=false;
  try{
   await mkdir(storage,{mode:0o700});
   let database,storageResult;
   storageResult=await createStorageBackup(storage,process.env.DASHBOARD_STORAGE_BACKUP_KEY,undefined,undefined,async renew=>{
    await renew();
-   await runLong('pg_dump',['--format=custom','--no-owner','--no-privileges','--file',raw],source.env,renew);
-   database=await encryptFile(raw,encrypted,keyBytes);await rm(raw,{force:true});
+   database=await encryptCommand('pg_dump',['--format=custom','--no-owner','--no-privileges'],source.env,encrypted,keyBytes,renew);
    await renew();
   });
   fail(!!database,'DATABASE_BACKUP_FAILED');
