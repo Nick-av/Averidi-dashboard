@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { createServer } from "node:net";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { randomBytes } from "node:crypto";
@@ -72,13 +72,18 @@ try {
     FROM "_prisma_migrations"
     WHERE finished_at IS NOT NULL AND rolled_back_at IS NULL
   `;
-  assert.ok(migrationCount.count >= 40, `Expected the full migration history; found ${migrationCount.count} applied migrations.`);
+  const migrationDirectories = (await readdir(path.join(repositoryRoot, "prisma/migrations"), { withFileTypes: true }))
+    .filter(entry => entry.isDirectory()).length;
+  assert.equal(migrationCount.count, migrationDirectories, "Every checked-in Prisma migration must be applied successfully.");
+
+  const [serverInfo] = await prisma.$queryRaw`SELECT current_setting('server_version') AS version`;
+  assert.ok(serverInfo.version.startsWith("18.7"), `Expected PostgreSQL 18.7, received ${serverInfo.version}.`);
 
   const [schemaObjects] = await prisma.$queryRaw`
     SELECT
       (SELECT count(*)::int FROM information_schema.tables
        WHERE table_schema = 'public' AND table_type = 'BASE TABLE'
-         AND table_name <> '_prisma_migrations') AS dashboard_tables,
+         AND table_name <> '_prisma_migrations') AS dashboard_tables,\n      (SELECT count(*)::int FROM information_schema.tables\n       WHERE table_schema = 'public' AND table_type = 'BASE TABLE'\n         AND table_name <> '_prisma_migrations' AND table_name NOT LIKE 'Dashboard%') AS unexpected_tables,
       (SELECT count(*)::int FROM information_schema.columns
        WHERE table_schema = 'public' AND data_type = 'ARRAY') AS array_columns,
       (SELECT count(*)::int FROM information_schema.columns
@@ -87,7 +92,7 @@ try {
        JOIN pg_namespace n ON n.oid = t.typnamespace
        WHERE n.nspname = 'public' AND t.typtype = 'e') AS enum_types
   `;
-  assert.ok(schemaObjects.dashboard_tables >= 60, "The migrated Dashboard schema should contain its existing relational tables.");
+  assert.ok(schemaObjects.dashboard_tables >= 60, "The migrated Dashboard schema should contain its existing relational tables.");\n  assert.equal(schemaObjects.unexpected_tables, 0, "The isolated local database must contain no non-Dashboard application tables.");
   assert.ok(schemaObjects.array_columns >= 1, "PostgreSQL array columns must be available.");
   assert.ok(schemaObjects.jsonb_columns >= 1, "JSONB columns must be available.");
   assert.ok(schemaObjects.enum_types >= 1, "PostgreSQL enum types must be available.");
@@ -123,9 +128,9 @@ try {
 
   console.log(JSON.stringify({
     result: "PASS",
-    postgresVersion: "18.7",
+    postgresVersion: serverInfo.version,
     migrationsApplied: migrationCount.count,
-    dashboardTables: schemaObjects.dashboard_tables,
+    dashboardTables: schemaObjects.dashboard_tables,\n    unexpectedTables: schemaObjects.unexpected_tables,
     arrayColumns: schemaObjects.array_columns,
     jsonbColumns: schemaObjects.jsonb_columns,
     enumTypes: schemaObjects.enum_types,
