@@ -26,6 +26,7 @@ test("Safari desktop and iOS receive platform-specific manual instructions", () 
   assert.match(component, /safari-ios/);
   assert.match(component, /Add to Dock/);
   assert.match(component, /Add to Home Screen/);
+  assert.match(component, /if \(isIOS\) setPlatform\("safari-ios"\)/);
 });
 
 test("installed mode suppresses the installation suggestion", () => {
