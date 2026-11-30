@@ -66,6 +66,10 @@ The database and file store are separate recovery components. Retain the matchin
 
 Backups support at most 100,000 objects, 50 MiB per object, 50 GiB total and a 32 MiB encrypted-manifest payload. Inventory and cleanup are bounded; one cleanup attempt plans/applies at most 100 objects. Cleanup cancellation also aborts long inventory requests.
 
+For a coordinated database + file-storage recovery point, use `npm run backup:run` rather than running the storage-only command on its own. The combined runner holds the storage maintenance lease while it takes the PostgreSQL dump, so the database reference snapshot and file objects stay aligned. It requires `DASHBOARD_WORKER_ENABLED=false`, a dedicated read-only `DASHBOARD_BACKUP_DATABASE_URL`, and a separate `DASHBOARD_DATABASE_BACKUP_KEY`. The storage-only command remains available for controlled workspace-scoped backup operations.
+
+See `docs/backup-recovery.md` for daily scheduling, backup-volume permissions, retention, RPO/RTO, and the isolated restore procedure.
+
 ## Remote provider acceptance
 
 Use a dedicated private test bucket and Dashboard-only credentials. A local HTTPS S3-compatible fixture verifies protocol behavior; this does not provision or certify a real cloud account's IAM, encryption-at-rest or provider retention configuration.
