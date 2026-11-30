@@ -71,7 +71,8 @@ jobs:
           $securePassword = ConvertTo-SecureString $password -AsPlainText -Force
           $credential = [System.Management.Automation.PSCredential]::new($username, $securePassword)
           $logDirectory = Join-Path $env:RUNNER_TEMP "averidi-local-postgres-poc"
-          New-Item -ItemType Directory -Force -Path $logDirectory | Out-Null
+          $userTemp = Join-Path $env:RUNNER_TEMP "averidi-local-postgres-temp"
+          New-Item -ItemType Directory -Force -Path $logDirectory, $userTemp | Out-Null
           $stdout = Join-Path $logDirectory "stdout.log"
           $stderr = Join-Path $logDirectory "stderr.log"
 
@@ -79,15 +80,19 @@ jobs:
             & net.exe user $username $password /add
             if ($LASTEXITCODE -ne 0) { throw "Could not create the unprivileged PostgreSQL test account." }
             & net.exe localgroup Users $username /add
-            if ($LASTEXITCODE -ne 0) { throw "Could not add the PostgreSQL test account to the standard Users group." }
+            if ($LASTEXITCODE -notin @(0, 1378)) { throw "Could not confirm the PostgreSQL test account belongs to the standard Users group." }
 
             & icacls.exe $env:GITHUB_WORKSPACE /grant "$($username):(OI)(CI)RX" /T /C | Out-Null
             if ($LASTEXITCODE -ne 0) { throw "Could not grant the test account read access to the checked-out repository." }
+            & icacls.exe (Join-Path $env:GITHUB_WORKSPACE "node_modules") /grant "$($username):(OI)(CI)M" /T /C | Out-Null
+            if ($LASTEXITCODE -ne 0) { throw "Could not grant the test account access to the isolated native test package." }
             & icacls.exe $logDirectory /grant "$($username):(OI)(CI)M" /T /C | Out-Null
             if ($LASTEXITCODE -ne 0) { throw "Could not grant the test account access to its test logs." }
+            & icacls.exe $userTemp /grant "$($username):(OI)(CI)M" /T /C | Out-Null
+            if ($LASTEXITCODE -ne 0) { throw "Could not grant the test account access to its disposable database directory." }
 
             $node = (Get-Command node.exe).Source
-            $process = Start-Process -FilePath $node -ArgumentList @("desktop/poc/local-database/verify.mjs") -WorkingDirectory $env:GITHUB_WORKSPACE -Credential $credential -LoadUserProfile -RedirectStandardOutput $stdout -RedirectStandardError $stderr -Wait -PassThru
+            $process = Start-Process -FilePath $node -ArgumentList @("desktop/poc/local-database/verify.mjs") -WorkingDirectory $env:GITHUB_WORKSPACE -Credential $credential -LoadUserProfile -Environment @{ TEMP = $userTemp; TMP = $userTemp } -RedirectStandardOutput $stdout -RedirectStandardError $stderr -Wait -PassThru
 
             if (Test-Path $stdout) { Get-Content $stdout }
             if (Test-Path $stderr) { Get-Content $stderr }
