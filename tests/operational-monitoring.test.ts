@@ -84,6 +84,36 @@ test('actual restricted-role database monitor detects failed jobs, backlog, expi
   assert.equal(await run('invalid'),false);
  }finally{await db.dashboardWorkspace.delete({where:{id:workspace.id}});}
 });
+
+test('database monitoring detects failed uploads, calculations, authentication attempts and payment events',async()=>{
+ const workspace=await db.dashboardWorkspace.create({data:{name:'Operational signal coverage'}});
+ const now=new Date(),window=new Date(Math.floor(now.getTime()/60000)*60000);
+ const upload=await db.dashboardJob.create({data:{workspaceId:workspace.id,kind:'DATASET_PROFILE',status:'FAILED',payload:{},finishedAt:now}});
+ const calculation=await db.dashboardJob.create({data:{workspaceId:workspace.id,kind:'METRICS_CALCULATE',status:'FAILED',payload:{},finishedAt:now}});
+ const authWhere={window,kind:'REQUEST',name:'/api/auth/callback',outcome:'4xx'};
+ const eventId='evt_'+randomUUID();
+ try{
+  await db.dashboardObservationBucket.create({data:{...authWhere,count:10,totalMs:100,maxMs:20}});
+  await db.dashboardBillingEvent.create({data:{id:eventId,type:'invoice.payment_failed',payloadDigest:'a'.repeat(64),workspaceId:workspace.id,outcome:'APPLIED'}});
+  const run=(signal:string)=>probeChild(['--import','tsx','scripts/monitoring/database.mjs',signal],env);
+  assert.equal(await run('uploadFailures'),false);
+  assert.equal(await run('calculationFailures'),false);
+  assert.equal(await run('authenticationFailures'),false);
+  assert.equal(await run('paymentFailures'),false);
+  await db.dashboardJob.update({where:{id:upload.id},data:{finishedAt:new Date(now.getTime()-86400000)}});
+  await db.dashboardJob.update({where:{id:calculation.id},data:{finishedAt:new Date(now.getTime()-86400000)}});
+  await db.dashboardObservationBucket.deleteMany({where:authWhere});
+  await db.dashboardBillingEvent.delete({where:{id:eventId}});
+  assert.equal(await run('uploadFailures'),true);
+  assert.equal(await run('calculationFailures'),true);
+  assert.equal(await run('authenticationFailures'),true);
+  assert.equal(await run('paymentFailures'),true);
+ }finally{
+  await db.dashboardObservationBucket.deleteMany({where:authWhere});
+  await db.dashboardBillingEvent.deleteMany({where:{id:eventId}});
+  await db.dashboardWorkspace.delete({where:{id:workspace.id}});
+ }
+});
 test('actual monitor command probes storage and database and resumes failed HTTPS delivery across processes',async()=>{
  const directory=await mkdtemp(path.join(tmpdir(),'dashboard-monitor-command-')),stateRoot=path.join(directory,'state'),storageRoot=path.join(directory,'storage'),workerId=randomUUID();
  await mkdir(stateRoot,{mode:0o700});await mkdir(storageRoot,{mode:0o700});
