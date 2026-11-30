@@ -1,4 +1,5 @@
 import { spawn } from "node:child_process";
+import { isAbsolute } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 
 const LOOPBACK_HOSTS = new Set(["127.0.0.1", "[::1]", "::1", "localhost"]);
@@ -6,8 +7,9 @@ const LOOPBACK_HOSTS = new Set(["127.0.0.1", "[::1]", "::1", "localhost"]);
 function validateServiceOptions(options) {
   if (!options || typeof options !== "object") throw new TypeError("DESKTOP_RUNTIME_INVALID_OPTIONS");
   if (typeof options.name !== "string" || !/^[a-z][a-z0-9-]{1,39}$/.test(options.name)) throw new Error("DESKTOP_RUNTIME_INVALID_SERVICE_NAME");
-  if (typeof options.command !== "string" || !options.command || !options.cwd || !Array.isArray(options.args) ||
-      options.args.some(value => typeof value !== "string") || !options.env || typeof options.env !== "object" || Array.isArray(options.env)) {
+  if (typeof options.command !== "string" || !isAbsolute(options.command) || typeof options.cwd !== "string" || !isAbsolute(options.cwd) ||
+      !Array.isArray(options.args) || options.args.some(value => typeof value !== "string") ||
+      !options.env || typeof options.env !== "object" || Array.isArray(options.env)) {
     throw new Error("DESKTOP_RUNTIME_INVALID_PROCESS_CONFIGURATION");
   }
   if (typeof options.healthUrl !== "string") throw new Error("DESKTOP_RUNTIME_HEALTH_URL_REQUIRED");
@@ -20,7 +22,10 @@ function validateServiceOptions(options) {
   if (!Number.isInteger(startupTimeoutMs) || startupTimeoutMs < 1000 || startupTimeoutMs > 300_000 ||
       !Number.isInteger(stopTimeoutMs) || stopTimeoutMs < 1000 || stopTimeoutMs > 60_000) throw new Error("DESKTOP_RUNTIME_INVALID_TIMEOUT");
   for (const [key, value] of Object.entries(options.env)) {
-    if (!/^[A-Z_][A-Z0-9_]*$/.test(key) || typeof value !== "string" || value.includes("\0")) throw new Error("DESKTOP_RUNTIME_INVALID_ENVIRONMENT");
+    if (!/^[A-Z_][A-Z0-9_]*$/.test(key) || typeof value !== "string" || value.includes("\0") ||
+        ["NODE_OPTIONS", "NODE_PATH", "ELECTRON_RUN_AS_NODE", "LD_PRELOAD", "DYLD_INSERT_LIBRARIES"].includes(key)) {
+      throw new Error("DESKTOP_RUNTIME_INVALID_ENVIRONMENT");
+    }
   }
   return { ...options, health, startupTimeoutMs, stopTimeoutMs };
 }
