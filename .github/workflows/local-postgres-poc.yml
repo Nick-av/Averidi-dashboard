@@ -79,8 +79,14 @@ jobs:
           try {
             & net.exe user $username $password /add
             if ($LASTEXITCODE -ne 0) { throw "Could not create the unprivileged PostgreSQL test account." }
-            & net.exe localgroup Users $username /add
-            if ($LASTEXITCODE -notin @(0, 1378)) { throw "Could not confirm the PostgreSQL test account belongs to the standard Users group." }
+            $accountInfo = (& net.exe user $username 2>&1 | Out-String)
+            if ($LASTEXITCODE -ne 0 -or $accountInfo -notmatch '(?im)Local Group Memberships\s+\*Users') {
+              throw "The temporary PostgreSQL account is not a standard Windows user."
+            }
+            $administrators = (& net.exe localgroup Administrators 2>&1 | Out-String)
+            if ($administrators -match "(?im)^\s+$([regex]::Escape($username))\s*$") {
+              throw "The temporary PostgreSQL account must not belong to the Administrators group."
+            }
 
             & icacls.exe $env:GITHUB_WORKSPACE /grant "$($username):(OI)(CI)RX" /T /C | Out-Null
             if ($LASTEXITCODE -ne 0) { throw "Could not grant the test account read access to the checked-out repository." }
