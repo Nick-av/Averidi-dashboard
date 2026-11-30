@@ -12,6 +12,7 @@ export default function PwaServiceWorkerRegistration() {
   const [updateAvailable, setUpdateAvailable] = useState(false);
   const [updateDismissed, setUpdateDismissed] = useState(false);
   const [applyingUpdate, setApplyingUpdate] = useState(false);
+  const [updateActivated, setUpdateActivated] = useState(false);
   const registrationRef = useRef<ServiceWorkerRegistration | null>(null);
   const reloadAfterControllerChange = useRef(false);
 
@@ -20,6 +21,7 @@ export default function PwaServiceWorkerRegistration() {
 
     let disposed = false;
     let updateCheckTimer: number | undefined;
+    let hadController = Boolean(navigator.serviceWorker.controller);
 
     const showWaitingUpdate = () => {
       if (!disposed && registrationRef.current?.waiting && navigator.serviceWorker.controller) {
@@ -39,9 +41,17 @@ export default function PwaServiceWorkerRegistration() {
     };
 
     const onControllerChange = () => {
-      if (!reloadAfterControllerChange.current) return;
-      reloadAfterControllerChange.current = false;
-      window.location.reload();
+      if (reloadAfterControllerChange.current) {
+        reloadAfterControllerChange.current = false;
+        window.location.reload();
+        return;
+      }
+      if (hadController) {
+        setUpdateActivated(true);
+        setUpdateAvailable(true);
+        setUpdateDismissed(false);
+      }
+      hadController = true;
     };
     const onVisibilityChange = () => {
       if (document.visibilityState === "visible") void checkForUpdate();
@@ -90,6 +100,10 @@ export default function PwaServiceWorkerRegistration() {
   }, []);
 
   function applyUpdate() {
+    if (updateActivated) {
+      window.location.reload();
+      return;
+    }
     const waiting = registrationRef.current?.waiting;
     if (!waiting) {
       setUpdateAvailable(false);
@@ -122,7 +136,9 @@ export default function PwaServiceWorkerRegistration() {
     >
       <strong style={{ display: "block", marginBottom: "4px" }}>Averidi Dashboard update available</strong>
       <p style={{ margin: 0, color: "var(--av-muted, #526779)", fontSize: "13px", lineHeight: 1.45 }}>
-        A newer version is ready. Update when convenient; the application will reload to use it.
+        {updateActivated
+          ? "A newer version is active. Reload this tab to use it."
+          : "A newer version is ready. Update when convenient; the application will reload to use it."}
       </p>
       <div style={{ display: "flex", flexWrap: "wrap", gap: "8px", marginTop: "12px" }}>
         <button
@@ -132,7 +148,7 @@ export default function PwaServiceWorkerRegistration() {
           disabled={applyingUpdate}
           style={{ minHeight: "40px", cursor: applyingUpdate ? "wait" : "pointer" }}
         >
-          {applyingUpdate ? "Updating…" : "Update now"}
+          {applyingUpdate ? "Updating…" : updateActivated ? "Reload now" : "Update now"}
         </button>
         <button
           type="button"
