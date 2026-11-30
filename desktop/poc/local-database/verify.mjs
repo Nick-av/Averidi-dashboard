@@ -117,7 +117,7 @@ try {
   assert.ok(nativeFeatures.utc_timestamp instanceof Date || typeof nativeFeatures.utc_timestamp === "string");
 
   await prisma.$transaction(async transaction => {
-    await transaction.$queryRaw`SELECT 1 FROM pg_advisory_xact_lock(hashtextextended('averidi-local-db-poc', 0))`;
+    await transaction.$queryRaw`WITH advisory_lock AS MATERIALIZED (SELECT pg_advisory_xact_lock(hashtextextended('averidi-local-db-poc', 0))) SELECT 1 AS locked FROM advisory_lock`;
     await transaction.$queryRaw`
       SELECT "id"
       FROM "DashboardJob"
