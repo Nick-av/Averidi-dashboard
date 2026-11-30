@@ -35,11 +35,19 @@ test("rejects health checks that could contact a non-local host", async () => {
 });
 
 test("does not inherit the parent environment implicitly", async () => {
-  const handle = await startManagedService(serviceOptions(["-e", "process.stdout.write(process.env.DESKTOP_TEST_SECRET??'missing')"], {
-    healthUrl: "http://127.0.0.1:1/health", startupTimeoutMs: 1000
-  })).catch(error => error);
-  assert.ok(handle instanceof Error);
-  assert.match(handle.message, /^DESKTOP_RUNTIME_/);
+  const previous = process.env.DESKTOP_TEST_SECRET;
+  process.env.DESKTOP_TEST_SECRET = "must-not-leak";
+  try {
+    await assert.rejects(
+      startManagedService(serviceOptions(["-e", "if(process.env.DESKTOP_TEST_SECRET)process.exit(9);setTimeout(()=>{},10000)"], {
+        healthUrl: "http://127.0.0.1:1/health", startupTimeoutMs: 5000
+      })),
+      /DESKTOP_RUNTIME_SERVICE_EXITED_BEFORE_READY/
+    );
+  } finally {
+    if (previous === undefined) delete process.env.DESKTOP_TEST_SECRET;
+    else process.env.DESKTOP_TEST_SECRET = previous;
+  }
 });
 
 test("fails promptly when a service exits before becoming ready", async () => {
