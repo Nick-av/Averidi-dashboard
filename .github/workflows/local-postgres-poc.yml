@@ -1,0 +1,60 @@
+name: Local PostgreSQL compatibility proof of concept
+
+on:
+  push:
+    branches: [app-creation]
+    paths:
+      - "desktop/poc/local-database/**"
+      - "prisma/schema.prisma"
+      - "prisma/migrations/**"
+      - "scripts/migrate-database.mjs"
+      - "package.json"
+      - "package-lock.json"
+      - ".github/workflows/local-postgres-poc.yml"
+  pull_request:
+    branches: [app-creation]
+    paths:
+      - "desktop/poc/local-database/**"
+      - "prisma/schema.prisma"
+      - "prisma/migrations/**"
+      - "scripts/migrate-database.mjs"
+      - "package.json"
+      - "package-lock.json"
+      - ".github/workflows/local-postgres-poc.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: local-postgres-poc-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  compatibility:
+    name: Local PostgreSQL compatibility (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-15-intel, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install repository dependencies
+        run: npm ci
+
+      - name: Generate the existing Prisma Client
+        run: npm run db:generate
+
+      - name: Install isolated embedded PostgreSQL experiment
+        run: npm install --no-save --package-lock=false embedded-postgres@18.7.0-beta.19
+
+      - name: Apply all existing migrations and verify PostgreSQL compatibility
+        run: node desktop/poc/local-database/verify.mjs
