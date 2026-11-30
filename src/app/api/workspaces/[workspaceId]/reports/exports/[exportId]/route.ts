@@ -10,7 +10,7 @@ import {requireAnalysisAccess} from '../../../../../../../features/analysis/serv
 import {workerHeaders as headers,workerHttpError} from '../../../../../../../worker/http';
 type Context={params:Promise<{workspaceId:string;exportId:string}>};
 function reportDownloadDisposition(name:string,extension:string){
- const filename=(name.replace(/[\u0000-\u001f\u007f"\\/]/g,'_').trim().slice(0,120)||'dashboard-report')+'.'+extension;
+ const filename=(name.replace(/[\u0000-\u001f\u007f]/g,'_').replaceAll('"','_').replaceAll('/','_').replaceAll('\\','_').trim().slice(0,120)||'dashboard-report')+'.'+extension;
  const fallback=filename.normalize('NFKD').replace(/[\u0300-\u036f]/g,'').replace(/[^A-Za-z0-9._-]+/g,'-').replace(/^-+|-+$/g,'').slice(0,120)||'dashboard-report.'+extension;
  const encoded=encodeURIComponent(filename).replace(/[!'()*]/g,char=>'%'+char.charCodeAt(0).toString(16).toUpperCase());
  return "attachment; filename=\"" + fallback + "\"; filename*=UTF-8''" + encoded;
