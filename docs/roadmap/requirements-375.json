@@ -677,7 +677,7 @@
       "acceptance": "Follow appropriate authentication/session security practices",
       "status": "SOURCE_SUPPORTED",
       "source": [
-        "src/server/oidc-browser.ts",
+        "src/server/auth-boundary.ts",
         "src/server/browser-session.ts"
       ],
       "tests": [
@@ -685,7 +685,7 @@
         "tests/auth-lifecycle.test.ts",
         "tests/browser/authentication.test.ts"
       ],
-      "assessment": "Independent OIDC code flow and scoped sessions are tested against an HTTPS fixture. Real issuer activation is separate.",
+      "assessment": "Dashboard-local cookie sessions and server-side authorization are implemented and covered by the related authentication suites. External identity-provider activation is not part of this local session implementation.",
       "verification": "Related suite/local baseline evidence; not individual requirement acceptance."
     },
     {
