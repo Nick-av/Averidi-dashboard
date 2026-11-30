@@ -88,17 +88,23 @@ jobs:
               throw "The temporary PostgreSQL account must not belong to the Administrators group."
             }
 
-            & icacls.exe $env:GITHUB_WORKSPACE /grant "$($username):(OI)(CI)RX" /T /C | Out-Null
+            & icacls.exe $env:GITHUB_WORKSPACE /grant "$($username):(OI)(CI)RX" /C | Out-Null
             if ($LASTEXITCODE -ne 0) { throw "Could not grant the test account read access to the checked-out repository." }
-            & icacls.exe (Join-Path $env:GITHUB_WORKSPACE "node_modules") /grant "$($username):(OI)(CI)M" /T /C | Out-Null
+            & icacls.exe (Join-Path $env:GITHUB_WORKSPACE "node_modules") /grant "$($username):(OI)(CI)M" /C | Out-Null
             if ($LASTEXITCODE -ne 0) { throw "Could not grant the test account access to the isolated native test package." }
-            & icacls.exe $logDirectory /grant "$($username):(OI)(CI)M" /T /C | Out-Null
+            & icacls.exe $logDirectory /grant "$($username):(OI)(CI)M" /C | Out-Null
             if ($LASTEXITCODE -ne 0) { throw "Could not grant the test account access to its test logs." }
-            & icacls.exe $userTemp /grant "$($username):(OI)(CI)M" /T /C | Out-Null
+            & icacls.exe $userTemp /grant "$($username):(OI)(CI)M" /C | Out-Null
             if ($LASTEXITCODE -ne 0) { throw "Could not grant the test account access to its disposable database directory." }
 
+            Write-Host "Starting the disposable PostgreSQL migration and compatibility checks under a standard Windows user."
             $node = (Get-Command node.exe).Source
-            $process = Start-Process -FilePath $node -ArgumentList @("desktop/poc/local-database/verify.mjs") -WorkingDirectory $env:GITHUB_WORKSPACE -Credential $credential -LoadUserProfile -Environment @{ TEMP = $userTemp; TMP = $userTemp } -RedirectStandardOutput $stdout -RedirectStandardError $stderr -Wait -PassThru
+            $process = Start-Process -FilePath $node -ArgumentList @("desktop/poc/local-database/verify.mjs") -WorkingDirectory $env:GITHUB_WORKSPACE -Credential $credential -LoadUserProfile -Environment @{ TEMP = $userTemp; TMP = $userTemp } -RedirectStandardOutput $stdout -RedirectStandardError $stderr -PassThru
+            if (-not $process.WaitForExit(300000)) {
+              Stop-Process -Id $process.Id -Force -ErrorAction SilentlyContinue
+              throw "Local PostgreSQL compatibility verification exceeded its five-minute timeout."
+            }
+            $process.Refresh()
 
             if (Test-Path $stdout) { Get-Content $stdout }
             if (Test-Path $stderr) { Get-Content $stderr }
