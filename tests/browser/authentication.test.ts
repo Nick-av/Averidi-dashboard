@@ -46,7 +46,7 @@ test('PWA-controlled Chromium login, session persistence, expiry, refresh, isola
   const manifestResponse=await context.request.get(new URL(manifestHref!,origin).toString());assert.equal(manifestResponse.status(),200);
   const manifest=await manifestResponse.json() as {name?:string;short_name?:string;start_url?:string;scope?:string;display?:string;icons?:Array<{src:string}>};
   assert.equal(manifest.name,'Averidi Dashboard');assert.equal(manifest.short_name,'Averidi');assert.equal(manifest.start_url,'./');assert.equal(manifest.scope,'./');assert.equal(manifest.display,'standalone');
-  assert.ok(manifest.icons?.length);assert.equal((await context.request.get(new URL(manifest.icons[0].src,new URL(manifestHref!,origin)).toString())).status(),200);
+  const icon=manifest.icons?.[0];assert.ok(icon);assert.equal((await context.request.get(new URL(icon.src,new URL(manifestHref!,origin)).toString())).status(),200);
   await page.getByRole('button',{name:'How to install'}).waitFor();
   await page.evaluate(()=>{
    const event=new Event('beforeinstallprompt',{cancelable:true}) as Event&{prompt?:()=>Promise<void>;userChoice?:Promise<{outcome:'accepted'|'dismissed';platform:string}>};
@@ -75,8 +75,9 @@ test('PWA-controlled Chromium login, session persistence, expiry, refresh, isola
   await page.waitForFunction(async()=>Boolean((await navigator.serviceWorker.getRegistration())?.waiting));
   assert.ok(workerRevisionTwoServed>0,'changed service-worker source must be fetched');
   page.once('dialog',dialog=>void dialog.accept());
+  const updatedPageLoad=page.waitForEvent('load');
   await page.getByRole('button',{name:'Update now',exact:true}).click();
-  await page.waitForURL(base+'/workspaces');
+  await updatedPageLoad;
   await page.waitForFunction(()=>Boolean(navigator.serviceWorker.controller));
   assert.ok(await page.evaluate(async()=>Boolean((await navigator.serviceWorker.ready).active)),'new service worker must activate before reload completes');
   await context.setOffline(true);
