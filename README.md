@@ -53,6 +53,10 @@ The GitHub workflow provisions a separate temporary PostgreSQL service for this 
 
 **Deployment boundary:** a Compose dev database and ephemeral CI database do not constitute a provisioned external staging environment. Staging needs its own dedicated PostgreSQL instance, unique credentials, restricted network access, backups, and migration verification before release. Neither the website nor Analyst is altered by these files.
 
+## Checklist item 39 — coordinated backups and recovery
+
+`npm run backup:run` creates a coordinated, encrypted PostgreSQL and file-storage backup with retention. `npm run backup:restore -- <BACKUP_DIRECTORY>` restores into a separate, empty recovery database and storage destination. Configure a daily host schedule and an independent encrypted backup volume/vault before production. See [backup and recovery operations](docs/backup-recovery.md) for credentials, access restrictions, RPO/RTO targets and the restore drill.
+
 ## Item 3 — isolated Dashboard storage
 
 The Dashboard architecture's storage requirement uses **Dashboard-only** storage, with workspace-scoped paths. Uploads use `uploads/{workspace}/{dataset}/{version}/source.bin`, and separately reserved `processed/`, `snapshots/`, `reports/` and `exports/` prefixes are independently scoped by workspace. Temporary objects must never be served directly to customers.
