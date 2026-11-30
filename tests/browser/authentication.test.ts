@@ -79,6 +79,12 @@ test('PWA-controlled Chromium login, session persistence, expiry, refresh, isola
   await page.waitForURL(base+'/workspaces');
   await page.waitForFunction(()=>Boolean(navigator.serviceWorker.controller));
   assert.ok(await page.evaluate(async()=>Boolean((await navigator.serviceWorker.ready).active)),'new service worker must activate before reload completes');
+  await context.setOffline(true);
+  await page.goto(base+'/workspaces');
+  await page.getByText('needs a connection to load your account and workspace data',{exact:false}).waitFor();
+  await context.setOffline(false);
+  await page.goto(base+'/workspaces');
+  await page.waitForFunction(()=>Boolean(navigator.serviceWorker.controller));
   const isolated=await browser.newContext({ignoreHTTPSErrors:false});contexts.push(isolated);
   assert.equal((await isolated.request.get(base+'/api/auth/me')).status(),401);
   assert.equal((await isolated.request.get(base+'/api/auth/me',{headers:{authorization:'Bearer forged'}})).status(),401,'bearer tokens must not authenticate a PWA session');
