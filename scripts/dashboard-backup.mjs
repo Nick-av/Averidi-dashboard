@@ -180,6 +180,9 @@ async function restore(folder){
    fail(!!recoveryRoot&&path.isAbsolute(recoveryRoot)&&path.normalize(recoveryRoot)===recoveryRoot,'RECOVERY_STORAGE_TARGET_REQUIRED');
    const sourceRoot=path.resolve(process.env.DASHBOARD_STORAGE_ROOT??path.join(root,'.local/dashboard-storage'));
    fail(recoveryRoot!==sourceRoot&&!recoveryRoot.startsWith(sourceRoot+path.sep)&&!sourceRoot.startsWith(recoveryRoot+path.sep),'RECOVERY_STORAGE_TARGET_MUST_BE_SEPARATE');
+   let recoveryInfo;try{recoveryInfo=await lstat(recoveryRoot);}catch(error){if(error.code!=='ENOENT')throw error;}
+   if(recoveryInfo)fail(recoveryInfo.isDirectory()&&!recoveryInfo.isSymbolicLink()&&(recoveryInfo.mode&0o077)===0&&await realpath(recoveryRoot)===recoveryRoot&&(await readdir(recoveryRoot)).length===0,'RECOVERY_STORAGE_TARGET_INVALID');
+   else await mkdir(recoveryRoot,{recursive:true,mode:0o700});
    storageEnv.DASHBOARD_STORAGE_ROOT=recoveryRoot;
   }else{
    const pairs=[['DASHBOARD_RECOVERY_OBJECT_ENDPOINT','DASHBOARD_OBJECT_ENDPOINT'],['DASHBOARD_RECOVERY_OBJECT_BUCKET','DASHBOARD_OBJECT_BUCKET'],['DASHBOARD_RECOVERY_OBJECT_REGION','DASHBOARD_OBJECT_REGION'],['DASHBOARD_RECOVERY_OBJECT_ACCESS_KEY_ID','DASHBOARD_OBJECT_ACCESS_KEY_ID'],['DASHBOARD_RECOVERY_OBJECT_SECRET_ACCESS_KEY','DASHBOARD_OBJECT_SECRET_ACCESS_KEY']];
