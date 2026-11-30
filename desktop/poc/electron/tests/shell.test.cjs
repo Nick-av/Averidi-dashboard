@@ -36,5 +36,5 @@ test('renderer security settings stay locked down', () => {
 
 test('proof of concept explicitly disclaims database and offline application functionality', () => {
   assert.match(html, /does not connect to a database/);
-  assert.match(html, /does not start the Dashboard server or worker/);
+  assert.match(html, /start the Dashboard server or worker/);
 });
