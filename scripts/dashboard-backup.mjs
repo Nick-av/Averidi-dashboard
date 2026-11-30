@@ -77,9 +77,10 @@ function run(name,args,env){
 }
 async function runLong(name,args,env,renew){
  const child=spawn(command(name),args,{cwd:root,env,stdio:['ignore','ignore','ignore']});
- let renewalFailed=false;const timer=setInterval(()=>{renew().catch(()=>{renewalFailed=true;child.kill('SIGTERM');});},60000);timer.unref();
- try{const code=await new Promise((resolve,reject)=>{child.once('error',reject);child.once('close',resolve);});if(code!==0||renewalFailed)throw Error('DATABASE_BACKUP_FAILED');}
- finally{clearInterval(timer);}
+ let renewalFailed=false,renewal=Promise.resolve();
+ const timer=setInterval(()=>{renewal=renewal.then(()=>renew()).catch(()=>{renewalFailed=true;child.kill('SIGTERM');});},60000);timer.unref();
+ try{const code=await new Promise((resolve,reject)=>{child.once('error',reject);child.once('close',resolve);});await renewal;if(code!==0||renewalFailed)throw Error('DATABASE_BACKUP_FAILED');}
+ finally{clearInterval(timer);await renewal;}
 }
 function checkPgTools(){
  for(const name of ['pg_dump','pg_restore','psql']){
