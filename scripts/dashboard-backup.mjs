@@ -72,7 +72,7 @@ export async function decryptFile(source,target,keyBytes){
  catch{if(outputCreated)await rm(target,{force:true});throw Error('DATABASE_BACKUP_CORRUPT');}
  const output=await stat(target);
  if(String(size)!==raw.size||String(output.size)!==raw.size||digest.digest('hex')!==raw.sha256||encryptedDigest.digest('hex')!==raw.encryptedSha256){await rm(target,{force:true});throw Error('DATABASE_BACKUP_CORRUPT');}
- return {size:String(size),sha256:raw.sha256};
+ return {size:String(size),sha256:raw.sha256,encryptedSha256:raw.encryptedSha256,encryptedBytes:raw.encryptedBytes};
 }
 function command(name){return process.env.DASHBOARD_PG_BIN?path.join(process.env.DASHBOARD_PG_BIN,name):name;}
 function run(name,args,env){
@@ -168,7 +168,8 @@ async function restore(folder){
  fail(tables==='0','RECOVERY_TARGET_NOT_EMPTY');
  const temp=path.join(directory,'.database-restore-'+randomUUID()+'.dump');
  try{
-  await decryptFile(path.join(directory,'database.dump.enc'),temp,keyBytes);
+  const verifiedDatabase=await decryptFile(path.join(directory,'database.dump.enc'),temp,keyBytes);
+  fail(verifiedDatabase.size===manifest.database.size&&verifiedDatabase.sha256===manifest.database.sha256&&verifiedDatabase.encryptedSha256===manifest.database.encryptedSha256&&verifiedDatabase.encryptedBytes===manifest.database.encryptedBytes,'BACKUP_MANIFEST_INVALID');
   run('pg_restore',['--no-owner','--no-privileges','--exit-on-error',temp],{...migration.env,PGDATABASE:migration.identity.database,PGOPTIONS:'--statement-timeout=0'});
   // Maintenance leases are process-lifetime coordination state, never portable recovery data.
   run('psql',['--no-psqlrc','--command','DELETE FROM "DashboardStorageMaintenance"'],migration.env);
@@ -192,6 +193,8 @@ async function restore(folder){
   }
   const storage=spawnSync(process.execPath,['--import','tsx','scripts/storage-backup.mjs','restore',path.join(directory,'storage')],{cwd:root,env:storageEnv,encoding:'utf8',stdio:['ignore','pipe','pipe'],maxBuffer:1024*1024});
   if(storage.error||storage.status!==0)throw Error('RECOVERY_STORAGE_RESTORE_FAILED');
+  let restoredStorage;try{restoredStorage=JSON.parse(storage.stdout.trim().split('\n').at(-1));}catch{throw Error('RECOVERY_STORAGE_RESTORE_FAILED');}
+  fail(restoredStorage.restored===manifest.storage.objects&&restoredStorage.references===manifest.storage.references,'RECOVERY_STORAGE_RESTORE_MISMATCH');
  }finally{await rm(temp,{force:true});}
 }
 async function main(){
