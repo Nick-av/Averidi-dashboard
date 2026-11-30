@@ -28,7 +28,7 @@ Dataset and view handlers now establish workspace membership before evaluating s
 - The database recovery check writes a representative relational fixture, runs PostgreSQL 17 `pg_dump` and `pg_restore` into a new temporary database, reapplies restricted runtime grants, checks the restored database and compares row fingerprints across the application tables and migration ledger.
 - The restore target and temporary dump are removed after the check. The command does not overwrite the selected source database.
 
-These checks verify backup format and restore mechanics. They do not configure scheduled production backups, a cloud backup vault, replication, retention, recovery-time objectives or recovery-point objectives. Those are operator/deployment responsibilities and must be established for the actual production provider.
+The repository now includes a coordinated encrypted database + file-storage backup runner, bounded retention, a separate-environment restore command and initial RPO/RTO targets. The runner must be scheduled by the host and pointed at a dedicated protected backup destination; this commit does not provision that production scheduler, cloud vault, off-site replication or provider-side immutable retention. See `docs/backup-recovery.md` for the deployment steps and required production restore drill.
 
 ### Production security
 
