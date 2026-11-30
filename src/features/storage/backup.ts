@@ -31,7 +31,7 @@ async function withMaintenance<T>(apply:(renew:()=>Promise<void>)=>Promise<T>){
  const renew=async()=>{const changed=await dashboardDb.dashboardStorageMaintenance.updateMany({where:{id:'storage',ownerToken:token,expiresAt:{gt:new Date()}},data:{expiresAt:new Date(Date.now()+300000)}});if(!changed.count)throw Error('STORAGE_MAINTENANCE_LOST');};
  try{return await apply(renew);}finally{await dashboardDb.dashboardStorageMaintenance.deleteMany({where:{id:'storage',ownerToken:token}});}
 }
-export async function createStorageBackup(folder:string,secretHex:string,workspaceId?:string,backend:StorageBackend=dashboardStorageBackend()){
+export async function createStorageBackup(folder:string,secretHex:string,workspaceId?:string,backend:StorageBackend=dashboardStorageBackend(),afterSnapshot?:(renew:()=>Promise<void>)=>Promise<void>){
  const secret=key(secretHex);const directory=await privateDirectory(folder,true);if((await readdir(directory)).length)throw Error('STORAGE_BACKUP_NOT_EMPTY');
  return withMaintenance(async renew=>{
   const references=await dashboardDb.$transaction(tx=>storageReferences(tx,workspaceId));const objects=await backend.list(workspaceId);const entries:{key:string;checksum:string;size:string}[]=[];let total=BigInt(0);
@@ -47,6 +47,7 @@ export async function createStorageBackup(folder:string,secretHex:string,workspa
   const manifest=manifestSchema.parse({version:1,workspaceId:workspaceId??null,createdAt:new Date().toISOString(),objects:entries,references});
   const manifestBytes=Buffer.from(JSON.stringify(manifest));if(manifestBytes.length>32*1024*1024)throw Error('STORAGE_BACKUP_LIMIT');
   await writePrivate(path.join(directory,'manifest.enc'),seal(manifestBytes,secret,'dashboard-storage-manifest-v1'));
+  if(afterSnapshot)await afterSnapshot(renew);
   return {objects:entries.length,references:references.length,bytes:String(total)};
  });
 }
