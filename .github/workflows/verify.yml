@@ -54,7 +54,7 @@ jobs:
           sudo apt-get install -y --no-install-recommends postgresql-client-17
           echo 'DASHBOARD_PG_BIN=/usr/lib/postgresql/17/bin' >> "$GITHUB_ENV"
       - name: Install the locked Playwright Chromium browser and native dependencies
-        run: npx playwright install --with-deps chromium
+        run: npx playwright install --with-deps chromium webkit
       - name: Run combined independent development acceptance
         run: npm run verify:development-infrastructure -- --existing-test-database
       - name: Retain verification results on success or failure
