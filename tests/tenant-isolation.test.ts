@@ -87,7 +87,7 @@ test('tenant boundaries isolate datasets, dashboards, reports, uploads, jobs and
   const sourceB=await db.dashboardDataSource.create({data:{workspaceId:workspaceB.id,name:'Tenant B source',kind:'FILE',status:'CONNECTED'}});
   const datasetA=await db.dashboardDataset.create({data:{workspaceId:workspaceA.id,sourceId:sourceA.id,name:'Tenant A dataset'}});
   const datasetB=await db.dashboardDataset.create({data:{workspaceId:workspaceB.id,sourceId:sourceB.id,name:'Tenant B dataset'}});
-  const versionB=await db.dashboardDatasetVersion.create({data:{datasetId:datasetB.id,version:1,status:'PENDING',sourceFormat:'CSV',storageKey:dashboardStorageKey(workspaceB.id,datasetB.id,randomUUID()),fileSize:0n,checksum:'0'.repeat(64),profile:{tenantMarker:'TENANT_B_SECRET'},semantics:{tenantMarker:'TENANT_B_SECRET'}}});
+  const versionB=await db.dashboardDatasetVersion.create({data:{datasetId:datasetB.id,version:1,status:'PENDING',sourceFormat:'CSV',storageKey:dashboardStorageKey(workspaceB.id,datasetB.id,randomUUID()),fileSize:BigInt(0),checksum:'0'.repeat(64),profile:{tenantMarker:'TENANT_B_SECRET'},semantics:{tenantMarker:'TENANT_B_SECRET'}}});
   const viewA=await db.dashboardView.create({data:{workspaceId:workspaceA.id,datasetId:datasetA.id,name:'Tenant A dashboard',definition:{name:'Tenant A dashboard',template:'SALES',templateVersion:1,widgets:[]}}});
   const viewB=await db.dashboardView.create({data:{workspaceId:workspaceB.id,datasetId:datasetB.id,name:'Tenant B dashboard',definition:{name:'Tenant B dashboard',template:'SALES',templateVersion:1,widgets:[]}}});
   const reportB=await db.dashboardReportDefinition.create({data:{workspaceId:workspaceB.id,viewId:viewB.id,name:'Tenant B report',format:'CSV',definition:{}}});
