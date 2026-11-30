@@ -21,7 +21,7 @@ function run(command,args,env=baseEnv){
 }
 const node=(args,env)=>run(process.execPath,args,env);
 try{
- const version=Number((await db.$queryRaw\`SHOW server_version_num\`)[0].server_version_num);
+ const version=Number((await db.$queryRaw`SHOW server_version_num`)[0].server_version_num);
  if(version<170000||version>=180000)throw Error('DATABASE_RECOVERY_REQUIRES_POSTGRESQL_17');
  const storageRoot=path.join(folder,'source-storage'),backupRoot=path.join(folder,'backups'),recoveryRoot=path.join(folder,'recovery-storage');
  await mkdir(storageRoot,{recursive:true,mode:0o700});
