@@ -4,7 +4,7 @@ import {randomUUID} from 'node:crypto';
 import {dashboardDb as db} from '../src/server/db';
 import {planSchema} from '../src/features/billing/contracts';
 import {savePlan} from '../src/features/billing/service';
-import {quotaSchema,quotaFailure} from '../src/features/quotas/contracts';
+import {quotaSchema,quotaFailure,dashboardGenerationDecision} from '../src/features/quotas/contracts';
 import {workspaceQuotaUsage,readWorkspaceQuotaUsage,assertStorageQuota} from '../src/features/quotas/service';
 import {workerErrorCode,finishDashboardJob} from '../src/worker/job-claim';
 import {POST as datasetPost} from '../src/app/api/workspaces/[workspaceId]/datasets/route';
@@ -34,6 +34,18 @@ test('plan quotas are explicit, strict, safe integers and preserve unlimited leg
  assert.equal(quotaSchema.safeParse({seats:0,storedBytes:null}).success,true);
  for(const policy of [{seats:-1},{seats:1.5},{storedBytes:Number.MAX_SAFE_INTEGER+1},{unknown:2},{datasets:'10'}])assert.equal(quotaSchema.safeParse(policy).success,false);
  assert.equal(quotaFailure(Error('other private SQL message')),null);
+});
+test('commercial Trial and Basic catalog rows carry the approved workspace limits',async()=>{
+ const trial=await db.dashboardBillingPlan.findUnique({where:{code:'TRIAL'},select:{entitlements:true}});assert.ok(trial);
+ const trialQuotas=(trial.entitlements as {quotas:Record<string,number>}).quotas;assert.deepEqual({seats:trialQuotas.seats,teams:trialQuotas.teams,dashboards:trialQuotas.dashboards},{seats:2,teams:1,dashboards:1});
+ for(const code of ['BASIC_MONTHLY','BASIC_ANNUAL']){const plan=await db.dashboardBillingPlan.findUnique({where:{code},select:{entitlements:true}});assert.ok(plan);const quotas=(plan.entitlements as {quotas:Record<string,number>}).quotas;assert.deepEqual({seats:quotas.seats,teams:quotas.teams,dashboards:quotas.dashboards},{seats:5,teams:3,dashboards:4});}
+});
+test('Trial dashboard capacity pauses only final generation and Basic remains capped at four',()=>{
+ assert.equal(dashboardGenerationDecision('TRIAL','0'),'UPGRADE_REQUIRED');
+ assert.equal(dashboardGenerationDecision('TRIAL','1'),'ALLOW');
+ assert.equal(dashboardGenerationDecision('BASIC_MONTHLY','0'),'LIMIT_REACHED');
+ assert.equal(dashboardGenerationDecision('BASIC_ANNUAL','1'),'ALLOW');
+ assert.equal(dashboardGenerationDecision(null,null),'ALLOW');
 });
 test('native admission serializes racing inserts and permits downgrade reads, edits and removal',async()=>{
  const f=await fixture({teams:1});try{

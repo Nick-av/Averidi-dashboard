@@ -10,3 +10,9 @@ export function quotaFailure(error:unknown):QuotaKey|null{
  const found=/DASHBOARD_QUOTA_EXCEEDED:([A-Za-z]+)/.exec(value+' '+meta)?.[1];
  return quotaKeys.includes(found as QuotaKey)?found as QuotaKey:null;
 }
+
+export type DashboardGenerationDecision='ALLOW'|'UPGRADE_REQUIRED'|'LIMIT_REACHED';
+export function dashboardGenerationDecision(planCode:string|null,remaining:string|null):DashboardGenerationDecision{
+ if(remaining!=='0')return 'ALLOW';
+ return planCode==='TRIAL'?'UPGRADE_REQUIRED':'LIMIT_REACHED';
+}

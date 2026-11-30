@@ -83,7 +83,7 @@ export default async function DashboardProductPage(){
   <section id="trial" style={{maxWidth:820,margin:'auto',padding:'80px 24px',textAlign:'center'}}>
    <p style={{fontWeight:700,color:'#174f76'}}>TRY AVERIDI DASHBOARD</p>
    <h2 style={{fontSize:'clamp(30px,4vw,44px)',lineHeight:1.2}}>See what your business data can tell you.</h2>
-   <p style={{fontSize:18,color:'#526679'}}>Start with a one-calendar-month trial, create your business workspace and build a dashboard from the data you choose to provide.</p>
+   <p style={{fontSize:18,color:'#526679'}}>Start with a one-calendar-month trial. It includes one team, two workspace members (including the owner) and one generated dashboard. Upload and prepare your data before deciding whether to upgrade.</p>
    <div style={{display:'flex',justifyContent:'center',flexWrap:'wrap',gap:12,marginTop:26}}>
     <Link href={trial} style={{...button,background:'#174f76',color:'#fff'}}>Start Your 1-Month Free Trial</Link>
     <Link href={demo} style={{...button,border:'1px solid #b8c6d4',color:'#174f76'}}>Explore a sample first</Link>

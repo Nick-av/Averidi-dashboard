@@ -16,14 +16,14 @@ function PlanOverview(){return <section aria-labelledby="plans-heading" style={{
   <article style={card} aria-labelledby="trial-plan-heading">
    <div><h3 id="trial-plan-heading">Trial</h3><p style={{fontSize:32,fontWeight:700,margin:'8px 0 0'}}>Free</p><p style={{marginTop:4}}>One month · no subscription charge</p></div>
    <p>Explore Averidi with the essentials for getting started.</p>
-   <ul style={features}><li>Create 1 dashboard</li><li>Up to 2 teams</li><li>Free for one month</li></ul>
+   <ul style={features}><li>Create 1 dashboard</li><li>1 team</li><li>2 workspace members, including the owner</li><li>Free for one month</li></ul>
    <p style={{marginTop:'auto'}}>Your trial period and access status are shown above.</p>
   </article>
   <article style={{...card,borderColor:'#2563eb',borderWidth:2}} aria-labelledby="basic-plan-heading">
    <div><h3 id="basic-plan-heading">Basic</h3><p style={{fontSize:32,fontWeight:700,margin:'8px 0 0'}}>$11.72 <span style={{fontSize:15,fontWeight:400}}>/ month</span></p><p style={{marginTop:4}}>Monthly: $11.72 · Annual: $140.64 before an admin-issued discount code</p></div>
    <p>Bring your team's business performance into one place.</p>
    <ul style={features}>
-    <li>Up to 5 team members</li><li>Access to all 4 dashboards</li><li>Access to all available KPIs</li>
+    <li>3 teams</li><li>5 workspace members, including the owner</li><li>Create up to 4 dashboards across the available dashboard types</li><li>Access to all available KPIs</li>
    </ul>
    <div style={{marginTop:'auto'}}><strong>Four connected views of your business</strong>
     <ul style={features}>
