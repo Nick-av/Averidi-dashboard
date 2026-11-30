@@ -72,7 +72,12 @@ test("refuses a missing Next.js server entry point", async () => {
       nodeExecutable: process.execPath,
       applicationRoot: root,
       port: 39177,
-      env: { PATH: process.env.PATH ?? "" }
+      env: {
+        PATH: process.env.PATH ?? "",
+        DASHBOARD_DATABASE_URL: "postgresql://desktop_user:local-password@127.0.0.1:5432/averidi_dashboard_desktop",
+        DASHBOARD_STORAGE_BACKEND: "local",
+        DASHBOARD_STORAGE_ROOT: path.join(root, "customer-data")
+      }
     }), /DESKTOP_RUNTIME_NEXT_SERVER_NOT_FOUND/);
   } finally {
     await rm(root, { recursive: true, force: true });
