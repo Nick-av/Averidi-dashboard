@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdtemp, lstat, readFile, rm } from "node:fs/promises";
+import { mkdtemp, lstat, readFile, realpath, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { prepareDesktopDataDirectories } from "../local-data-directory.mjs";
@@ -10,7 +10,7 @@ test("creates private per-user database and Dashboard storage directories", asyn
   const userData = path.join(parent, "Averidi Dashboard");
   try {
     const result = await prepareDesktopDataDirectories(userData);
-    assert.equal(result.appDataRoot, userData);
+    assert.equal(result.appDataRoot, await realpath(userData));
     assert.equal(result.dataRoot, path.join(userData, "data"));
     assert.equal(result.databaseRoot, path.join(userData, "data", "database"));
     assert.equal(result.storageRoot, path.join(userData, "data", "storage"));
