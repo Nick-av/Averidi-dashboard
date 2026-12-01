@@ -54,7 +54,7 @@ async function findBin(directory) {
 }
 function versionOf(executable) {
   const result = spawnSync(executable, ["--version"], { encoding: "utf8", windowsHide: true, shell: false, timeout: 10000 });
-  if (result.error || result.status !== 0 || !new RegExp("\\b" + VERSION.replaceAll(".", "\\.") + "\\b").test(result.stdout)) {
+  if (result.error || result.status !== 0 || !new RegExp("\\b" + POSTGRES_VERSION.replaceAll(".", "\\.") + "(?:\\.0)?\\b").test(result.stdout)) {
     throw new Error("DESKTOP_BACKUP_TOOL_VERSION_INVALID");
   }
 }
