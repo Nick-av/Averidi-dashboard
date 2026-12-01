@@ -23,6 +23,7 @@ The token is bound to the stable installation UUID stored in the OS-encrypted de
 5. If the token has an expiry and an issuer-defined `offlineUntil` later than that expiry, the installation enters `OFFLINE_GRACE` after expiry and remains usable until that signed date. If the issuer does not grant grace, access expires at `expiresAt`.
 6. A perpetual licence uses null `expiresAt` and null `offlineUntil`; it has no recurring online check-in deadline.
 7. Invalid signatures, mismatched installation IDs, not-yet-valid licences and expired licences are rejected. No silent downgrade or fabricated entitlement is applied.
+8. The local verifier maintains an HMAC-authenticated last-observed timestamp using the OS-encrypted session secret. A material backward system-clock change or a modified clock ledger fails closed instead of silently extending an expiring licence. This is local tamper evidence, not a claim that software can make a customer-controlled computer tamper-proof.
 
 There is no hard-coded device count, arbitrary check-in interval, forced online heartbeat or fixed offline-grace duration. Those commercial terms are represented only by signed issuer claims. The licence does not alter the existing dashboard KPI, workflow, role, subscription or quota implementation.
 
@@ -85,6 +86,6 @@ The licence is separate from the local PostgreSQL subscription records. Existing
 
 ## Verification
 
-`desktop/licensing/tests/license.test.mjs` covers valid signatures, tampering, installation binding, future activation, expiration, issuer-specified offline grace, perpetual offline licences, atomic activation and expired/mismatched rejection. CI runs the suite on Windows and macOS architectures.
+`desktop/licensing/tests/license.test.mjs` covers valid signatures, tampering, installation binding, future activation, expiration, issuer-specified offline grace, perpetual offline licences, atomic activation and expired/mismatched rejection. `desktop/licensing/tests/clock.test.mjs` covers authenticated clock persistence, rollback detection and ledger tampering. CI runs both suites on Windows and macOS architectures.
 
 Production key provisioning, signing-key custody and actual customer licence issuance are release-operations tasks. They must be completed before signed desktop installers are distributed; no production key is stored in this repository.
