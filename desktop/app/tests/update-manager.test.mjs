@@ -118,6 +118,14 @@ test("release builder requires HTTPS feed and enforces code signing", () => {
   assert.notEqual(missingFeed.status, 0);
   assert.match(missingFeed.stderr, /AVERIDI_DESKTOP_UPDATE_URL is required/);
 
+  const unsigned = spawnSync(process.execPath, ["-e", "require('./electron-builder.config.cjs')"], {
+    cwd: process.cwd(),
+    env: { ...baseEnv, AVERIDI_DESKTOP_RELEASE_BUILD: "false", AVERIDI_DESKTOP_UPDATE_URL: "https://updates.example.com/averidi" },
+    encoding: "utf8"
+  });
+  assert.notEqual(unsigned.status, 0);
+  assert.match(unsigned.stderr, /AVERIDI_DESKTOP_RELEASE_BUILD=true is required/);
+
   const configured = spawnSync(process.execPath, ["-e", "const c=require('./electron-builder.config.cjs'); process.stdout.write(JSON.stringify({publish:c.publish,forceCodeSigning:c.forceCodeSigning,verify:c.win.verifyUpdateCodeSignature}))"], {
     cwd: process.cwd(),
     env: { ...baseEnv, AVERIDI_DESKTOP_UPDATE_URL: "https://updates.example.com/averidi" },
