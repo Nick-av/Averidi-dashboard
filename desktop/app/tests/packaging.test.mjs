@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { mkdtemp, mkdir, readFile, rm, writeFile, lstat } from "node:fs/promises";
+import { execFileSync } from "node:child_process";
 import os from "node:os";
 import path from "node:path";
 import { generateDesktopIcons } from "../generate-icons.mjs";
@@ -30,7 +31,7 @@ test("desktop brand icon generator emits valid Windows ICO and macOS ICNS contai
 test("desktop release staging bundles the built Dashboard, local services and matching Node runtime without environment files", async () => {
   const root = await mkdtemp(path.join(os.tmpdir(), "averidi-release-source-"));
   const output = path.join(root, "staged");
-  const executable = path.join(root, "node.exe");
+  const executable = process.execPath;
   const files = [
     ".next/BUILD_ID",
     "node_modules/next/dist/bin/next",
@@ -59,7 +60,6 @@ test("desktop release staging bundles the built Dashboard, local services and ma
       await mkdir(path.dirname(target), { recursive: true });
       await writeFile(target, relative === "package.json" ? JSON.stringify({ version: "0.1.0" }) : relative);
     }
-    await writeFile(executable, "node-runtime");
     const result = await prepareDesktopReleaseResources({
       root, output, executable, platform: "win32", arch: "x64", nodeVersion: "22.22.0"
     });
@@ -70,7 +70,8 @@ test("desktop release staging bundles the built Dashboard, local services and ma
     }
     await assert.rejects(() => lstat(path.join(output, "dashboard", ".env")));
     await assert.rejects(() => lstat(path.join(output, "dashboard", "src", ".env.local")));
-    assert.equal(await readFile(path.join(output, "node", "node.exe"), "utf8"), "node-runtime");
+    const stagedNodeVersion = execFileSync(path.join(output, "node", "node.exe"), ["--version"], { encoding: "utf8" }).trim();
+    assert.match(stagedNodeVersion, /^v22\./);
     const manifest = JSON.parse(await readFile(path.join(output, "desktop-runtime-manifest.json"), "utf8"));
     assert.equal(manifest.environmentFilesExcluded, true);
     assert.equal(manifest.architecture, "x64");
