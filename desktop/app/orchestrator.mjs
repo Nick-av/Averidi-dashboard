@@ -219,7 +219,7 @@ export async function startDesktopApplication({
         }));
       },
       async inspectBackup(directory, backupKey) {
-        return modules.inspectDesktopBackup({ directory, key: backupKey });
+        return modules.inspectDesktopBackup({ directory, key: backupKey, temporaryParent: directories.dataRoot });
       },
       async restoreBackup(directory, backupKey) {
         return duringMaintenance(() => modules.restoreDesktopBackup({
