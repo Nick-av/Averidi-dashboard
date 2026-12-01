@@ -76,14 +76,14 @@ async function backupDesktopData() {
     });
     if (selected.canceled || !selected.filePaths[0]) return;
     const root = selected.filePaths[0];
+    const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
     const keyChoice = await dialog.showSaveDialog(mainWindow, {
       title: 'Save the separate backup recovery key',
-      defaultPath: path.join(app.getPath('documents'), 'Averidi-backup-recovery-key.txt'),
+      defaultPath: path.join(app.getPath('documents'), 'Averidi-backup-recovery-key-' + timestamp + '.txt'),
       buttonLabel: 'Save Recovery Key'
     });
     if (keyChoice.canceled || !keyChoice.filePath) return;
     keyFile = path.resolve(keyChoice.filePath);
-    const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
     const destination = path.join(root, 'Averidi-Backup-' + timestamp);
     if (keyFile === root || keyFile.startsWith(root + path.sep)) {
       throw new Error('Save the recovery key outside the selected backup location.');
