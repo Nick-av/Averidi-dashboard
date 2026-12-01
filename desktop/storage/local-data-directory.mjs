@@ -29,6 +29,10 @@ function restrictWindowsDirectory(directory, userSid) {
     WINDOWS_SYSTEM_SID + ":(OI)(CI)F",
     WINDOWS_ADMINISTRATORS_SID + ":(OI)(CI)F"
   ];
+  // Remove any pre-existing explicit grants before applying the allowlist.
+  execFileSync("icacls.exe", [directory, "/reset"], {
+    encoding: "utf8", windowsHide: true, shell: false, timeout: 10000
+  });
   execFileSync("icacls.exe", [directory, "/inheritance:r", "/grant:r", ...grants], {
     encoding: "utf8",
     windowsHide: true,
