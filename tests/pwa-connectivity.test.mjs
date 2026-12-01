@@ -31,8 +31,8 @@ test("connectivity checks recover on visibility and clean up listeners",()=>{
  assert.match(connectivity,/clearInterval/);
 });
 test("connectivity status is mounted once in the existing application shell",()=>{
- assert.match(layout,/PwaConnectivityStatus/);
- assert.equal((layout.match(/PwaConnectivityStatus/g)||[]).length,2);
+ assert.match(layout,/import PwaConnectivityStatus from ["']\.\.\/components\/pwa\/PwaConnectivityStatus["']/);
+ assert.equal((layout.match(/<PwaConnectivityStatus\s*\/>/g)||[]).length,1);
 });
 test("offline fallback remains generic and worker does not cache APIs or queue mutations",()=>{
  assert.match(offline,/needs a connection to load your account and workspace data/i);
