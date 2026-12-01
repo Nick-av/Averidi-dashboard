@@ -94,6 +94,18 @@ jobs:
         run: npm run pack
         env:
           AVERIDI_DESKTOP_RELEASE_BUILD: "false"
+      - name: Verify shared ingestion, KPI calculations and dashboard editing
+        run: |
+          npm run test:ingestion
+          npm run test:engines
+          npm run test:marketing
+          npm run test:inventory
+          npm run test:operations
+          npm run test:understanding
+          npm run test:generation
+          npm run test:views
+          npm run test:data-boundary
+          npm run test:view-export
       - name: Run full offline desktop functionality acceptance
         run: node --import tsx --test tests/desktop-functionality.test.ts
       - name: Install and uninstall Windows NSIS package
