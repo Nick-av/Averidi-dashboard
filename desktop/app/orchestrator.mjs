@@ -42,6 +42,26 @@ function validateConfiguration({ userDataPath, runtimeResourceRoot, applicationR
   if (!["OFF", "BETA", "GENERAL"].includes(releaseMode)) throw new Error("DESKTOP_SHELL_RELEASE_MODE_REQUIRED");
 }
 
+const connectorProviders = [
+  "GOOGLE_SHEETS", "SHOPIFY", "STRIPE", "QUICKBOOKS",
+  "WOOCOMMERCE", "HUBSPOT", "SQUARE", "XERO"
+];
+
+function desktopConnectorEnvironment(source) {
+  const names = [
+    "DASHBOARD_DATA_CONNECTORS_ENABLED",
+    "DASHBOARD_CONNECTOR_ENCRYPTION_KEY",
+    "DASHBOARD_CONNECTOR_WOOCOMMERCE_ORIGINS",
+    ...connectorProviders.flatMap(provider => [
+      `DASHBOARD_CONNECTOR_${provider}_CLIENT_ID`,
+      `DASHBOARD_CONNECTOR_${provider}_CLIENT_SECRET`
+    ])
+  ];
+  return Object.fromEntries(names
+    .filter(name => typeof source?.[name] === "string" && source[name].length > 0)
+    .map(name => [name, source[name]]));
+}
+
 async function deployMigrations({ nodeExecutable, applicationRoot, env, runCommand }) {
   await runCommand(nodeExecutable, ["--import", "tsx", "scripts/migrate-database.mjs"], {
     cwd: applicationRoot,
@@ -66,6 +86,7 @@ export async function startDesktopApplication({
   safeStorage,
   runtimeModules,
   releaseMode = "GENERAL",
+  connectorEnvironment = process.env,
   licensePublicKey = process.env.AVERIDI_DESKTOP_LICENSE_PUBLIC_KEY ?? "",
   startDatabase,
   loadSecrets = loadOrCreateDesktopSecrets,
@@ -149,6 +170,7 @@ export async function startDesktopApplication({
     };
 
     await runMigrations({ nodeExecutable, applicationRoot, env, runCommand });
+    Object.assign(env, desktopConnectorEnvironment(connectorEnvironment));
     const startServices = async () => {
       worker = await launchWorker({ nodeExecutable, applicationRoot, env, healthPort: workerHealthPort });
       try {

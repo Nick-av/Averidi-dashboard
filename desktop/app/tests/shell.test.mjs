@@ -185,6 +185,63 @@ test("desktop startup initializes local data and database, migrates, then starts
   assert.deepEqual(events.slice(-3), ["stop-worker", "stop-server", "stop-database"]);
 });
 
+
+test("desktop connector credentials reach local server and worker without entering migrations or unrelated environment", async () => {
+  const connectorEnvironment = {
+    DASHBOARD_DATA_CONNECTORS_ENABLED: "true",
+    DASHBOARD_CONNECTOR_ENCRYPTION_KEY: "a".repeat(64),
+    DASHBOARD_CONNECTOR_WOOCOMMERCE_ORIGINS: "https://store.example.com",
+    DASHBOARD_CONNECTOR_GOOGLE_SHEETS_CLIENT_ID: "google-client-id",
+    DASHBOARD_CONNECTOR_GOOGLE_SHEETS_CLIENT_SECRET: "google-client-secret",
+    DASHBOARD_CONNECTOR_SHOPIFY_CLIENT_ID: "shopify-client-id",
+    DASHBOARD_CONNECTOR_SHOPIFY_CLIENT_SECRET: "shopify-client-secret",
+    DASHBOARD_CONNECTOR_STRIPE_CLIENT_ID: "stripe-client-id",
+    DASHBOARD_CONNECTOR_STRIPE_CLIENT_SECRET: "stripe-client-secret",
+    DASHBOARD_CONNECTOR_QUICKBOOKS_CLIENT_ID: "quickbooks-client-id",
+    DASHBOARD_CONNECTOR_QUICKBOOKS_CLIENT_SECRET: "quickbooks-client-secret",
+    DASHBOARD_CONNECTOR_HUBSPOT_CLIENT_ID: "hubspot-client-id",
+    DASHBOARD_CONNECTOR_HUBSPOT_CLIENT_SECRET: "hubspot-client-secret",
+    DASHBOARD_CONNECTOR_SQUARE_CLIENT_ID: "square-client-id",
+    DASHBOARD_CONNECTOR_SQUARE_CLIENT_SECRET: "square-client-secret",
+    DASHBOARD_CONNECTOR_XERO_CLIENT_ID: "xero-client-id",
+    DASHBOARD_CONNECTOR_XERO_CLIENT_SECRET: "xero-client-secret",
+    UNRELATED_PARENT_SECRET: "must-not-be-forwarded"
+  };
+  const expectedConnectorEnvironment = { ...connectorEnvironment };
+  delete expectedConnectorEnvironment.UNRELATED_PARENT_SECRET;
+  const modules = createRuntimeModules();
+  let workerEnvironment;
+  let serverEnvironment;
+  let migrationEnvironment;
+  modules.startDashboardWorker = async ({ env }) => {
+    workerEnvironment = { ...env };
+    return { stop: async () => {} };
+  };
+  modules.startDashboardServer = async ({ env }) => {
+    serverEnvironment = { ...env };
+    return { stop: async () => {} };
+  };
+  await startDesktopApplication(commonOptions({
+    runtimeModules: modules,
+    connectorEnvironment,
+    runMigrations: async ({ env }) => { migrationEnvironment = { ...env }; }
+  }));
+
+  for (const runtimeEnvironment of [workerEnvironment, serverEnvironment]) {
+    for (const [name, value] of Object.entries(expectedConnectorEnvironment)) {
+      assert.equal(runtimeEnvironment[name], value, name);
+    }
+    assert.equal(runtimeEnvironment.UNRELATED_PARENT_SECRET, undefined);
+    assert.equal(runtimeEnvironment.DASHBOARD_STORAGE_BACKEND, "local");
+    assert.equal(runtimeEnvironment.DASHBOARD_DATABASE_URL, databaseUrl);
+    assert.equal(runtimeEnvironment.DASHBOARD_WORKER_ENABLED, "true");
+  }
+  for (const name of Object.keys(expectedConnectorEnvironment)) {
+    assert.equal(migrationEnvironment[name], undefined, name);
+  }
+  assert.equal(migrationEnvironment.UNRELATED_PARENT_SECRET, undefined);
+});
+
 test("desktop startup stops the local database if migrations fail", async () => {
   const events = [];
   const modules = createRuntimeModules(events);
