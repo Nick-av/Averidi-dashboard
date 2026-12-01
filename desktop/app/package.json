@@ -102,7 +102,7 @@
         "from": "../backup",
         "to": "dashboard/desktop/backup",
         "filter": [
-          "**/*"
+          "recovery.mjs"
         ]
       },
       {
