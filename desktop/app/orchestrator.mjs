@@ -61,6 +61,7 @@ export async function startDesktopApplication({
   nodeExecutable,
   binaryDirectory,
   safeStorage,
+  runtimeModules,
   releaseMode = "GENERAL",
   startDatabase,
   loadSecrets = loadOrCreateDesktopSecrets,
@@ -71,7 +72,7 @@ export async function startDesktopApplication({
   allocatePort = reservePort
 }) {
   validateConfiguration({ userDataPath, runtimeResourceRoot, applicationRoot, nodeExecutable, releaseMode });
-  const modules = await loadDesktopRuntimeModules(runtimeResourceRoot);
+  const modules = runtimeModules ?? await loadDesktopRuntimeModules(runtimeResourceRoot);
   const prepareDirectories = prepareDataDirectories ?? modules.prepareDesktopDataDirectories;
   const startLocalDatabase = startDatabase ?? modules.startLocalPostgres;
   const launchWorker = startWorker ?? modules.startDashboardWorker;
