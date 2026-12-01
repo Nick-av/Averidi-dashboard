@@ -196,20 +196,12 @@ export async function createDesktopBackup({ destination, storageRoot, databaseUr
     const root = storageDirectory;
     if (process.platform === "win32") verifyPrivateWindowsStorageDirectory(root);
     const files = await storageFiles(root);
-    fail(files.length <= MAX_OBJECTS, "DESKTOP_BACKUP_STORAGE_LIMIT");
     const storage = []; let total = 0n;
     for (const file of files) {
-      const source = await readPrivate(file.full, 50 * 1024 * 1024);
       const name = hash(Buffer.from(file.relative)) + ".enc";
-      const sealed = Buffer.concat([MAGIC, randomBytes(12), Buffer.alloc(16)]);
-      const nonce = sealed.subarray(5, 17);
-      const cipher = createCipheriv("aes-256-gcm", secret, nonce); cipher.setAAD(aad(file.relative));
-      const encrypted = Buffer.concat([cipher.update(source), cipher.final()]);
-      const output = Buffer.concat([MAGIC, nonce, cipher.getAuthTag(), encrypted]);
-      await writePrivate(path.join(target, name), output);
-      total += BigInt(source.length);
-      fail(total <= 50n * 1024n * 1024n * 1024n, "DESKTOP_BACKUP_STORAGE_LIMIT");
-      storage.push({ path: file.relative, file: name, size: String(source.length), sha256: hash(source), encryptedSha256: hash(encrypted), encryptedBytes: String(encrypted.length) });
+      const encrypted = await encryptFile(file.full, path.join(target, name), secret, aad(file.relative));
+      total += BigInt(encrypted.size);
+      storage.push({ path: file.relative, file: name, ...encrypted });
     }
     const manifest = { version: 1, product: "Averidi Dashboard Desktop", createdAt: now.toISOString(), postgresMajor: "18",
       database: { file: "database.dump.enc", ...database }, storage, storageBytes: String(total) };
