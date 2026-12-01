@@ -149,7 +149,7 @@ function validateManifest(value) {
   const seen = new Set();
   for (const item of value.storage) {
     fail(typeof item.path === "string" && item.path.length <= 1024 && !path.posix.isAbsolute(item.path) &&
-      !item.path.includes("\\\\") && !item.path.includes(":") &&
+      !item.path.includes("\\") && !item.path.includes(":") &&
       !item.path.split("/").some(part => !part || part === "." || part === "..") &&
       item.file === hash(Buffer.from(item.path)) + ".enc" && /^\d+$/.test(item.size) &&
       /^[a-f0-9]{64}$/.test(item.sha256) && /^[a-f0-9]{64}$/.test(item.encryptedSha256) &&
@@ -272,7 +272,7 @@ export async function restoreDesktopBackup({ directory, storageRoot, databaseUrl
     await runCommand(pgRestore, ["--exit-on-error", "--no-owner", "--no-privileges", "--dbname", restoreUrl.toString(), result.dumpPath], {
       env: { ...process.env, PGPASSWORD: decodeURIComponent(targetUrl.password) }
     });
-    previousStorage = storageRoot + ".previous-" + new Date().toISOString().replace(/[:.]/g, "-");
+    previousStorage = active + ".previous-" + new Date().toISOString().replace(/[:.]/g, "-");
     await rename(active, previousStorage);
     await rename(stage, active); stagedStorage = active;
     await runCommand(psql, ["--no-psqlrc", "--set", "ON_ERROR_STOP=1", "--dbname", admin.toString(),
@@ -290,7 +290,7 @@ export async function restoreDesktopBackup({ directory, storageRoot, databaseUrl
     if (oldDatabaseRenamed) await runCommand(psql, ["--no-psqlrc", "--set", "ON_ERROR_STOP=1", "--dbname", admin.toString(),
       "--command", 'ALTER DATABASE "' + previousName + '" RENAME TO "' + databaseName + '"'], { env: adminEnv }).catch(() => {});
     if (stagedStorage) await rm(stagedStorage, { recursive: true, force: true }).catch(() => {});
-    if (previousStorage) await rename(previousStorage, storageRoot).catch(() => {});
+    if (previousStorage) await rename(previousStorage, active).catch(() => {});
     if (createdDatabase || newDatabaseRenamed) await runCommand(psql, ["--no-psqlrc", "--set", "ON_ERROR_STOP=1", "--dbname", admin.toString(),
       "--command", 'DROP DATABASE IF EXISTS "' + restoreName + '" WITH (FORCE)'], { env: adminEnv }).catch(() => {});
     throw error;
