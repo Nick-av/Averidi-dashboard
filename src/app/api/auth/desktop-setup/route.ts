@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
 import { dashboardDb } from "../../../../server/db";
 import { dashboardSameOrigin } from "../../../../server/request-origin";
-import { hashPassword, normalizeEmail, rateLimit, validEmail, validPassword } from "../../../../server/local-credentials";
+import { hashPassword, newToken, normalizeEmail, rateLimit, tokenHash, validEmail, validPassword } from "../../../../server/local-credentials";
 import { issueDashboardBrowserSession } from "../../../../server/browser-session";
 import { DASHBOARD_SESSION_COOKIE, dashboardSessionCookieOptions } from "../../../../server/session-cookie";
 
@@ -71,6 +71,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "RATE_LIMITED" }, { status: 429, headers });
     }
     const passwordHash = await hashPassword(password);
+    const recoveryCode = newToken();
     const id = randomUUID();
     const createdAt = new Date();
     const user = await dashboardDb.$transaction(async tx => {
@@ -83,7 +84,8 @@ export async function POST(request: Request) {
           email,
           displayName: name,
           passwordHash,
-          emailVerifiedAt: createdAt
+          emailVerifiedAt: createdAt,
+          credentialTokens: { create: { kind: "RESET", tokenHash: tokenHash(recoveryCode), expiresAt: new Date("9999-12-31T23:59:59.999Z") } }
         },
         select: { id: true }
       });
@@ -98,6 +100,7 @@ export async function POST(request: Request) {
     const response = NextResponse.json({
       ok: true,
       userId: user.id,
+      recoveryCode,
       redirect: "/dashboard/app/workspaces"
     }, { status: 201, headers });
     response.cookies.set(DASHBOARD_SESSION_COOKIE, token, dashboardSessionCookieOptions());
