@@ -16,8 +16,16 @@ export default function DesktopRegisterPage() {
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
-    setInvitationToken(params.get("token") ?? "");
+    const token = params.get("token") ?? "";
+    setInvitationToken(token);
     setEmail(params.get("email") ?? "");
+    if (/^[A-Za-z0-9_-]{43}$/.test(token)) {
+      fetch("/dashboard/app/api/auth/me", { credentials: "same-origin", cache: "no-store" })
+        .then(response => {
+          if (response.ok) window.location.replace("/dashboard/app/invitations/accept?token=" + encodeURIComponent(token));
+        })
+        .catch(() => undefined);
+    }
   }, []);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
