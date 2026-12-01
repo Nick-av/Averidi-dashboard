@@ -18,6 +18,7 @@ function issue(overrides = {}) {
     notBefore: new Date("2026-11-01T00:00:00.000Z"),
     expiresAt: new Date("2026-12-31T00:00:00.000Z"),
     offlineUntil: new Date("2027-01-31T00:00:00.000Z"),
+    entitlements: { dashboardAccess: true, quotas: {} },
     ...overrides
   });
   return signDesktopLicensePayload(payload, privateKey);
@@ -37,13 +38,13 @@ test("rejects altered payloads, bad signatures and unsupported claims", () => {
   parts[1] = Buffer.from(JSON.stringify({ ...JSON.parse(Buffer.from(parts[1], "base64url")), planCode: "ENTERPRISE" })).toString("base64url");
   assert.equal(evaluateDesktopLicense(parts.join("."), { installationId, publicKey, now }).status, "INVALID_LICENSE");
   assert.equal(evaluateDesktopLicense(issue(), { installationId, publicKey: "not a key", now }).status, "INVALID_LICENSE");
-  const invalid = createDesktopLicensePayload({ installationId, planCode: "BASIC", expiresAt: new Date("2026-12-31"), offlineUntil: new Date("2026-12-01") });
+  const invalid = createDesktopLicensePayload({ installationId, planCode: "BASIC", expiresAt: new Date("2026-12-31"), offlineUntil: new Date("2026-12-01"), entitlements: { dashboardAccess: true, quotas: {} } });
   assert.throws(() => signDesktopLicensePayload(invalid, privateKey), /DESKTOP_LICENSE_PAYLOAD_INVALID/);
 });
 
 test("supports a perpetual offline license without an arbitrary online check-in deadline", () => {
   const token = signDesktopLicensePayload(createDesktopLicensePayload({
-    installationId, planCode: "BASIC", issuedAt: now, notBefore: now, expiresAt: null, offlineUntil: null
+    installationId, planCode: "BASIC", issuedAt: now, notBefore: now, expiresAt: null, offlineUntil: null, entitlements: { dashboardAccess: true, quotas: {} }
   }), privateKey);
   assert.equal(evaluateDesktopLicense(token, { installationId, publicKey, now: new Date("2036-12-01T00:00:00Z") }).status, "ACTIVE");
 });
