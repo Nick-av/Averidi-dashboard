@@ -71,7 +71,7 @@ test("hosted browser/PWA and offline desktop acceptance use the same immutable s
   assert.match(hostedPwa, /crossDeliveryScenario/);
   assert.match(desktop, /crossDeliveryScenario/);
   assert.match(hostedWorkflow, /scripts\/test-bi-browser\.mjs/);
-  assert.match(desktopWorkflow, /tests\/desktop-functionality\.test\.ts/);
+  assert.match(desktopWorkflow, /test:desktop-functionality/);
 });
 
 test("the installed PWA deliberately uses the hosted API and never substitutes offline dashboard processing", async () => {
