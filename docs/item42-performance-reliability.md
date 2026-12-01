@@ -7,8 +7,9 @@
 ## Acceptance coverage
 
 - `tests/performance-runtime.test.ts` runs the actual existing ingestion, analysis and widget-generation engines at 1,000, 10,000 and 50,000 rows (the existing supported maximum). It records input bytes, per-stage elapsed time, total time, RSS and generated widget count.
-- The same real engine pipeline is executed concurrently for three independent 10,000-row datasets. Each result must be complete and independently valid.
-- A malformed CSV is rejected without publishing a prepared result; a subsequent valid upload parse and analysis must succeed.
+- The same real engine pipeline is executed concurrently for three independent 10,000-row datasets. Each result must be complete and independently valid; the combined wall-clock budget is 8 seconds and peak RSS must remain below 1 GiB.
+- A malformed CSV is rejected without publishing a prepared result; a subsequent valid upload parse and analysis must succeed. The database-backed BI workflow also exercises authenticated upload, background processing, dashboard generation, cancellation/stale-run handling and source-integrity failure recovery.
+- A separate hosted startup smoke test measures the built Next.js server until its health endpoint responds; the startup budget is 45 seconds.
 - `npm run verify:bi` exercises the authenticated upload API, worker processing, analysis confirmation, dashboard generation/editing, report generation, browser startup/readiness and failure/retry scenarios against an isolated PostgreSQL database.
 - The existing seeded 100k/1m/10m CSV generator and streaming reader remain a separate file-generation/stream-I/O stress check. They are not presented as dashboard-engine measurements.
 
