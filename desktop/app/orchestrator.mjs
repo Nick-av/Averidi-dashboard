@@ -6,10 +6,10 @@ async function loadDesktopRuntimeModules(runtimeResourceRoot) {
   const root = path.resolve(runtimeResourceRoot);
   const importModule = relative => import(pathToFileURL(path.join(root, relative)).href);
   const [storage, database, server, worker] = await Promise.all([
-    importModule("storage/local-data-directory.mjs"),
-    importModule("database/local-postgres.mjs"),
-    importModule("runtime/dashboard-server.mjs"),
-    importModule("runtime/dashboard-worker.mjs")
+    importModule("desktop/storage/local-data-directory.mjs"),
+    importModule("desktop/database/local-postgres.mjs"),
+    importModule("desktop/runtime/dashboard-server.mjs"),
+    importModule("desktop/runtime/dashboard-worker.mjs")
   ]);
   return { ...storage, ...database, ...server, ...worker };
 }
