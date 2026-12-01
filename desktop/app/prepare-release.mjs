@@ -1,4 +1,4 @@
-import { cp, lstat, mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { cp, lstat, mkdir, readFile, realpath, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -54,13 +54,15 @@ export async function prepareDesktopReleaseResources({
       (platform === "darwin" && ["x64", "arm64"].includes(arch)))) {
     throw new Error("DESKTOP_PACKAGE_UNSUPPORTED_PLATFORM");
   }
+  if (!/^\\d+\\.\\d+\\.\\d+(?:-[0-9A-Za-z.-]+)?(?:\\+[0-9A-Za-z.-]+)?$/.test(process.env.AVERIDI_DESKTOP_VERSION || "")) throw new Error("DESKTOP_PACKAGE_VERSION_REQUIRED");
+  const resolvedExecutable = await realpath(executable);
   const buildDirectory = path.join(root, ".next");
   await requireFile(path.join(buildDirectory, "BUILD_ID"), "DESKTOP_PACKAGE_NEXT_BUILD_MISSING");
   await requireFile(path.join(root, "node_modules", "next", "dist", "bin", "next"), "DESKTOP_PACKAGE_NEXT_RUNTIME_MISSING");
   await requireFile(path.join(root, "node_modules", "tsx", "dist", "cli.mjs"), "DESKTOP_PACKAGE_TSX_RUNTIME_MISSING");
   await requireFile(path.join(root, "prisma", "schema.prisma"), "DESKTOP_PACKAGE_PRISMA_SCHEMA_MISSING");
   await requireFile(path.join(root, "desktop", "runtime", "worker-entry.mjs"), "DESKTOP_PACKAGE_WORKER_ENTRY_MISSING");
-  await requireFile(executable, "DESKTOP_PACKAGE_NODE_EXECUTABLE_MISSING");
+  await requireFile(resolvedExecutable, "DESKTOP_PACKAGE_NODE_EXECUTABLE_MISSING");
 
   await rm(output, { recursive: true, force: true });
   await mkdir(path.join(output, "dashboard"), { recursive: true });
@@ -79,7 +81,7 @@ export async function prepareDesktopReleaseResources({
     });
   }
   const nodeTarget = path.join(output, "node", platform === "win32" ? "node.exe" : "bin/node");
-  await cp(executable, nodeTarget);
+  await cp(resolvedExecutable, nodeTarget);
   if (platform === "darwin") {
     const { chmod } = await import("node:fs/promises");
     await chmod(nodeTarget, 0o755);
@@ -90,7 +92,7 @@ export async function prepareDesktopReleaseResources({
     runtime: "Node.js 22",
     platform,
     architecture: arch,
-    applicationVersion: packageJson.version,
+    applicationVersion: process.env.AVERIDI_DESKTOP_VERSION,
     packagedPaths: runtimePaths,
     environmentFilesExcluded: true
   };
