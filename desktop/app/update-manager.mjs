@@ -43,7 +43,8 @@ export function createDesktopUpdateManager({
   let startupTimer = null;
   let intervalTimer = null;
   let interactiveCheck = false;
-  let promptInProgress = false;\n  let lastReportedError = null;
+  let promptInProgress = false;
+  let lastReportedError = null;
 
   function publish(next) {
     state = { ...state, ...next };
