@@ -33,7 +33,8 @@ export async function resolveLocalPostgresBinaries({ binaryDirectory } = {}) {
   const extension = process.platform === "win32" ? ".exe" : "";
   const result = Object.freeze({
     initdb: path.join(directory, "initdb" + extension),
-    pg_ctl: path.join(directory, "pg_ctl" + extension)
+    pg_ctl: path.join(directory, "pg_ctl" + extension),
+    postgres: path.join(directory, "postgres" + extension)
   });
   for (const [name, executable] of Object.entries(result)) {
     const info = await lstat(executable).catch(() => null);
