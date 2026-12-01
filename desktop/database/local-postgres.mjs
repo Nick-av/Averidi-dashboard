@@ -178,7 +178,7 @@ function createDashboardPrismaClient(applicationRoot, url) {
 function adminConnectionUrl(port, adminPassword) {
   const url = new URL("postgresql://");
   url.username = ADMIN_USER;
-  url.password = password;
+  url.password = adminPassword;
   url.hostname = LOOPBACK;
   url.port = String(port);
   url.pathname = "/postgres";
@@ -187,7 +187,7 @@ function adminConnectionUrl(port, adminPassword) {
 }
 
 async function ensureLocalDatabase({ applicationRoot, port, adminPassword, applicationPassword }) {
-  const admin = createDashboardPrismaClient(applicationRoot, adminConnectionUrl(port, password));
+  const admin = createDashboardPrismaClient(applicationRoot, adminConnectionUrl(port, adminPassword));
   try {
     const listener = await admin.$queryRawUnsafe("SELECT current_setting('listen_addresses') AS value");
     if (listener[0]?.value !== LOOPBACK) throw new Error("DESKTOP_DATABASE_LISTENER_NOT_LOOPBACK");
