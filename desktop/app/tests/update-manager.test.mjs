@@ -137,6 +137,8 @@ test("release builder requires HTTPS feed and enforces code signing", () => {
   const baseEnv = { ...process.env };
   delete baseEnv.AVERIDI_DESKTOP_UPDATE_URL;
   baseEnv.AVERIDI_DESKTOP_RELEASE_BUILD = "true";
+  baseEnv.AVERIDI_DESKTOP_VERSION = "1.0.0";
+  baseEnv.AVERIDI_DESKTOP_LICENSE_PUBLIC_KEY = "test-public-key";
   const missingFeed = spawnSync(process.execPath, ["-e", "require('./electron-builder.config.cjs')"], {
     cwd: process.cwd(), env: baseEnv, encoding: "utf8"
   });
@@ -151,9 +153,20 @@ test("release builder requires HTTPS feed and enforces code signing", () => {
   assert.notEqual(unsigned.status, 0);
   assert.match(unsigned.stderr, /AVERIDI_DESKTOP_RELEASE_BUILD=true is required/);
 
+  const signingEnv = { ...baseEnv, AVERIDI_DESKTOP_UPDATE_URL: "https://updates.example.com/averidi" };
+  if (process.platform === "win32") {
+    signingEnv.WIN_CSC_LINK = "test-certificate.pfx";
+    signingEnv.WIN_CSC_KEY_PASSWORD = "test-password";
+  } else {
+    signingEnv.CSC_LINK = "test-certificate.p12";
+    signingEnv.CSC_KEY_PASSWORD = "test-password";
+    signingEnv.APPLE_API_KEY = "test-api-key.p8";
+    signingEnv.APPLE_API_KEY_ID = "TESTKEYID";
+    signingEnv.APPLE_API_ISSUER = "test-issuer";
+  }
   const configured = spawnSync(process.execPath, ["-e", "const c=require('./electron-builder.config.cjs'); process.stdout.write(JSON.stringify({publish:c.publish,forceCodeSigning:c.forceCodeSigning,verify:c.win.verifyUpdateCodeSignature}))"], {
     cwd: process.cwd(),
-    env: { ...baseEnv, AVERIDI_DESKTOP_UPDATE_URL: "https://updates.example.com/averidi" },
+    env: signingEnv,
     encoding: "utf8"
   });
   assert.equal(configured.status, 0, configured.stderr);
