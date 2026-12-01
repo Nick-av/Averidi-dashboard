@@ -5,6 +5,7 @@ import { chmod, lstat, mkdir, open, readdir, realpath, rename, rm, stat } from "
 import path from "node:path";
 import { Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
+import { verifyPrivateWindowsStorageDirectory } from "../../src/server/windows-storage-acl.mjs";
 
 const MAGIC = Buffer.from("AVDB1", "ascii");
 const AAD = Buffer.from("averidi-desktop-backup-v1");
@@ -178,6 +179,7 @@ export async function createDesktopBackup({ destination, storageRoot, databaseUr
     const database = await encryptFile(temporaryDump, path.join(target, "database.dump.enc"), secret, aad("database"));
     await rm(temporaryDump, { force: true });
     const root = await privateDirectory(storageRoot);
+    if (process.platform === "win32") verifyPrivateWindowsStorageDirectory(root);
     const files = await storageFiles(root);
     fail(files.length <= MAX_OBJECTS, "DESKTOP_BACKUP_STORAGE_LIMIT");
     const storage = []; let total = 0n;
@@ -251,8 +253,10 @@ export async function restoreDesktopBackup({ directory, storageRoot, databaseUrl
     const result = await validateBackup(directory, secret, temp);
     fail(result.manifest.postgresMajor === "18", "DESKTOP_BACKUP_POSTGRES_VERSION_MISMATCH");
     const active = await privateDirectory(storageRoot);
+    if (process.platform === "win32") verifyPrivateWindowsStorageDirectory(active);
     const stage = path.join(temp, "storage-stage");
     await mkdir(stage, { mode: 0o700 });
+    if (process.platform === "win32") verifyPrivateWindowsStorageDirectory(stage);
     for (const item of result.storage) {
       const target = path.join(stage, ...item.path.split("/"));
       fail(target.startsWith(stage + path.sep), "DESKTOP_BACKUP_STORAGE_PATH_INVALID");
