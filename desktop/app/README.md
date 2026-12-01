@@ -127,11 +127,11 @@ The first three infrastructure modules and PostgreSQL binary resource mappings a
 ## Tests and acceptance boundary
 
 - desktop/app/tests/shell.test.mjs covers protocol security, local-only database enforcement, desktop-mode environment, startup order, migration gating and reverse shutdown.
-- desktop/app/tests/update-manager.test.mjs covers HTTPS feed validation, release signing policy, scheduled/manual checks, explicit download approval, progress, restart and failure handling.
+- desktop/app/tests/update-manager.test.mjs covers HTTPS feed validation, release signing policy, scheduled/manual checks, explicit download approval, progress, restart and failure handling. desktop/app/tests/windows-update-signature.test.mjs covers fail-closed Windows Authenticode verification and publisher matching.
 - desktop/app/tests/local-secrets.test.mjs covers encrypted credential persistence, missing-key recovery protection and failure when OS encryption is unavailable.
 - desktop/licensing/tests/license.test.mjs covers Ed25519 signatures, installation binding, tamper rejection, validity dates, expiry, issuer-defined offline grace, perpetual offline use and atomic activation. desktop/licensing/tests/clock.test.mjs covers authenticated clock state and rollback detection.
 - tests/browser/desktop-authentication.test.ts covers first-owner bootstrap, invited multi-user registration, workspace role assignment, one-time recovery-code consumption and rotation, password reset, session cookies, workspace isolation, bearer rejection, same-origin protection, sign-in and logout.
 - desktop/poc/local-database/verify.mjs applies the complete existing migration history to a disposable PostgreSQL 18.7 cluster, checks the existing Prisma/schema/SQL features, then verifies graceful shutdown, port release and persistent restart.
-- .github/workflows/local-postgres-poc.yml tests Windows x64, macOS Intel and macOS Apple silicon. .github/workflows/desktop-app-shell.yml tests the shell and secret lifecycle on the same platforms.
+- .github/workflows/local-postgres-poc.yml tests Windows x64, macOS Intel and macOS Apple silicon. .github/workflows/desktop-app-shell.yml tests the shell, secret lifecycle, update manager and signature-verification module on the same platforms.
 
 The shell and service orchestration are not yet a finished customer installer. A real packaged launch still depends on the complete Dashboard/Node runtime bundle. Backup/recovery, installer/signing and full offline acceptance remain later plan items. The production licence key pair and customer-specific licence issuance must be provisioned by the release operator before distribution. No production server, staging environment, hosted database, customer data or production credentials are used.
