@@ -285,16 +285,27 @@ test("desktop first-run account setup, local sign-in, session security and works
     const recoveredPassword = "Recovered-local-password-456";
     await page.getByLabel("New password").fill(recoveredPassword);
     await page.getByRole("button", { name: "Reset password" }).click();
-    await page.getByText("Password changed. All previous sessions have been revoked.", { exact: false }).waitFor();
+    await page.getByText("Password changed and all previous sessions have been revoked.", { exact: false }).waitFor();
+    const replacementCode = (await page.locator("pre").innerText()).trim();
+    assert.match(replacementCode, /^[a-f0-9]{64}$/);
+    assert.notEqual(replacementCode, recoveryCode);
+    assert.equal((await context.request.post(base + "/api/auth/desktop-recovery", {
+      headers: { origin }, data: { recoveryCode, password }
+    })).status(), 400, "a consumed recovery code must not be reusable");
+    await page.goto(base + "/desktop-recovery");
+    await page.getByLabel("Recovery code").fill(replacementCode);
+    const recoveredPasswordAgain = "Recovered-local-password-789";
+    await page.getByLabel("New password").fill(recoveredPasswordAgain);
+    await page.getByRole("button", { name: "Reset password" }).click();
+    await page.getByText("Password changed and all previous sessions have been revoked.", { exact: false }).waitFor();
+    const nextRecoveryCode = (await page.locator("pre").innerText()).trim();
+    assert.match(nextRecoveryCode, /^[a-f0-9]{64}$/);
     await page.goto(base + "/login");
     await page.getByLabel("Email", { exact: true }).fill(email);
-    await page.getByLabel("Password", { exact: true }).fill(recoveredPassword);
+    await page.getByLabel("Password", { exact: true }).fill(recoveredPasswordAgain);
     await page.getByRole("button", { name: "Sign in", exact: true }).click();
     await page.waitForURL(base + "/workspaces");
     assert.equal((await context.request.get(base + "/api/auth/me")).status(), 200);
-    assert.equal((await context.request.post(base + "/api/auth/password-reset", {
-      headers: { origin }, data: { action: "confirm", token: recoveryCode, password }
-    })).status(), 400, "recovery code must be single-use");
 
     console.log("PASS: offline owner bootstrap, invited multi-user registration, local password hashing, workspace role assignment, one-time recovery, secure sessions, cross-account isolation, same-origin protection, bearer rejection, reload persistence and logout-all.");
   } finally {
