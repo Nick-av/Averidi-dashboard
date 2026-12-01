@@ -263,15 +263,8 @@ export async function restoreDesktopBackup({ directory, storageRoot, databaseUrl
     const active = await privateDirectory(storageRoot);
     fail(!overlaps(result.root, active), "DESKTOP_BACKUP_SOURCE_OVERLAPS_STORAGE");
     if (process.platform === "win32") verifyPrivateWindowsStorageDirectory(active);
-    const stage = path.join(temp, "storage-stage");
-    await mkdir(stage, { mode: 0o700 });
+    const stage = result.storageDirectory;
     if (process.platform === "win32") verifyPrivateWindowsStorageDirectory(stage);
-    for (const item of result.storage) {
-      const target = path.join(stage, ...item.path.split("/"));
-      fail(target.startsWith(stage + path.sep), "DESKTOP_BACKUP_STORAGE_PATH_INVALID");
-      await mkdir(path.dirname(target), { recursive: true, mode: 0o700 });
-      await writePrivate(target, item.bytes);
-    }
     await runCommand(psql, ["--no-psqlrc", "--set", "ON_ERROR_STOP=1", "--dbname", admin.toString(),
       "--command", 'CREATE DATABASE "' + restoreName + '" OWNER "' + APPLICATION_USER + '" TEMPLATE template0 ENCODING \'UTF8\''], { env: adminEnv });
     createdDatabase = true;
