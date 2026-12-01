@@ -54,7 +54,7 @@ async function main() {
   const key = platformKey(), asset = assets[key];
   const name = "postgresql-" + VERSION + "-" + asset.target + ".tar.gz";
   const url = "https://github.com/theseus-rs/postgresql-binaries/releases/download/" + VERSION + "/" + name;
-  const response = await fetch(url, { redirect: "error" });
+  const response = await fetch(url);
   if (!response.ok) throw new Error("DESKTOP_BACKUP_TOOLS_DOWNLOAD_FAILED");
   const archive = Buffer.from(await response.arrayBuffer());
   if (createHash("sha256").update(archive).digest("hex") !== asset.sha256) {
