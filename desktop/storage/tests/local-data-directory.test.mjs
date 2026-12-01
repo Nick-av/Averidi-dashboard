@@ -11,9 +11,9 @@ test("creates private per-user database and Dashboard storage directories", asyn
   try {
     const result = await prepareDesktopDataDirectories(userData);
     assert.equal(result.appDataRoot, await realpath(userData));
-    assert.equal(result.dataRoot, path.join(userData, "data"));
-    assert.equal(result.databaseRoot, path.join(userData, "data", "database"));
-    assert.equal(result.storageRoot, path.join(userData, "data", "storage"));
+    assert.equal(result.dataRoot, path.join(result.appDataRoot, "data"));
+    assert.equal(result.databaseRoot, path.join(result.appDataRoot, "data", "database"));
+    assert.equal(result.storageRoot, path.join(result.appDataRoot, "data", "storage"));
     assert.deepEqual(result.environment, {
       DASHBOARD_STORAGE_BACKEND: "local",
       DASHBOARD_STORAGE_ROOT: result.storageRoot
