@@ -55,7 +55,23 @@ The desktop runtime sets DASHBOARD_DESKTOP_MODE=true only for the local Dashboar
 - Every local account receives a random one-time recovery code at creation. The code is stored only as a hash in the local database and is shown once. Offline recovery verifies and consumes the code, changes the password, revokes all existing sessions and issues a replacement recovery code.
 - First-run setup, invitation registration and recovery are available only when DASHBOARD_DESKTOP_MODE=true and use same-origin protection, rate limiting and database transactions. Hosted registration, email verification, invitations and password recovery retain their existing hosted behaviour.
 
-The local desktop installation supports multiple local accounts and multiple workspaces. The one-time setup lock protects only creation of the first owner; subsequent accounts join through workspace invitations, with no single-user account cap. Local accounts do not synchronize identities or passwords with website accounts. Licensing and desktop data backup/recovery remain separate plan items.
+The local desktop installation supports multiple local accounts and multiple workspaces. The one-time setup lock protects only creation of the first owner; subsequent accounts join through workspace invitations, with no single-user account cap. Local accounts do not synchronize identities or passwords with website accounts. The signed desktop licence is installation-bound and is validated independently of local account identity.
+
+## Offline licensing — Item 31
+
+The desktop app uses the signed licence implementation in `desktop/licensing/license.mjs`.
+
+- The stable installation UUID is generated once and stored in the OS-encrypted credential file. Existing AVD1 and AVD2 credential files migrate to AVD3 without changing database passwords, session secrets or existing customer data.
+- The customer activates by pasting a signed `AVDL1` licence token into `/dashboard/app/desktop-license`. The page displays the installation UUID needed by the licence issuer.
+- The HTTP proxy checks the signed licence before serving ordinary Dashboard pages and APIs. Local setup, sign-in, session recovery and the licence page remain available so activation and account recovery are possible.
+- Existing subscription entitlement and quota services use the signed desktop plan and quota claims when running in desktop mode. Hosted Stripe/PayPal billing and subscription rules are unchanged.
+- The verifier uses Ed25519. The private signing key is never present in the desktop app or repository; only the public verification key is bundled with the installer.
+- A signed `offlineUntil` claim controls any grace period after the licence expiry. No fixed online check-in interval, device count or grace duration is hard-coded. A perpetual licence has null expiry and no check-in deadline.
+- A valid licence works without internet access. Invalid, mismatched, not-yet-valid and expired licences are rejected at the application HTTP boundary.
+
+For release preparation, generate and protect an Ed25519 private key outside source control, then set `AVERIDI_DESKTOP_LICENSE_PUBLIC_KEY` in the release environment. Run `node desktop/licensing/prepare-public-key.mjs` before packaging so the public key is embedded in the installer. Issue customer licences only on the controlled signing machine using `desktop/licensing/issue-license.mjs`. See [desktop/licensing/README.md](../licensing/README.md) for the payload and key-management procedure.
+
+The repository deliberately contains no production signing key. Until the release operator provisions the matching key pair and issues customer licences, the packaged product cannot activate a customer installation. No production keys or activation data are committed.
 
 ## Runtime configuration
 
@@ -88,4 +104,4 @@ The first three infrastructure modules and PostgreSQL binary resource mappings a
 - desktop/poc/local-database/verify.mjs applies the complete existing migration history to a disposable PostgreSQL 18.7 cluster, checks the existing Prisma/schema/SQL features, then verifies graceful shutdown, port release and persistent restart.
 - .github/workflows/local-postgres-poc.yml tests Windows x64, macOS Intel and macOS Apple silicon. .github/workflows/desktop-app-shell.yml tests the shell and secret lifecycle on the same platforms.
 
-The shell and service orchestration are not yet a finished customer installer. A real packaged launch still depends on the complete Dashboard/Node runtime bundle, and licensing, backups, installer/signing and full offline acceptance remain later plan items. No production server, staging environment, hosted database, customer data or production credentials are used.
+The shell and service orchestration are not yet a finished customer installer. A real packaged launch still depends on the complete Dashboard/Node runtime bundle. Backup/recovery, installer/signing and full offline acceptance remain later plan items. The production licence key pair and customer-specific licence issuance must be provisioned by the release operator before distribution. No production server, staging environment, hosted database, customer data or production credentials are used.
