@@ -7,6 +7,7 @@ import path from "node:path";
 import { startDesktopApplication } from "../desktop/app/orchestrator.mjs";
 
 const root = process.cwd();
+const startDesktop = startDesktopApplication as unknown as (options: any) => Promise<any>;
 
 function platformKey() {
   if (process.platform === "win32" && process.arch === "x64") return "windows-x64";
@@ -57,7 +58,7 @@ test("desktop runs the complete Dashboard workflow against persistent local Post
   const key = platformKey();
   const binaryDirectory = path.join(root, "desktop", "app", "node_modules", "@embedded-postgres", key, "native", "bin");
   const backupBinaryDirectory = path.join(root, "desktop", "backup", "tools", key, "bin");
-  let runtime: Awaited<ReturnType<typeof startDesktopApplication>> | undefined;
+  let runtime: any;
   let databaseUrl = "";
   let db: typeof import("../src/server/db").dashboardDb | undefined;
   let workspaceId = "";
@@ -66,7 +67,7 @@ test("desktop runs the complete Dashboard workflow against persistent local Post
   let viewerId = "";
 
   const start = async () => {
-    runtime = await startDesktopApplication({
+    runtime = await startDesktop({
       userDataPath: dataRoot,
       runtimeResourceRoot: root,
       applicationRoot: root,
@@ -76,7 +77,7 @@ test("desktop runs the complete Dashboard workflow against persistent local Post
       safeStorage,
       releaseMode: "OFF",
       licensePublicKey: "",
-      startDatabase: async options => {
+      startDatabase: async (options: any) => {
         const { startLocalPostgres } = await import("../desktop/database/local-postgres.mjs");
         const database = await startLocalPostgres(options);
         databaseUrl = database.databaseUrl;
@@ -232,8 +233,8 @@ test("desktop runs the complete Dashboard workflow against persistent local Post
       const result = await analysisService.readDatasetAnalysis(actor, workspaceId, datasetId);
       return result.analysis?.outcomes?.length ? result.analysis : null;
     }) as Awaited<ReturnType<typeof analysisService.readDatasetAnalysis>>["analysis"];
-    assert.ok(analysis);
-    const metricValues = Object.fromEntries(analysis.outcomes.map(metric => [metric.key, metric.value]));
+    assert.ok(analysis?.outcomes?.length);
+    const metricValues = Object.fromEntries(analysis.outcomes!.map(metric => [metric.key, metric.value]));
     assert.equal(metricValues.REVENUE, 350);
     assert.equal(metricValues.COST, 140);
     assert.equal(metricValues.PROFIT, 210);
