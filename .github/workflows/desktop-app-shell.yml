@@ -7,6 +7,7 @@ on:
       - "desktop/app/**"
       - "desktop/runtime/**"
       - "desktop/database/**"
+      - "desktop/database/**"
       - "desktop/storage/**"
       - "src/server/windows-storage-acl.*"
       - ".github/workflows/desktop-app-shell.yml"
@@ -43,7 +44,9 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
-      - name: Check desktop shell module syntax
-        run: node --check main.cjs && node --check orchestrator.mjs && node --check protocol-proxy.mjs
+      - name: Install pinned platform PostgreSQL binaries
+        run: npm install --omit=dev --no-package-lock --no-audit --no-fund
+      - name: Check desktop shell and database module syntax
+        run: node --check main.cjs && node --check orchestrator.mjs && node --check protocol-proxy.mjs && node --check ../database/local-postgres.mjs
       - name: Test desktop startup orchestration and secure protocol bridge
         run: npm test
