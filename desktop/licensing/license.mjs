@@ -12,7 +12,7 @@ const MAX_LICENSE_BYTES = 32 * 1024;
 function validDate(value, nullable = false) {
   if (nullable && value === null) return true;
   if (typeof value !== "string") return false;
-  const match = /^(\\d{4})-(\\d{2})-(\\d{2})T(\\d{2}):(\\d{2}):(\\d{2})(?:\\.(\\d{1,3}))?Z$/.exec(value);
+  const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.(\d{1,3}))?Z$/.exec(value);
   if (!match) return false;
   const [, y, mo, d, h, mi, s, fraction = ""] = match;
   const date = new Date(Date.UTC(Number(y), Number(mo) - 1, Number(d), Number(h), Number(mi), Number(s), Number(fraction.padEnd(3, "0") || "0")));
