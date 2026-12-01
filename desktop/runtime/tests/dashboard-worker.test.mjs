@@ -57,7 +57,7 @@ test("starts the isolated local worker process, waits for readiness and shuts it
       "const port=Number(process.env.DASHBOARD_WORKER_HEALTH_PORT);",
       "const server=createServer((req,res)=>{res.writeHead(req.url==='/health'?200:404);res.end('ready');});",
       "server.listen(port,'127.0.0.1');",
-      "process.on('SIGTERM',()=>server.close(()=>process.exit(0)));"
+      "process.on('SIGTERM',()=>process.exit(0));"
     ].join(""));
     const handle = await startDashboardWorker({
       nodeExecutable: process.execPath,
