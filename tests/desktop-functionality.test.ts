@@ -33,7 +33,7 @@ function waitFor(description: string, read: () => Promise<unknown>, timeoutMs = 
   })();
 }
 
-test("desktop runs the complete Dashboard workflow against persistent local PostgreSQL and its local worker", {
+test("desktop completes the Dashboard workflow and recovers local data with internet disconnected", {
   timeout: 900_000
 }, async () => {
   const dataRoot = await mkdtemp(path.join(os.tmpdir(), "averidi-desktop-functionality-"));
@@ -88,6 +88,10 @@ test("desktop runs the complete Dashboard workflow against persistent local Post
     assert.match(databaseUrl, /^postgres(?:ql)?:\/\/averidi_dashboard:/);
     assert.match(runtime.applicationOrigin, /^averidi:\/\/app\/dashboard\/app\//);
     assert.match(runtime.backendOrigin, /^https:\/\/127\.0\.0\.1:/);
+    const localDatabase = new URL(databaseUrl);
+    assert.equal(localDatabase.hostname, "127.0.0.1", "offline desktop must use its customer-local database");
+    const health = await fetch("http://127.0.0.1:" + runtime.ports.webPort + "/dashboard/app/api/health/ready");
+    assert.equal(health.status, 200, await health.clone().text());
     const secrets = encryptedSecrets ? JSON.parse(encryptedSecrets) : null;
     assert.ok(secrets?.sessionSecret, "desktop startup must persist its local session secret through safeStorage");
     rememberAndSet("DASHBOARD_DATABASE_URL", databaseUrl);
