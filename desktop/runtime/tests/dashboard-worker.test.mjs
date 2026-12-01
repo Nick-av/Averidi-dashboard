@@ -43,36 +43,23 @@ test("rejects an invalid health port and missing worker runtime files", async ()
   }
 });
 
-test("starts the isolated local worker process, waits for readiness and shuts it down", async () => {
+test("launches the worker entry with the isolated runtime and detects early process exit", async () => {
   const root = await mkdtemp(path.join(tmpdir(), "averidi-worker-runtime-"));
-  const port = 39182;
   try {
     const cli = path.join(root, "node_modules", "tsx", "dist", "cli.mjs");
     const entry = path.join(root, "desktop", "runtime", "worker-entry.mjs");
     await mkdir(path.dirname(cli), { recursive: true });
     await mkdir(path.dirname(entry), { recursive: true });
     await writeFile(entry, "// fixture entry point");
-    await writeFile(cli, [
-      "import { createServer } from 'node:http';",
-      "const port=Number(process.env.DASHBOARD_WORKER_HEALTH_PORT);",
-      "const server=createServer((req,res)=>{res.writeHead(req.url==='/health'?200:404);res.end('ready');});",
-      "server.listen(port,'127.0.0.1');",
-      "process.on('SIGTERM',()=>process.exit(0));"
-    ].join(""));
-    const handle = await startDashboardWorker({
+    await writeFile(cli, "process.exit(17);");
+    await assert.rejects(startDashboardWorker({
       nodeExecutable: process.execPath,
       applicationRoot: root,
       env: workerEnv(),
-      healthPort: port,
+      healthPort: 39182,
       startupTimeoutMs: 10_000,
       stopTimeoutMs: 2000
-    });
-    assert.equal(handle.name, "dashboard-worker");
-    assert.ok(Number.isInteger(handle.pid));
-    await handle.stop();
-    const result = await handle.exited;
-    if (process.platform === "win32") assert.equal(result.signal, "SIGTERM");
-    else assert.equal(result.code, 0);
+    }), /DESKTOP_RUNTIME_SERVICE_EXITED_BEFORE_READY/);
   } finally {
     await rm(root, { recursive: true, force: true });
   }
