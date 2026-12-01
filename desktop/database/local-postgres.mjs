@@ -60,12 +60,7 @@ function commandEnvironment(extra = {}) {
   };
 }
 
-export function runLocalDatabaseCommand(executable, args, {
-  env = {},
-  timeoutMs = 60_000,
-  allowFailure = false,
-  cwd
-} = {}) {
+export function runLocalDatabaseCommand(executable, args, { env = {}, timeoutMs = 60_000, allowFailure = false, cwd } = {}) {
   return new Promise((resolve, reject) => {
     const child = spawn(executable, args, {
       env: commandEnvironment(env),
@@ -77,10 +72,14 @@ export function runLocalDatabaseCommand(executable, args, {
     let stdout = "";
     let stderr = "";
     let settled = false;
+    let timedOut = false;
+    let timer;
+    let forceTimer;
     const finish = (error, result) => {
       if (settled) return;
       settled = true;
       clearTimeout(timer);
+      clearTimeout(forceTimer);
       if (error) reject(error);
       else resolve(result);
     };
@@ -88,19 +87,24 @@ export function runLocalDatabaseCommand(executable, args, {
     child.stderr.on("data", chunk => { stderr = (stderr + chunk.toString("utf8")).slice(-32_000); });
     child.once("error", error => finish(new Error("DESKTOP_DATABASE_COMMAND_START_FAILED", { cause: error })));
     child.once("close", (code, signal) => {
+      if (timedOut) {
+        finish(new Error("DESKTOP_DATABASE_COMMAND_TIMEOUT: " + path.basename(executable)));
+        return;
+      }
       const result = { code: code ?? 1, signal, stdout, stderr };
       if (code === 0 || allowFailure) finish(null, result);
       else finish(new Error("DESKTOP_DATABASE_COMMAND_FAILED: " + path.basename(executable) +
         " exited " + (code ?? signal ?? "unknown") + ": " + (stderr || stdout).slice(-4000)));
     });
-    const timer = setTimeout(() => {
+    timer = setTimeout(() => {
+      timedOut = true;
       child.kill("SIGTERM");
-      finish(new Error("DESKTOP_DATABASE_COMMAND_TIMEOUT: " + path.basename(executable)));
+      forceTimer = setTimeout(() => child.kill("SIGKILL"), 5000);
+      forceTimer.unref?.();
     }, timeoutMs);
     timer.unref?.();
   });
 }
-
 async function allocateLoopbackPort() {
   const server = createServer();
   await new Promise((resolve, reject) => {
