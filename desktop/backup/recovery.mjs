@@ -61,9 +61,12 @@ function run(executable, args, options = {}) {
 function databaseUrl(value) {
   let url;
   try { url = new URL(value); } catch { throw new Error("DESKTOP_BACKUP_DATABASE_URL_INVALID"); }
+  const schemas = url.searchParams.getAll("schema");
   fail(["postgres:", "postgresql:"].includes(url.protocol) && url.hostname === "127.0.0.1" &&
     url.username === APPLICATION_USER && decodeURIComponent(url.pathname.slice(1)) === DATABASE_NAME &&
-    !!url.password && !url.hash, "DESKTOP_BACKUP_DATABASE_URL_INVALID");
+    !!url.password && !url.hash && schemas.length <= 1 && (!schemas[0] || schemas[0] === "public"),
+    "DESKTOP_BACKUP_DATABASE_URL_INVALID");
+  url.search = "";
   return url;
 }
 function adminDatabaseUrl(value, database = "postgres") {
@@ -72,6 +75,8 @@ function adminDatabaseUrl(value, database = "postgres") {
     "DESKTOP_BACKUP_DATABASE_URL_INVALID");
   url.username = "averidi_admin";
   url.pathname = "/" + database;
+  url.search = "";
+  url.hash = "";
   return url;
 }
 async function encryptFile(source, target, secret, associatedData) {
