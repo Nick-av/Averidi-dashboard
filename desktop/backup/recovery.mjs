@@ -64,7 +64,8 @@ function databaseUrl(value) {
   const schemas = url.searchParams.getAll("schema");
   fail(["postgres:", "postgresql:"].includes(url.protocol) && url.hostname === "127.0.0.1" &&
     url.username === APPLICATION_USER && decodeURIComponent(url.pathname.slice(1)) === DATABASE_NAME &&
-    !!url.password && !url.hash && schemas.length <= 1 && (!schemas[0] || schemas[0] === "public"),
+    !!url.password && !url.hash && [...url.searchParams.keys()].every(name => name === "schema") &&
+    schemas.length <= 1 && (!schemas[0] || schemas[0] === "public"),
     "DESKTOP_BACKUP_DATABASE_URL_INVALID");
   url.search = "";
   return url;
