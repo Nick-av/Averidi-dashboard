@@ -60,6 +60,7 @@ test("desktop runs the complete Dashboard workflow against persistent local Post
   const backupBinaryDirectory = path.join(root, "desktop", "backup", "tools", key, "bin");
   let runtime: any;
   let databaseUrl = "";
+  let backupPath = "";
   let db: typeof import("../src/server/db").dashboardDb | undefined;
   let workspaceId = "";
   let viewId = "";
@@ -312,16 +313,49 @@ test("desktop runs the complete Dashboard workflow against persistent local Post
     const expectedStorageRoot = path.resolve(runtime.directories.storageRoot);
     const uploadedObjectPath = path.resolve(expectedStorageRoot, uploadedVersion.storageKey);
     assert.ok(uploadedObjectPath.startsWith(expectedStorageRoot + path.sep), "uploaded object must remain inside the local storage root");
+    // Create and inspect an encrypted local backup while internet egress is blocked.
+    // Restore it after deliberately changing a persisted record, proving recovery
+    // returns both the database and customer-local uploaded files to the backup state.
+    const { createDesktopBackupKey } = await import("../desktop/backup/recovery.mjs");
+    const backupKey = createDesktopBackupKey();
+    backupPath = path.join(os.tmpdir(), "averidi-desktop-offline-backup-" + randomUUID());
+    const backup = await runtime.createBackup(backupPath, backupKey);
+    assert.equal(backup.status, "COMPLETE");
+    const inspectedBackup = await runtime.inspectBackup(backupPath, backupKey);
+    assert.equal(inspectedBackup.postgresMajor, "18");
+    assert.ok(inspectedBackup.storageObjects > 0, "offline backup must include uploaded customer files");
+    await db.dashboardView.update({
+      where: { id: viewId },
+      data: { name: "Changed after offline backup" }
+    });
     await db.$disconnect();
     db = undefined;
+
+    const recovery = await runtime.restoreBackup(backupPath, backupKey);
+    assert.equal(recovery.status, "RESTORED");
+    const { PrismaClient } = await import("@prisma/client");
+    const recovered = new PrismaClient({ datasources: { db: { url: databaseUrl } } });
+    try {
+      const recoveredView = await recovered.dashboardView.findUnique({ where: { id: viewId } });
+      assert.ok(recoveredView, "offline recovery must restore the dashboard record");
+      assert.equal(recoveredView.name, view.name, "offline recovery must restore the backed-up dashboard state");
+      const recoveredVersion = await recovered.dashboardDatasetVersion.findUniqueOrThrow({
+        where: { id: versionId },
+        select: { storageKey: true }
+      });
+      const recoveredObject = await stat(path.join(runtime.directories.storageRoot, recoveredVersion.storageKey));
+      assert.ok(recoveredObject.isFile(), "offline recovery must restore uploaded source bytes");
+    } finally {
+      await recovered.$disconnect();
+    }
+
     await runtime.stop();
     runtime = undefined;
 
-    // Reopen the same customer data directory and prove the DB, uploaded source,
-    // generated analysis and edited dashboard survive a complete desktop restart.
+    // Reopen the same customer data directory and prove the recovered database,
+    // uploaded source, generated analysis and edited dashboard survive a full restart.
     encryptedSecrets = undefined;
     await start();
-    const { PrismaClient } = await import("@prisma/client");
     const reopened = new PrismaClient({ datasources: { db: { url: databaseUrl } } });
     try {
       const restoredWorkspace = await reopened.dashboardWorkspace.findUnique({ where: { id: workspaceId } });
@@ -346,6 +380,7 @@ test("desktop runs the complete Dashboard workflow against persistent local Post
     if (db) await db.$disconnect().catch(() => {});
     if (runtime) await runtime.stop().catch(() => {});
     await rm(dataRoot, { recursive: true, force: true });
+    if (backupPath) await rm(backupPath, { recursive: true, force: true });
     for (const [name, value] of previousEnvironment) {
       if (value === undefined) delete process.env[name];
       else process.env[name] = value;
