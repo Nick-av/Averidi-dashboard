@@ -28,10 +28,10 @@ function platformPostgresDirectory() {
 
 async function startRuntime() {
   const { startDesktopApplication } = await import('./orchestrator.mjs');
-  const runtimeResourceRoot = applicationRoot;
   const applicationRoot = app.isPackaged
     ? path.join(process.resourcesPath, 'dashboard')
     : path.resolve(__dirname, '../..');
+  const runtimeResourceRoot = applicationRoot;
   const nodeExecutable = app.isPackaged
     ? path.join(process.resourcesPath, 'node', process.platform === 'win32' ? 'node.exe' : 'bin/node')
     : path.resolve(requiredEnvironment('AVERIDI_NODE_EXECUTABLE'));
