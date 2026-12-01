@@ -132,6 +132,10 @@ test("desktop runs the complete Dashboard workflow against persistent local Post
     });
     userId = user.id;
     viewerId = viewer.id;
+    await db.dashboardUser.update({
+      where: { id: userId },
+      data: { externalSubject: "desktop-functionality|" + userId }
+    });
     const workspace = await db.dashboardWorkspace.create({ data: { name: "Desktop acceptance workflow" } });
     workspaceId = workspace.id;
     const otherWorkspace = await db.dashboardWorkspace.create({ data: { name: "Isolated other workspace" } });
