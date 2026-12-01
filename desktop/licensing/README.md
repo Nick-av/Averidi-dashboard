@@ -37,9 +37,8 @@ openssl pkey -in /secure/path/averidi-desktop-license-private.pem -pubout -out /
 
 The private key remains outside the repository. Set the public PEM contents as `AVERIDI_DESKTOP_LICENSE_PUBLIC_KEY` in the release environment and run the public-key preparation script before packaging.
 
-- Generate an Ed25519 key pair in the controlled licence-issuing environment.
 - Keep the private key in an access-controlled secret manager or offline signing workstation. Never commit it, include it in installers, or send it to desktop clients.
-- Configure the matching PEM public key as `AVERIDI_DESKTOP_LICENSE_PUBLIC_KEY` in the desktop runtime environment.
+- Configure the matching PEM public key as `AVERIDI_DESKTOP_LICENSE_PUBLIC_KEY` in the release environment; the release preparation script embeds only the public key in the installer.
 - Keep a controlled backup and rotation procedure for the private key. A future key rotation should introduce a key ID and a verifier key ring before retiring the current key.
 - CI uses ephemeral test key pairs and never needs a production signing key.
 
