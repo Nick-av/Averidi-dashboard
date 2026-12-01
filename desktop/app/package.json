@@ -7,7 +7,7 @@
   "scripts": {
     "start": "electron .",
     "test": "node --test tests/*.test.mjs ../licensing/tests/*.test.mjs",
-    "pack": "electron-builder --dir"
+    "pack": "node ../licensing/prepare-public-key.mjs && electron-builder --dir"
   },
   "devDependencies": {
     "electron": "45.5.0",
