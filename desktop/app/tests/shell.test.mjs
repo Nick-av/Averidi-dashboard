@@ -182,7 +182,7 @@ test("desktop startup initializes local data and database, migrates, then starts
   assert.equal(runtime.applicationOrigin, "averidi://app/dashboard/app/");
   await runtime.stop();
   await runtime.stop();
-  assert.deepEqual(events.slice(-3), ["stop-server", "stop-worker", "stop-database"]);
+  assert.deepEqual(events.slice(-3), ["stop-worker", "stop-server", "stop-database"]);
 });
 
 test("desktop startup stops the local database if migrations fail", async () => {
