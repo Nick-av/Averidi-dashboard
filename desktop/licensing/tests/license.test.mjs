@@ -28,6 +28,7 @@ test("validates signed installation-bound licenses while offline", () => {
   const token = issue();
   assert.equal(evaluateDesktopLicense(token, { installationId, publicKey, now }).status, "ACTIVE");
   assert.equal(evaluateDesktopLicense(token, { installationId: randomUUID(), publicKey, now }).status, "LICENSE_FOR_DIFFERENT_INSTALLATION");
+  assert.equal(evaluateDesktopLicense(token, { installationId, publicKey, now: new Date("2026-12-31T00:00:00Z") }).status, "OFFLINE_GRACE");
   assert.equal(evaluateDesktopLicense(token, { installationId, publicKey, now: new Date("2027-01-15T00:00:00Z") }).status, "OFFLINE_GRACE");
   assert.equal(evaluateDesktopLicense(token, { installationId, publicKey, now: new Date("2027-02-01T00:00:00Z") }).status, "EXPIRED");
 });
