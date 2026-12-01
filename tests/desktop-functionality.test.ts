@@ -229,13 +229,13 @@ test("desktop completes the Dashboard workflow and recovers local data with inte
     viewId = view.id;
     const definition = view.definition as import("../src/engines/generation/dashboard-templates").DashboardConfig;
     definition.widgets.push({
-      id: "desktop-acceptance-channel",
-      kind: "BAR",
-      metricKey: "REVENUE",
-      title: "Revenue by channel",
+      id: crossDeliveryScenario.widget.id,
+      kind: crossDeliveryScenario.widget.kind,
+      metricKey: crossDeliveryScenario.widget.metricKey,
+      title: crossDeliveryScenario.widget.title,
       visible: true,
       order: definition.widgets.length,
-      dimensionField: "channel"
+      dimensionField: crossDeliveryScenario.widget.dimensionField
     });
     const saved = await viewService.updateWorkspaceView(actor, workspaceId, viewId, definition, view.updatedAt);
     assert.equal(saved.ok, true);
@@ -244,17 +244,17 @@ test("desktop completes the Dashboard workflow and recovers local data with inte
     assert.equal(dashboard.widgets[0].outcome.value, crossDeliveryScenario.expected.kpis.REVENUE);
     assert.deepEqual(Object.fromEntries(dashboard.widgets.at(-1)!.series.map(point => [point.label, point.value])), crossDeliveryScenario.expected.channelRevenue);
     const filtered = await dataRoute.POST(
-      apiRequest("/views/" + viewId + "/data", { filters: [{ type: "CATEGORY", field: "channel", value: "Web" }] }),
+      apiRequest("/views/" + viewId + "/data", { filters: [crossDeliveryScenario.webFilter] }),
       { params: Promise.resolve({ workspaceId, viewId }) }
     );
     assert.equal(filtered.status, 200);
     assert.equal((await filtered.json()).widgets[0].outcome.value, crossDeliveryScenario.expected.webFilteredRevenue);
     const report = await reportRoute.POST(
-      apiRequest("/views/" + viewId + "/report", {}),
+      apiRequest("/views/" + viewId + "/report", { filters: [crossDeliveryScenario.webFilter] }),
       { params: Promise.resolve({ workspaceId, viewId }) }
     );
     assert.equal(report.status, 200);
-    assert.match(await report.text(), new RegExp(String(crossDeliveryScenario.expected.reportRevenue)));
+    assert.match(await report.text(), new RegExp(String(crossDeliveryScenario.expected.filteredReportRevenue)));
 
     // Verify the local workspace authorization boundary and reject cross-tenant access.
     await assert.rejects(
