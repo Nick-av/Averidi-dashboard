@@ -89,6 +89,10 @@
         "filter": [
           "**/*"
         ]
+      },
+      {
+        "from": "../licensing/license-public.pem",
+        "to": "averidi-license-public.pem"
       }
     ]
   },
