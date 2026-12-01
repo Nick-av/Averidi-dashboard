@@ -1,6 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { chmod, lstat, mkdir, realpath } from "node:fs/promises";
 import path from "node:path";
+import { verifyPrivateWindowsStorageDirectory } from "../../src/server/windows-storage-acl.mjs";
 
 const WINDOWS_SYSTEM_SID = "*S-1-5-18";
 const WINDOWS_ADMINISTRATORS_SID = "*S-1-5-32-544";
@@ -34,14 +35,7 @@ function restrictWindowsDirectory(directory, userSid) {
     shell: false,
     timeout: 15000
   });
-  // icacls localizes account names in its display output; successful /grant:r is
-  // the authoritative SID-based assignment. /verify checks the resulting ACL shape.
-  execFileSync("icacls.exe", [directory, "/verify"], {
-    encoding: "utf8",
-    windowsHide: true,
-    shell: false,
-    timeout: 5000
-  });
+  verifyPrivateWindowsStorageDirectory(directory, userSid.replace(/^\*/, ""));
 }
 
 async function ensurePrivateDirectory(directory, { windowsUserSid } = {}) {
