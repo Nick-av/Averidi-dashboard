@@ -4,7 +4,7 @@ const { app, BrowserWindow, protocol, session, net, dialog, safeStorage, Menu } 
 const path = require('node:path');
 const { randomBytes } = require('node:crypto');
 const { readFileSync } = require('node:fs');
-const { open, readFile, rm } = require('node:fs/promises');
+const { open, readFile } = require('node:fs/promises');
 
 protocol.registerSchemesAsPrivileged([{
   scheme: 'averidi',
@@ -68,7 +68,7 @@ async function startRuntime() {
 }
 
 async function backupDesktopData() {
-  let keyFile, keyFileCreated = false;
+  let keyFile;
   try {
     const selected = await dialog.showOpenDialog(mainWindow, {
       title: 'Choose a location for the Averidi backup',
@@ -90,7 +90,6 @@ async function backupDesktopData() {
     }
     const key = randomBytes(32);
     const handle = await open(keyFile, 'wx', 0o600);
-    keyFileCreated = true;
     try { await handle.writeFile(key.toString('base64url') + '\n', 'utf8'); await handle.sync(); }
     finally { await handle.close(); }
     const result = await runtime.createBackup(destination, key);
@@ -102,8 +101,7 @@ async function backupDesktopData() {
         '\nStorage size: ' + result.storageBytes + ' bytes\n\nKeep the separate recovery-key file in a secure place. It is required to restore this backup on this or another computer.'
     });
   } catch (error) {
-    if (keyFileCreated) await rm(keyFile, { force: true }).catch(() => {});
-    dialog.showErrorBox('Backup failed', error?.message || 'Averidi could not complete the backup. Your existing Dashboard data has not been intentionally removed.');
+    dialog.showErrorBox('Backup failed', error?.message || 'Averidi could not complete the backup. Keep the separately saved recovery-key file only if a complete backup folder was created.');
   }
 }
 
