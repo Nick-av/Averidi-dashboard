@@ -36,6 +36,11 @@ function releaseResponse(request:NextRequest) {
   // Allow authentication in BETA without releasing any additional workspace.
   if(config.mode!=="OFF" && ["/api/auth/signup","/api/auth/password-login","/api/auth/verify","/api/auth/resend-verification","/api/auth/password-reset"].includes(pathname) && request.method==="POST")return NextResponse.next();
   if(config.mode==="OFF")return NextResponse.json({error:"DASHBOARD_NOT_RELEASED"},{status:503});
+  // The desktop-only first-run account bootstrap is local to the installed app.
+  // The route independently enforces the desktop flag and same-origin boundary.
+  if(process.env.DASHBOARD_DESKTOP_MODE==="true" &&
+    ((pathname==="/desktop-setup"&&request.method==="GET") ||
+     (pathname==="/api/auth/desktop-setup"&&["GET","POST"].includes(request.method))))return NextResponse.next();
   if(config.mode==="BETA") {
     if(["/","/studio","/workspaces","/organizations","/settings","/settings/erase","/activity","/login","/signup","/forgot-password","/verify","/reset-password"].includes(pathname) && request.method==="GET")return NextResponse.next();
     if(pathname==="/api/workspaces" && request.method==="GET")return NextResponse.next();
@@ -75,4 +80,4 @@ export async function proxy(request:NextRequest) {
 function safeDecode(value:string):string {
   try {return decodeURIComponent(value);} catch{return "";}
 }
-export const config={matcher:["/","/demo","/studio/:path*","/organizations/:path*","/settings/:path*","/activity","/account-erasure","/workspaces/:path*","/api/:path*"]};
+export const config={matcher:["/","/demo","/studio/:path*","/organizations/:path*","/settings/:path*","/activity","/account-erasure","/desktop-setup/:path*","/workspaces/:path*","/api/:path*"]};
