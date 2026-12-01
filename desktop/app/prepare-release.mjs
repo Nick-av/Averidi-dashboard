@@ -54,7 +54,9 @@ export async function prepareDesktopReleaseResources({
       (platform === "darwin" && ["x64", "arm64"].includes(arch)))) {
     throw new Error("DESKTOP_PACKAGE_UNSUPPORTED_PLATFORM");
   }
-  if (!/^\\d+\\.\\d+\\.\\d+(?:-[0-9A-Za-z.-]+)?(?:\\+[0-9A-Za-z.-]+)?$/.test(process.env.AVERIDI_DESKTOP_VERSION || "")) throw new Error("DESKTOP_PACKAGE_VERSION_REQUIRED");
+  const packageJson = JSON.parse(await readFile(path.join(root, "package.json"), "utf8"));
+  const applicationVersion = process.env.AVERIDI_DESKTOP_VERSION || packageJson.version;
+  if (!/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/.test(applicationVersion)) throw new Error("DESKTOP_PACKAGE_VERSION_INVALID");
   const resolvedExecutable = await realpath(executable);
   const buildDirectory = path.join(root, ".next");
   await requireFile(path.join(buildDirectory, "BUILD_ID"), "DESKTOP_PACKAGE_NEXT_BUILD_MISSING");
@@ -76,7 +78,9 @@ export async function prepareDesktopReleaseResources({
       dereference: true,
       filter: (sourcePath) => {
         const name = path.basename(sourcePath);
-        return !/^\.env(?:\.|$)/.test(name) && name !== ".git" && name !== ".local";
+        const cacheDirectory = path.join(root, ".next", "cache");
+        return !/^\.env(?:\.|$)/.test(name) && name !== ".git" && name !== ".local" && name !== ".bin" &&
+          sourcePath !== cacheDirectory && !sourcePath.startsWith(cacheDirectory + path.sep);
       }
     });
   }
@@ -86,20 +90,19 @@ export async function prepareDesktopReleaseResources({
     const { chmod } = await import("node:fs/promises");
     await chmod(nodeTarget, 0o755);
   }
-  const packageJson = JSON.parse(await readFile(path.join(root, "package.json"), "utf8"));
   const manifest = {
     product: "Averidi Dashboard",
     runtime: "Node.js 22",
     platform,
     architecture: arch,
-    applicationVersion: process.env.AVERIDI_DESKTOP_VERSION,
+    applicationVersion,
     packagedPaths: runtimePaths,
     environmentFilesExcluded: true
   };
   await writeFile(path.join(output, "desktop-runtime-manifest.json"), JSON.stringify(manifest, null, 2) + "\n", { mode: 0o600 });
   await requireFile(path.join(output, "dashboard", ".next", "BUILD_ID"), "DESKTOP_PACKAGE_NEXT_BUILD_COPY_FAILED");
   await requireFile(nodeTarget, "DESKTOP_PACKAGE_NODE_COPY_FAILED");
-  return { output, nodeTarget, applicationVersion: process.env.AVERIDI_DESKTOP_VERSION, platform, architecture: arch };
+  return { output, nodeTarget, applicationVersion, platform, architecture: arch };
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
