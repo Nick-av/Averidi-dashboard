@@ -8,12 +8,8 @@ import { loadOrCreateDesktopSecrets } from "../local-secrets.mjs";
 function fakeSafeStorage() {
   return {
     isEncryptionAvailable: () => true,
-    encryptString: value => Buffer.from("encrypted:" + value, "utf8"),
-    decryptString: value => {
-      const text = Buffer.from(value).toString("utf8");
-      if (!text.startsWith("encrypted:")) throw new Error("invalid ciphertext");
-      return text.slice("encrypted:".length);
-    }
+    encryptString: value => Buffer.from(Buffer.from(value, "utf8").toString("base64"), "utf8"),
+    decryptString: value => Buffer.from(Buffer.from(value).toString("utf8"), "base64").toString("utf8")
   };
 }
 
