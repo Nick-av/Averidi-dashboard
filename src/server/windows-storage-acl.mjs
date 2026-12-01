@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
@@ -20,16 +20,16 @@ function currentUserSid() {
  * Exactly three protected explicit FullControl allow ACEs are permitted:
  * current user, Local System and built-in Administrators.
  */
-export async function verifyPrivateWindowsStorageDirectory(directory, userSid = currentUserSid()) {
+export function verifyPrivateWindowsStorageDirectory(directory, userSid = currentUserSid()) {
   if (process.platform !== "win32") throw new Error("WINDOWS_STORAGE_ACL_CHECK_ON_NON_WINDOWS");
   const expected = [userSid, SYSTEM_SID, ADMINISTRATORS_SID];
-  const temporaryRoot = await mkdtemp(path.join(tmpdir(), "averidi-storage-acl-"));
+  const temporaryRoot = mkdtempSync(path.join(tmpdir(), "averidi-storage-acl-"));
   const aclFile = path.join(temporaryRoot, "directory.acl");
   try {
     execFileSync("icacls.exe", [directory, "/save", aclFile], {
       encoding: "utf8", windowsHide: true, shell: false, timeout: 10000
     });
-    const exported = await readFile(aclFile, "utf8");
+    const exported = readFileSync(aclFile, "utf8");
     const lines = exported.split(/\r?\n/).filter(line => line.trim());
     if (lines.length !== 1) throw new Error("DASHBOARD_STORAGE_WINDOWS_ACL_EXPORT_INVALID");
     const daclStart = lines[0].indexOf(" D:");
@@ -51,6 +51,6 @@ export async function verifyPrivateWindowsStorageDirectory(directory, userSid = 
       throw new Error("DASHBOARD_STORAGE_WINDOWS_ACL_PRINCIPAL_MISSING");
     }
   } finally {
-    await rm(temporaryRoot, { recursive: true, force: true });
+    rmSync(temporaryRoot, { recursive: true, force: true });
   }
 }
