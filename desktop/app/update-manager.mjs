@@ -134,7 +134,8 @@ export function createDesktopUpdateManager({
       });
       return result;
     }
-    if (["downloading", "downloaded", "installing"].includes(state.status)) return { ...state };\n    if (inFlight) return inFlight;
+    if (["downloading", "downloaded", "installing"].includes(state.status)) return { ...state };
+    if (inFlight) return inFlight;
     interactiveCheck = interactive;
     publish({ status: "checking", message: "Checking for updates…" });
     inFlight = (async () => {
