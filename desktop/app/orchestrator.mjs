@@ -160,7 +160,7 @@ export async function startDesktopApplication({
     };
     const stopServices = async () => {
       const errors = [];
-      for (const service of [server, worker]) {
+      for (const service of [worker, server]) {
         try { await service?.stop(); } catch { errors.push("DESKTOP_SHELL_SERVICE_STOP_FAILED"); }
       }
       server = undefined; worker = undefined;
@@ -172,19 +172,26 @@ export async function startDesktopApplication({
       if (stopped || maintenance) throw new Error("DESKTOP_BACKUP_OPERATION_UNAVAILABLE");
       maintenance = true;
       let operationError;
+      let servicesStopped = false;
       try {
         await stopServices();
+        servicesStopped = true;
         return await operation();
       } catch (error) {
         operationError = error;
         throw error;
       } finally {
-        try { await startServices(); }
-        catch (restartError) {
+        if (servicesStopped) {
+          try { await startServices(); }
+          catch (restartError) {
+            stopped = true;
+            if (operationError) throw new AggregateError([operationError, restartError], "DESKTOP_RECOVERY_AND_RESTART_FAILED");
+            throw restartError;
+          }
+        } else {
           stopped = true;
-          if (operationError) throw new AggregateError([operationError, restartError], "DESKTOP_RECOVERY_AND_RESTART_FAILED");
-          throw restartError;
-        } finally { maintenance = false; }
+        }
+        maintenance = false;
       }
     };
     const adminUrl = new URL(database.databaseUrl);
