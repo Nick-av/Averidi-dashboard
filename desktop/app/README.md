@@ -124,13 +124,13 @@ The database URL and session secret are no longer required as manually supplied 
 For development, the shell uses the repository root as the Dashboard application root and requires AVERIDI_NODE_EXECUTABLE to point to a separate Node.js 22 executable. The native PostgreSQL package is installed in this desktop app's dependencies.
 
 For a packaged application, the shell expects the release bundle to provide:
-- resources/dashboard: the built existing Dashboard runtime, source modules, Prisma migrations and production dependencies.
-- resources/node: the separate Node.js 22 runtime.
-- resources/runtime, resources/storage and resources/database: trusted desktop runtime modules.
-- resources/postgres/<platform>/native: the pinned platform PostgreSQL server binaries.
-- resources/postgres-backup-tools/<platform>/bin plus its adjacent runtime libraries: checksum-verified PostgreSQL 18.7 `pg_dump`, `pg_restore` and `psql` tools used for local backup and recovery.
+- `resources/dashboard`: the existing Dashboard production build, source modules needed by the local worker and migration path, Prisma schema/migrations, public assets, contracts, desktop runtime/storage/database/backup/licensing modules and the complete installed Node dependency tree.
+- `resources/node/node.exe` on Windows or `resources/node/bin/node` on macOS: the separately bundled Node.js 22 runtime matching the build architecture.
+- `resources/postgres/<platform>/native`: the pinned platform PostgreSQL server binaries.
+- `resources/postgres-backup-tools/<platform>/bin` plus adjacent runtime libraries: checksum-verified PostgreSQL 18.7 `pg_dump`, `pg_restore` and `psql` tools.
+- `resources/averidi-license-public.pem`: the public Ed25519 licence verification key; the private signing key is never included.
 
-The desktop backup-tool fetcher downloads the PostgreSQL 18.7 client archive from the pinned `theseus-rs/postgresql-binaries` 18.7.0 release, verifies its pinned SHA-256 digest, checks all three executable versions, and stages the complete binary/runtime-library directory. The pack command and cross-platform CI both run this fetcher. The server and backup-tool resource mappings are wired into the Electron packaging configuration. The complete Dashboard/Node runtime bundle is still a release-build task; it is not claimed to be present until Item 34.
+`desktop/app/prepare-release.mjs` stages the actual build and runtime before packaging. It validates the Next.js build, Prisma schema, worker entry point and Node executable, and excludes environment files, repository metadata, local data and the Next.js build cache. The desktop backup-tool fetcher downloads the PostgreSQL 18.7 client archive from the pinned `theseus-rs/postgresql-binaries` 18.7.0 release, verifies its pinned SHA-256 digest, checks all three executable versions and stages the complete binary/runtime-library directory. The installer pack command and cross-platform CI run this fetcher.
 
 ## Security boundaries
 
