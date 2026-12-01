@@ -29,8 +29,12 @@ export async function POST(request: Request) {
   if (process.env.DASHBOARD_DESKTOP_MODE !== "true") {
     return NextResponse.json({ error: "NOT_FOUND" }, { status: 404, headers });
   }
-  if (!dashboardSameOrigin(request)) {
-    return NextResponse.json({ error: "INVALID_ORIGIN" }, { status: 403, headers });
+  try {
+    if (!dashboardSameOrigin(request)) {
+      return NextResponse.json({ error: "INVALID_ORIGIN" }, { status: 403, headers });
+    }
+  } catch {
+    return NextResponse.json({ error: "ORIGIN_VALIDATION_UNAVAILABLE" }, { status: 503, headers });
   }
   if (!process.env.DASHBOARD_DESKTOP_LICENSE_PATH ||
       !process.env.DASHBOARD_DESKTOP_INSTALLATION_ID ||
