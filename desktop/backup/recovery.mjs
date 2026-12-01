@@ -470,6 +470,7 @@ export async function restoreDesktopBackup({
   const temporaryRoot = temporaryDirectories.dataRoot;
   let active;
   let previousStorage;
+  let previousStorageMoved = false;
   let stagedStorage;
   let createdDatabase;
   let oldDatabaseRenamed;
@@ -507,6 +508,7 @@ export async function restoreDesktopBackup({
     previousStorage = active + ".previous-" + new Date().toISOString().replace(/[:.]/g, "-") +
       "-" + randomUUID();
     await rename(active, previousStorage);
+    previousStorageMoved = true;
     await rename(result.storageDirectory, active);
     stagedStorage = active;
     await runCommand(psql, [
@@ -546,7 +548,7 @@ export async function restoreDesktopBackup({
     if (stagedStorage) {
       await attemptRollback(() => rm(stagedStorage, { recursive: true, force: true }));
     }
-    if (previousStorage) {
+    if (previousStorageMoved) {
       await attemptRollback(() => rename(previousStorage, active));
     }
     if (createdDatabase || newDatabaseRenamed) {
