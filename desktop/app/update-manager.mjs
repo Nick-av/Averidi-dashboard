@@ -82,6 +82,15 @@ export function createDesktopUpdateManager({
     } catch (error) {
       logger.error?.("DESKTOP_UPDATE_DOWNLOAD_FAILED", error);
       publish({ status: "error", message: "The update could not be downloaded. Your installed version has not been changed.", error: safeErrorMessage(error) });
+      await showMessage({
+        type: "warning",
+        title: "Update download failed",
+        message: "The update could not be downloaded or verified.",
+        detail: "Your current installation and local data have not been changed. Check your internet connection and try again.",
+        buttons: ["OK"],
+        defaultId: 0,
+        noLink: true
+      });
     } finally {
       promptInProgress = false;
     }
