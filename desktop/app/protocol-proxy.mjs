@@ -3,6 +3,7 @@ const APP_HOST = "app";
 
 function copyResponseHeaders(source, backendOrigin, appOrigin) {
   const headers = new Headers();
+  let externalRedirect = false;
   for (const [name, value] of source.headers) {
     if (name.toLowerCase() === "set-cookie") continue;
     if (name.toLowerCase() === "location") {
@@ -12,12 +13,14 @@ function copyResponseHeaders(source, backendOrigin, appOrigin) {
           headers.set(name, `${appOrigin}${location.pathname}${location.search}${location.hash}`);
           continue;
         }
-      } catch {}
+        externalRedirect = true;
+      } catch { externalRedirect = true; }
+      continue;
     }
     headers.append(name, value);
   }
   for (const cookie of source.headers.getSetCookie?.() ?? []) headers.append("set-cookie", cookie);
-  return headers;
+  return { headers, externalRedirect };
 }
 
 /**
@@ -75,7 +78,13 @@ export function createDesktopProtocolHandler({ port, fetchImpl }) {
       });
     }
 
-    const responseHeaders = copyResponseHeaders(response, backendOrigin, appOrigin);
+    const { headers: responseHeaders, externalRedirect } = copyResponseHeaders(response, backendOrigin, appOrigin);
+    if (externalRedirect) {
+      return new Response("External navigation is not available inside the desktop shell.", {
+        status: 403,
+        headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store" }
+      });
+    }
     const noBody = ["HEAD"].includes(request.method) || [204, 205, 304].includes(response.status);
     return new Response(noBody ? null : response.body, {
       status: response.status,
