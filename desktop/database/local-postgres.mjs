@@ -233,6 +233,7 @@ export async function startLocalPostgres({
   databaseDirectory,
   logDirectory,
   databasePassword,
+  applicationRoot,
   binaryDirectory,
   binaries: injectedBinaries,
   allocatePort = allocateLoopbackPort,
@@ -240,22 +241,26 @@ export async function startLocalPostgres({
 }) {
   if (typeof databaseDirectory !== "string" || !path.isAbsolute(databaseDirectory) ||
       typeof logDirectory !== "string" || !path.isAbsolute(logDirectory) ||
+      typeof applicationRoot !== "string" || !path.isAbsolute(applicationRoot) ||
       typeof databasePassword !== "string" || !/^[A-Za-z0-9_-]{48,}$/.test(databasePassword)) {
     throw new Error("DESKTOP_DATABASE_INVALID_CONFIGURATION");
   }
-  const databaseRoot = path.resolve(databaseDirectory);
-  const logsRoot = path.resolve(logDirectory);
-  if (databaseRoot === path.parse(databaseRoot).root || logsRoot === path.parse(logsRoot).root) {
+  const requestedDatabaseRoot = path.resolve(databaseDirectory);
+  const requestedLogsRoot = path.resolve(logDirectory);
+  if (requestedDatabaseRoot === path.parse(requestedDatabaseRoot).root ||
+      requestedLogsRoot === path.parse(requestedLogsRoot).root) {
     throw new Error("DESKTOP_DATABASE_INVALID_DATA_DIRECTORY");
   }
-  await mkdir(databaseRoot, { recursive: true, mode: 0o700 });
-  await mkdir(logsRoot, { recursive: true, mode: 0o700 });
-  for (const directory of [databaseRoot, logsRoot]) {
+  await mkdir(requestedDatabaseRoot, { recursive: true, mode: 0o700 });
+  await mkdir(requestedLogsRoot, { recursive: true, mode: 0o700 });
+  for (const directory of [requestedDatabaseRoot, requestedLogsRoot]) {
     const info = await lstat(directory);
-    if (!info.isDirectory() || info.isSymbolicLink() || await realpath(directory) !== directory) {
+    if (!info.isDirectory() || info.isSymbolicLink()) {
       throw new Error("DESKTOP_DATABASE_DIRECTORY_NOT_PRIVATE");
     }
   }
+  const databaseRoot = await realpath(requestedDatabaseRoot);
+  const logsRoot = await realpath(requestedLogsRoot);
 
   const binaries = injectedBinaries ?? await resolveLocalPostgresBinaries({ binaryDirectory });
   const pgVersionFile = path.join(databaseRoot, "PG_VERSION");
