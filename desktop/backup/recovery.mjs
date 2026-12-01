@@ -100,6 +100,8 @@ async function encryptFile(source, target, secret, associatedData) {
       await handle.sync();
     } finally { await handle.close(); }
     await pipeline(createReadStream(temporary), createWriteStream(target, { flags: "a", mode: 0o600 }));
+    const outputHandle = await open(target, "r+");
+    try { await outputHandle.sync(); } finally { await outputHandle.close(); }
     return { size: String(plainBytes), sha256: plainHash.digest("hex"), encryptedSha256: encryptedHash.digest("hex"),
       encryptedBytes: String(encryptedBytes) };
   } finally { await rm(temporary, { force: true }); }
@@ -125,6 +127,8 @@ async function decryptFile(source, target, secret, associatedData, expected) {
   try {
     await pipeline(createReadStream(source, { start: 33 }), encryptedMeter, decipher, plainMeter, createWriteStream(target, { flags: "wx", mode: 0o600 }));
   } catch { await rm(target, { force: true }); throw new Error("DESKTOP_BACKUP_CORRUPT"); }
+  const outputHandle = await open(target, "r+");
+  try { await outputHandle.sync(); } finally { await outputHandle.close(); }
   const result = { size: String(plainBytes), sha256: plainHash.digest("hex"),
     encryptedSha256: encryptedHash.digest("hex"), encryptedBytes: String(encryptedBytes) };
   fail(Object.entries(expected).every(([key, value]) => result[key] === value), "DESKTOP_BACKUP_CORRUPT");
