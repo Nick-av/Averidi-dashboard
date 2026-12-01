@@ -244,7 +244,7 @@ export async function restoreDesktopBackup({ directory, storageRoot, databaseUrl
   const parent = path.dirname(path.resolve(storageRoot));
   const temp = path.join(parent, ".averidi-recovery-" + randomUUID());
   await mkdir(temp, { mode: 0o700 });
-  let previousStorage, stagedStorage, createdDatabase, renamedDatabase;
+  let previousStorage, stagedStorage, createdDatabase, oldDatabaseRenamed, newDatabaseRenamed;
   const admin = adminDatabaseUrl(databaseAdminUrl);
   const adminEnv = { ...process.env, PGPASSWORD: decodeURIComponent(admin.password) };
   const databaseName = decodeURIComponent(targetUrl.pathname.slice(1));
@@ -268,19 +268,26 @@ export async function restoreDesktopBackup({ directory, storageRoot, databaseUrl
     const restoreUrl = new URL(targetUrl); restoreUrl.username = "averidi_admin"; restoreUrl.password = decodeURIComponent(admin.password);
     restoreUrl.pathname = "/" + restoreName;
     await run(pgRestore, ["--exit-on-error", "--no-owner", "--no-privileges", "--dbname", restoreUrl.toString(), result.dumpPath], { env: adminEnv });
-    await rename(active, path.join(temp, "storage-previous")); previousStorage = path.join(temp, "storage-previous");
+    previousStorage = storageRoot + ".previous-" + new Date().toISOString().replace(/[:.]/g, "-");
+    await rename(active, previousStorage);
     await rename(stage, active); stagedStorage = active;
-    const sql = 'ALTER DATABASE "' + databaseName + '" RENAME TO "' + previousName + '"; ALTER DATABASE "' +
-      restoreName + '" RENAME TO "' + databaseName + '";';
-    await run(psql, ["--no-psqlrc", "--set", "ON_ERROR_STOP=1", "--dbname", admin.toString(), "--command", sql], { env: adminEnv });
-    createdDatabase = false; renamedDatabase = true;
-    // Keep the prior database and files in the recovery directory until the next successful backup.
+    await run(psql, ["--no-psqlrc", "--set", "ON_ERROR_STOP=1", "--dbname", admin.toString(),
+      "--command", 'ALTER DATABASE "' + databaseName + '" RENAME TO "' + previousName + '"'], { env: adminEnv });
+    oldDatabaseRenamed = true;
+    await run(psql, ["--no-psqlrc", "--set", "ON_ERROR_STOP=1", "--dbname", admin.toString(),
+      "--command", 'ALTER DATABASE "' + restoreName + '" RENAME TO "' + databaseName + '"'], { env: adminEnv });
+    newDatabaseRenamed = true; createdDatabase = false;
+    // Retain the previous database and storage as rollback material; never delete customer data automatically.
     return { status: "RESTORED", createdAt: result.manifest.createdAt, previousDatabase: previousName,
-      previousStorage: previousStorage };
+      previousStorage };
   } catch (error) {
+    if (newDatabaseRenamed) await run(psql, ["--no-psqlrc", "--set", "ON_ERROR_STOP=1", "--dbname", admin.toString(),
+      "--command", 'ALTER DATABASE "' + databaseName + '" RENAME TO "' + restoreName + '"'], { env: adminEnv }).catch(() => {});
+    if (oldDatabaseRenamed) await run(psql, ["--no-psqlrc", "--set", "ON_ERROR_STOP=1", "--dbname", admin.toString(),
+      "--command", 'ALTER DATABASE "' + previousName + '" RENAME TO "' + databaseName + '"'], { env: adminEnv }).catch(() => {});
     if (stagedStorage) await rm(stagedStorage, { recursive: true, force: true }).catch(() => {});
     if (previousStorage) await rename(previousStorage, storageRoot).catch(() => {});
-    if (createdDatabase) await run(psql, ["--no-psqlrc", "--set", "ON_ERROR_STOP=1", "--dbname", admin.toString(),
+    if (createdDatabase || newDatabaseRenamed) await run(psql, ["--no-psqlrc", "--set", "ON_ERROR_STOP=1", "--dbname", admin.toString(),
       "--command", 'DROP DATABASE IF EXISTS "' + restoreName + '" WITH (FORCE)'], { env: adminEnv }).catch(() => {});
     throw error;
   } finally {
