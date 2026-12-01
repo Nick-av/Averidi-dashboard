@@ -53,9 +53,9 @@ test("starts the isolated local worker process, waits for readiness and shuts it
     await mkdir(path.dirname(entry), { recursive: true });
     await writeFile(entry, "// fixture entry point");
     await writeFile(cli, [
-      "const http=require('node:http');",
+      "import { createServer } from 'node:http';",
       "const port=Number(process.env.DASHBOARD_WORKER_HEALTH_PORT);",
-      "const server=http.createServer((req,res)=>{res.writeHead(req.url==='/health'?200:404);res.end('ready');});",
+      "const server=createServer((req,res)=>{res.writeHead(req.url==='/health'?200:404);res.end('ready');});",
       "server.listen(port,'127.0.0.1');",
       "process.on('SIGTERM',()=>server.close(()=>process.exit(0)));"
     ].join(""));
