@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { createServer } from "node:net";
 import { mkdtemp, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -9,20 +8,7 @@ import { startLocalPostgres } from "../../database/local-postgres.mjs";
 
 const repositoryRoot = path.resolve(import.meta.dirname, "../../..");
 const dataDirectory = await mkdtemp(path.join(tmpdir(), "averidi-local-postgres-"));
-const password = randomBytes(32).toString("base64url");
-
-async function findAvailablePort() {
-  const server = createServer();
-  await new Promise((resolve, reject) => {
-    server.once("error", reject);
-    server.listen(0, "127.0.0.1", resolve);
-  });
-  const address = server.address();
-  if (!address || typeof address === "string") throw new Error("Could not allocate a local PostgreSQL port.");
-  const { port } = address;
-  await new Promise((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
-  return port;
-}
+const password = randomBytes(48).toString("base64url");
 
 const databaseOptions = {
   databaseDirectory: path.join(dataDirectory, "cluster"),
