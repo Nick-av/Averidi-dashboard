@@ -103,7 +103,7 @@ export async function startDesktopApplication({
       if (stopped) return;
       stopped = true;
       const errors = [];
-      for (const service of [worker, server]) {
+      for (const service of [server, worker]) {
         try { await service?.stop(); } catch { errors.push("DESKTOP_SHELL_SERVICE_STOP_FAILED"); }
       }
       if (errors.length) throw new Error(errors[0]);
