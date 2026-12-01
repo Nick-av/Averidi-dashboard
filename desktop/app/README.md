@@ -109,7 +109,7 @@ A backup contains both parts of the local customer data:
 - Every regular file in the local Dashboard storage directory, encrypted individually with AES-256-GCM and recorded with its relative object key, byte count and SHA-256 digest.
 - An encrypted manifest that records the backup timestamp, PostgreSQL major version, database integrity values and storage inventory.
 
-The backup folder contains ciphertext only. The application generates a random 256-bit recovery key and asks the user to save it as a separate file outside the selected backup location. The recovery key is not stored in the backup folder or local application database. Keep the key separately and securely; without it the backup cannot be decrypted. This also permits restoring to a different computer with a different local installation identity.
+The backup folder contains ciphertext only. The temporary plaintext database dump is written under the ACL-restricted local application data directory and removed after encryption. The application generates a random 256-bit recovery key and asks the user to save it as a separate file outside the selected backup location. The recovery key is not stored in the backup folder or local application database. Keep the key separately and securely; without it the backup cannot be decrypted. This also permits restoring to a different computer with a different local installation identity.
 
 Restore first authenticates and verifies the encrypted manifest, database archive and every storage object before changing the active data. It restores the database into a newly created local PostgreSQL database and stages the storage tree separately. Only after both are ready does it switch the database name and storage directory. The previous database and storage directory are retained as rollback material; the application does not automatically delete them. The app and worker are restarted after the operation. The recovery key and backup must be from the same backup.
 
@@ -130,7 +130,7 @@ For a packaged application, the shell expects the release bundle to provide:
 - resources/postgres/<platform>/native: the pinned platform PostgreSQL server binaries.
 - resources/postgres-backup-tools/<platform>/bin plus its adjacent runtime libraries: checksum-verified PostgreSQL 18.7 `pg_dump`, `pg_restore` and `psql` tools used for local backup and recovery.
 
-The desktop backup-tool fetcher downloads the PostgreSQL 18.7 client archive for the build platform, verifies its pinned SHA-256 digest, checks all three executable versions, and stages the complete binary/runtime-library directory. The pack command and cross-platform CI both run this fetcher. The server and backup-tool resource mappings are wired into the Electron packaging configuration. The complete Dashboard/Node runtime bundle is still a release-build task; it is not claimed to be present until Item 34.
+The desktop backup-tool fetcher downloads the PostgreSQL 18.7 client archive from the pinned `theseus-rs/postgresql-binaries` 18.7.0 release, verifies its pinned SHA-256 digest, checks all three executable versions, and stages the complete binary/runtime-library directory. The pack command and cross-platform CI both run this fetcher. The server and backup-tool resource mappings are wired into the Electron packaging configuration. The complete Dashboard/Node runtime bundle is still a release-build task; it is not claimed to be present until Item 34.
 
 ## Security boundaries
 
