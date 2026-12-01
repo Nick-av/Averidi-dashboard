@@ -50,7 +50,7 @@ The desktop runtime sets DASHBOARD_DESKTOP_MODE=true only for the local Dashboar
 - Workspace membership and OWNER / ADMINISTRATOR / EDITOR / VIEWER authorization continue to use the existing server-side workspace-access checks. An unauthenticated or different local browser context cannot access the user's workspace APIs.
 - First-run setup is available only when DASHBOARD_DESKTOP_MODE=true and is protected by the existing same-origin boundary, rate limiting, and a database-level one-time initialization lock. Hosted registration and sign-in behaviour is unchanged.
 
-This bootstrap establishes the first local account. It does not implement offline email delivery, remote account synchronization, licensing, or desktop backup/recovery; those remain separate plan items.
+This bootstrap establishes the first local account on an otherwise empty installation. Further self-registration and email-based workspace invitations continue to use the existing email-verification workflow and therefore require connectivity and configured email delivery; an offline local-user invitation/transfer workflow is not introduced here. The local authentication path does not synchronize identities or passwords with website accounts. Licensing and desktop backup/recovery remain separate plan items.
 
 ## Runtime configuration
 
