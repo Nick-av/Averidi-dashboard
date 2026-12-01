@@ -92,6 +92,8 @@ test("desktop runs the complete Dashboard workflow against persistent local Post
     rememberAndSet("DASHBOARD_DATABASE_URL", databaseUrl);
     rememberAndSet("DASHBOARD_SESSION_SECRET", secrets.sessionSecret);
     rememberAndSet("DASHBOARD_PUBLIC_ORIGIN", runtime.backendOrigin);
+    rememberAndSet("DASHBOARD_STORAGE_BACKEND", "local");
+    rememberAndSet("DASHBOARD_STORAGE_ROOT", runtime.directories.storageRoot);
     rememberAndSet("DASHBOARD_DESKTOP_MODE", "true");
     rememberAndSet("DASHBOARD_WORKER_ENABLED", "true");
   };
