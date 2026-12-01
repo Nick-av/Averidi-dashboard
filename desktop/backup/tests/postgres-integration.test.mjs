@@ -59,7 +59,7 @@ test("PostgreSQL backup and recovery round-trip a real database and local storag
     if (serverStarted) {
       await runLocalDatabaseCommand(binaries.pg_ctl,
         ["-D", directories.databaseRoot, "-m", "fast", "-w", "-t", "30", "stop"],
-        { timeoutMs: 40000, allowFailure: true }).catch(() => {});
+        { timeoutMs: 40000, allowFailure: true, captureOutput: false }).catch(() => {});
     }
     await rm(root, { recursive: true, force: true });
   });
@@ -75,14 +75,14 @@ test("PostgreSQL backup and recovery round-trip a real database and local storag
     "--auth-local=scram-sha-256",
     "--encoding=UTF8",
     "--locale=C"
-  ], { timeoutMs: 120000 });
+  ], { timeoutMs: 120000, captureOutput: false });
   await rm(passwordFile, { force: true });
   await runLocalDatabaseCommand(binaries.pg_ctl, [
     "-D", directories.databaseRoot,
     "-l", path.join(logDirectory, "postgresql.log"),
     "-o", "-h 127.0.0.1 -p " + port + " -c listen_addresses=127.0.0.1 -c password_encryption=scram-sha-256",
     "-w", "-t", "60", "start"
-  ], { timeoutMs: 75000 });
+  ], { timeoutMs: 75000, captureOutput: false });
   serverStarted = true;
 
   await command(binaries.psql, [
