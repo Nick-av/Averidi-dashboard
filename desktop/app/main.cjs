@@ -2,6 +2,7 @@
 
 const { app, BrowserWindow, protocol, session, net, dialog, safeStorage } = require('electron');
 const path = require('node:path');
+const { readFileSync } = require('node:fs');
 
 protocol.registerSchemesAsPrivileged([{
   scheme: 'averidi',
@@ -26,6 +27,15 @@ function platformPostgresDirectory() {
   throw new Error('DESKTOP_DATABASE_UNSUPPORTED_PLATFORM');
 }
 
+function desktopLicensePublicKey() {
+  if (process.env.AVERIDI_DESKTOP_LICENSE_PUBLIC_KEY) return process.env.AVERIDI_DESKTOP_LICENSE_PUBLIC_KEY;
+  if (app.isPackaged) {
+    try { return readFileSync(path.join(process.resourcesPath, 'averidi-license-public.pem'), 'utf8'); }
+    catch { throw new Error('DESKTOP_LICENSE_PUBLIC_KEY_MISSING'); }
+  }
+  return '';
+}
+
 async function startRuntime() {
   const { startDesktopApplication } = await import('./orchestrator.mjs');
   const applicationRoot = app.isPackaged
@@ -45,6 +55,7 @@ async function startRuntime() {
     nodeExecutable,
     binaryDirectory,
     safeStorage,
+    licensePublicKey: desktopLicensePublicKey(),
     releaseMode: process.env.DASHBOARD_RELEASE_MODE || 'GENERAL'
   });
 }
