@@ -62,6 +62,7 @@ export async function startDesktopApplication({
   applicationRoot,
   nodeExecutable,
   binaryDirectory,
+  backupBinaryDirectory,
   safeStorage,
   runtimeModules,
   releaseMode = "GENERAL",
@@ -82,7 +83,7 @@ export async function startDesktopApplication({
   const launchServer = startServer ?? modules.startDashboardServer;
   const runCommand = modules.runLocalDatabaseCommand;
   const postgresBinaries = modules.resolveLocalPostgresBinaries
-    ? await modules.resolveLocalPostgresBinaries({ binaryDirectory })
+    ? await modules.resolveLocalPostgresBinaries({ binaryDirectory, backupBinaryDirectory })
     : { pg_dump: path.join(applicationRoot, "pg_dump"), pg_restore: path.join(applicationRoot, "pg_restore"), psql: path.join(applicationRoot, "psql") };
 
   const directories = await prepareDirectories(userDataPath);
