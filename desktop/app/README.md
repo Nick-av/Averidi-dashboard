@@ -126,7 +126,8 @@ The first three infrastructure modules and PostgreSQL binary resource mappings a
 
 ## Tests and acceptance boundary
 
-- desktop/app/tests/shell.test.mjs covers protocol security, local-only database enforcement, desktop-mode environment, startup order, migration gating and reverse shutdown.\n- desktop/app/tests/update-manager.test.mjs covers HTTPS feed validation, release signing policy, scheduled/manual checks, explicit download approval, progress, restart and failure handling.
+- desktop/app/tests/shell.test.mjs covers protocol security, local-only database enforcement, desktop-mode environment, startup order, migration gating and reverse shutdown.
+- desktop/app/tests/update-manager.test.mjs covers HTTPS feed validation, release signing policy, scheduled/manual checks, explicit download approval, progress, restart and failure handling.
 - desktop/app/tests/local-secrets.test.mjs covers encrypted credential persistence, missing-key recovery protection and failure when OS encryption is unavailable.
 - desktop/licensing/tests/license.test.mjs covers Ed25519 signatures, installation binding, tamper rejection, validity dates, expiry, issuer-defined offline grace, perpetual offline use and atomic activation. desktop/licensing/tests/clock.test.mjs covers authenticated clock state and rollback detection.
 - tests/browser/desktop-authentication.test.ts covers first-owner bootstrap, invited multi-user registration, workspace role assignment, one-time recovery-code consumption and rotation, password reset, session cookies, workspace isolation, bearer rejection, same-origin protection, sign-in and logout.
