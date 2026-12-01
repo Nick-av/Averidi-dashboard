@@ -99,7 +99,7 @@ export async function prepareDesktopReleaseResources({
   await writeFile(path.join(output, "desktop-runtime-manifest.json"), JSON.stringify(manifest, null, 2) + "\n", { mode: 0o600 });
   await requireFile(path.join(output, "dashboard", ".next", "BUILD_ID"), "DESKTOP_PACKAGE_NEXT_BUILD_COPY_FAILED");
   await requireFile(nodeTarget, "DESKTOP_PACKAGE_NODE_COPY_FAILED");
-  return { output, nodeTarget, applicationVersion: packageJson.version, platform, architecture: arch };
+  return { output, nodeTarget, applicationVersion: process.env.AVERIDI_DESKTOP_VERSION, platform, architecture: arch };
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
