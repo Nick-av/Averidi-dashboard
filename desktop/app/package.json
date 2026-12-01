@@ -7,7 +7,10 @@
   "scripts": {
     "start": "node ../backup/fetch-tools.mjs && electron .",
     "test": "node ../backup/fetch-tools.mjs && node --test tests/*.test.mjs ../backup/tests/*.test.mjs ../licensing/tests/*.test.mjs",
-    "pack": "node ../licensing/prepare-public-key.mjs && node ../backup/fetch-tools.mjs && electron-builder --config electron-builder.config.cjs --dir"
+    "pack": "npm run generate:icons && npm run prepare:release && node ../licensing/prepare-public-key.mjs && node ../backup/fetch-tools.mjs && electron-builder --config electron-builder.config.cjs",
+    "generate:icons": "node generate-icons.mjs",
+    "prepare:release": "node prepare-release.mjs",
+    "pack:dir": "npm run generate:icons && npm run prepare:release && node ../licensing/prepare-public-key.mjs && node ../backup/fetch-tools.mjs && electron-builder --config electron-builder.config.cjs --dir"
   },
   "devDependencies": {
     "electron": "45.5.0",
@@ -120,6 +123,7 @@
     "@embedded-postgres/windows-x64": "18.7.0-beta.19"
   },
   "dependencies": {
-    "electron-updater": "6.8.12"
+    "electron-updater": "6.8.12",
+    "sharp": "0.35.5"
   }
 }
