@@ -46,7 +46,7 @@ concurrency:
 
 jobs:
   hosted-and-pwa:
-    name: Hosted web and PWA security (${{ matrix.label }})
+    name: Hosted web and PWA security (Ubuntu)
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     services:
