@@ -1,0 +1,108 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { EventEmitter } from "node:events";
+import { createDesktopUpdateManager, hasSecureUpdateFeed } from "../update-manager.mjs";
+import { validateUpdateFeedUrl } from "../update-feed.cjs";
+
+function fixture({ packaged = true, feedConfigured = true, dialogResponses = [1] } = {}) {
+  const updater = new EventEmitter();
+  updater.checkForUpdates = async () => ({ isUpdateAvailable: false, updateInfo: { version: "1.0.0" } });
+  updater.downloadUpdate = async () => ["downloaded"];
+  updater.quitAndInstall = (...args) => { updater.installArgs = args; };
+  const dialogs = [];
+  const timers = [];
+  const intervals = [];
+  const manager = createDesktopUpdateManager({
+    app: { isPackaged: packaged, getVersion: () => "0.9.0" },
+    autoUpdater: updater,
+    dialog: { showMessageBox: async options => {
+      dialogs.push(options);
+      return { response: dialogResponses.length ? dialogResponses.shift() : 1 };
+    } },
+    feedConfigured,
+    logger: { error() {} },
+    setTimeoutImpl: fn => { timers.push(fn); return { unref() {} }; },
+    clearTimeoutImpl: () => {},
+    setIntervalImpl: fn => { intervals.push(fn); return { unref() {} }; },
+    clearIntervalImpl: () => {},
+    startupDelayMs: 100,
+    checkIntervalMs: 600
+  });
+  return { updater, dialogs, timers, intervals, manager };
+}
+
+test("accepts only HTTPS update feeds without embedded credentials or query tokens", () => {
+  assert.equal(validateUpdateFeedUrl("https://updates.example.com/averidi").toString(), "https://updates.example.com/averidi");
+  for (const url of [
+    "http://updates.example.com/averidi",
+    "https://user:pass@updates.example.com/feed",
+    "https://updates.example.com/feed?token=secret",
+    "https://updates.example.com/feed#latest",
+    "not-a-url"
+  ]) assert.throws(() => validateUpdateFeedUrl(url));
+});
+
+test("recognizes only a generic HTTPS feed in packaged app-update.yml", () => {
+  const good = "provider: generic\nurl: https://updates.example.com/desktop\n";
+  assert.equal(hasSecureUpdateFeed("/resources", () => good), true);
+  assert.equal(hasSecureUpdateFeed("/resources", () => "provider: generic\nurl: http://updates.example.com/desktop\n"), false);
+  assert.equal(hasSecureUpdateFeed("/resources", () => "provider: github\nurl: https://github.com/owner/repo\n"), false);
+  assert.equal(hasSecureUpdateFeed("/resources", () => { throw new Error("missing"); }), false);
+});
+
+test("does not run update checks in development or without a configured feed", async () => {
+  const development = fixture({ packaged: false });
+  assert.equal(development.manager.start(), false);
+  assert.equal((await development.manager.checkForUpdates()).status, "disabled");
+  const unconfigured = fixture({ feedConfigured: false });
+  assert.equal(unconfigured.manager.start(), false);
+  assert.equal((await unconfigured.manager.checkForUpdates()).status, "unconfigured");
+  assert.equal(unconfigured.dialogs.length, 0);
+});
+
+test("checks on startup and periodically without auto-downloading", async () => {
+  const f = fixture();
+  assert.equal(f.manager.start(), true);
+  assert.equal(f.updater.autoDownload, false);
+  assert.equal(f.updater.autoInstallOnAppQuit, false);
+  assert.equal(f.updater.allowDowngrade, false);
+  assert.equal(f.updater.allowPrerelease, false);
+  assert.equal(f.timers.length, 1);
+  assert.equal(f.intervals.length, 1);
+  f.timers[0]();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(f.manager.getState().status, "current");
+  f.manager.stop();
+  assert.equal(f.updater.listenerCount("error"), 0);
+});
+
+test("manual check reports when the installation is current", async () => {
+  const f = fixture();
+  await f.manager.checkForUpdates({ interactive: true });
+  assert.equal(f.dialogs[0].title, "No updates available");
+  assert.equal(f.manager.getState().status, "current");
+});
+
+test("downloads only after explicit confirmation and offers restart after verification", async () => {
+  const f = fixture({ dialogResponses: [0, 1, 0] });
+  f.manager.start();
+  f.updater.emit("update-available", { version: "1.1.0" });
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(f.manager.getState().status, "downloading");
+  f.updater.emit("download-progress", { percent: 47.5 });
+  assert.equal(f.manager.getState().percent, 47.5);
+  f.updater.emit("update-downloaded", { version: "1.1.0" });
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(f.manager.getState().status, "installing");
+  assert.deepEqual(f.updater.installArgs, [false, true]);
+  f.manager.stop();
+});
+
+test("keeps the current installation unchanged when update verification or download fails", async () => {
+  const f = fixture();
+  f.updater.checkForUpdates = async () => { throw new Error("signature verification failed"); };
+  const result = await f.manager.checkForUpdates({ interactive: true });
+  assert.equal(result.status, "error");
+  assert.match(f.manager.getState().message, /left unchanged/);
+  assert.equal(f.dialogs[0].title, "Update check failed");
+});
