@@ -191,6 +191,8 @@ test("desktop connector credentials reach local server and worker without enteri
     DASHBOARD_DATA_CONNECTORS_ENABLED: "true",
     DASHBOARD_CONNECTOR_ENCRYPTION_KEY: "a".repeat(64),
     DASHBOARD_CONNECTOR_WOOCOMMERCE_ORIGINS: "https://store.example.com",
+    DASHBOARD_CONNECTOR_WOOCOMMERCE_CLIENT_ID: "woocommerce-client-id",
+    DASHBOARD_CONNECTOR_WOOCOMMERCE_CLIENT_SECRET: "woocommerce-client-secret",
     DASHBOARD_CONNECTOR_GOOGLE_SHEETS_CLIENT_ID: "google-client-id",
     DASHBOARD_CONNECTOR_GOOGLE_SHEETS_CLIENT_SECRET: "google-client-secret",
     DASHBOARD_CONNECTOR_SHOPIFY_CLIENT_ID: "shopify-client-id",
@@ -221,7 +223,7 @@ test("desktop connector credentials reach local server and worker without enteri
     serverEnvironment = { ...env };
     return { stop: async () => {} };
   };
-  await startDesktopApplication(commonOptions({
+  const runtime = await startDesktopApplication(commonOptions({
     runtimeModules: modules,
     connectorEnvironment,
     runMigrations: async ({ env }) => { migrationEnvironment = { ...env }; }
@@ -240,6 +242,7 @@ test("desktop connector credentials reach local server and worker without enteri
     assert.equal(migrationEnvironment[name], undefined, name);
   }
   assert.equal(migrationEnvironment.UNRELATED_PARENT_SECRET, undefined);
+  await runtime.stop();
 });
 
 test("desktop startup stops the local database if migrations fail", async () => {
