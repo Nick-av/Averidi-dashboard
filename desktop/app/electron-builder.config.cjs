@@ -32,7 +32,7 @@ build.protocols = [{ name: "Averidi Dashboard", schemes: ["averidi"] }];
 build.win = {
   ...build.win,
   icon: path.join(iconDirectory, "averidi-dashboard.ico"),
-  target: [{ target: "nsis", arch: ["x64"] }],
+  target: ["nsis"],
   verifyUpdateCodeSignature: true,
   signExts: [".dll", ".node"]
 };
@@ -52,17 +52,13 @@ build.nsis = {
 build.mac = {
   ...build.mac,
   icon: path.join(iconDirectory, "averidi-dashboard.icns"),
-  target: [
-    { target: "dmg", arch: [process.arch] },
-    { target: "zip", arch: [process.arch] }
-  ],
+  target: ["dmg", "zip"],
   category: "public.app-category.business",
   hardenedRuntime: releaseBuild,
   gatekeeperAssess: releaseBuild,
   entitlements: path.join(__dirname, "build", "entitlements.mac.plist"),
   entitlementsInherit: path.join(__dirname, "build", "entitlements.mac.inherit.plist"),
-  notarize: releaseBuild,
-  signExts: [".node", ".dylib", ".so", "/node", "/postgres", "/pg_ctl", "/initdb", "/pg_dump", "/pg_restore", "/psql"]
+  notarize: releaseBuild
 };
 build.dmg = {
   ...(build.dmg || {}),
