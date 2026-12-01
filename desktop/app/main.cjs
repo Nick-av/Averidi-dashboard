@@ -4,7 +4,7 @@ const { app, BrowserWindow, protocol, session, net, dialog, safeStorage, Menu } 
 const path = require('node:path');
 const { randomBytes } = require('node:crypto');
 const { readFileSync } = require('node:fs');
-const { open, readFile, rm, mkdir } = require('node:fs/promises');
+const { open, readFile, rm } = require('node:fs/promises');
 
 protocol.registerSchemesAsPrivileged([{
   scheme: 'averidi',
@@ -81,12 +81,13 @@ async function backupDesktopData() {
     keyFile = path.resolve(keyChoice.filePath);
     const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
     const destination = path.join(root, 'Averidi-Backup-' + timestamp);
-    if (keyFile === destination || keyFile.startsWith(destination + path.sep)) {
-      throw new Error('Save the recovery key outside the backup folder.');
+    if (keyFile === root || keyFile.startsWith(root + path.sep)) {
+      throw new Error('Save the recovery key outside the selected backup location.');
     }
     const key = randomBytes(32);
     const handle = await open(keyFile, 'wx', 0o600);
-    try { await handle.writeFile(key.toString('base64url') + '\n', 'utf8'); await handle.sync(); keyFileCreated = true; }
+    keyFileCreated = true;
+    try { await handle.writeFile(key.toString('base64url') + '\n', 'utf8'); await handle.sync(); }
     finally { await handle.close(); }
     const result = await runtime.createBackup(destination, key);
     await dialog.showMessageBox(mainWindow, {
