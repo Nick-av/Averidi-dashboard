@@ -5,8 +5,8 @@
   "description": "Electron shell for the existing Averidi Dashboard local runtime",
   "main": "main.cjs",
   "scripts": {
-    "start": "electron .",
-    "test": "node --test tests/*.test.mjs ../backup/tests/*.test.mjs ../licensing/tests/*.test.mjs",
+    "start": "node ../backup/fetch-tools.mjs && electron .",
+    "test": "node ../backup/fetch-tools.mjs && node --test tests/*.test.mjs ../backup/tests/*.test.mjs ../licensing/tests/*.test.mjs",
     "pack": "node ../licensing/prepare-public-key.mjs && node ../backup/fetch-tools.mjs && electron-builder --config electron-builder.config.cjs --dir"
   },
   "devDependencies": {
