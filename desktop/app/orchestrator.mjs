@@ -126,6 +126,7 @@ export async function startDesktopApplication({
       DASHBOARD_STORAGE_BACKEND: "local",
       DASHBOARD_STORAGE_ROOT: directories.storageRoot,
       DASHBOARD_WORKER_ENABLED: "true",
+      DASHBOARD_DESKTOP_MODE: "true",
       DASHBOARD_PUBLIC_ORIGIN: publicOrigin,
       DASHBOARD_RELEASE_MODE: releaseMode
     };
