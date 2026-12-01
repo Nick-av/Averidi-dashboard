@@ -107,6 +107,7 @@ export async function startDesktopApplication({
   let worker;
   let server;
   let stopped = false;
+  let shutdownComplete = false;
   const workerHealthPort = await allocatePort();
   const webPort = await allocatePort();
   if (workerHealthPort === webPort) throw new Error("DESKTOP_SHELL_PORT_COLLISION");
@@ -168,31 +169,36 @@ export async function startDesktopApplication({
     };
     await startServices();
     let maintenance = false;
-    const duringMaintenance = async operation => {
-      if (stopped || maintenance) throw new Error("DESKTOP_BACKUP_OPERATION_UNAVAILABLE");
+    let maintenanceCompletion = Promise.resolve();
+    const duringMaintenance = operation => {
+      if (stopped || maintenance) return Promise.reject(new Error("DESKTOP_BACKUP_OPERATION_UNAVAILABLE"));
       maintenance = true;
-      let operationError;
-      let servicesStopped = false;
-      try {
-        await stopServices();
-        servicesStopped = true;
-        return await operation();
-      } catch (error) {
-        operationError = error;
-        throw error;
-      } finally {
-        if (servicesStopped) {
-          try { await startServices(); }
-          catch (restartError) {
+      const task = (async () => {
+        let operationError;
+        let servicesStopped = false;
+        try {
+          await stopServices();
+          servicesStopped = true;
+          return await operation();
+        } catch (error) {
+          operationError = error;
+          throw error;
+        } finally {
+          if (servicesStopped) {
+            try { await startServices(); }
+            catch (restartError) {
+              stopped = true;
+              if (operationError) throw new AggregateError([operationError, restartError], "DESKTOP_RECOVERY_AND_RESTART_FAILED");
+              throw restartError;
+            }
+          } else {
             stopped = true;
-            if (operationError) throw new AggregateError([operationError, restartError], "DESKTOP_RECOVERY_AND_RESTART_FAILED");
-            throw restartError;
           }
-        } else {
-          stopped = true;
+          maintenance = false;
         }
-        maintenance = false;
-      }
+      })();
+      maintenanceCompletion = task.catch(() => {});
+      return task;
     };
     const adminUrl = new URL(database.databaseUrl);
     adminUrl.username = "averidi_admin";
@@ -227,10 +233,14 @@ export async function startDesktopApplication({
         }));
       },
       async stop() {
-        if (stopped) return;
-        await stopServices();
-        await database?.stop();
+        if (shutdownComplete) return;
+        await maintenanceCompletion;
+        const errors = [];
+        try { await stopServices(); } catch (error) { errors.push(error); }
+        try { await database?.stop(); } catch (error) { errors.push(error); }
         stopped = true;
+        shutdownComplete = true;
+        if (errors.length) throw new AggregateError(errors, "DESKTOP_SHELL_SHUTDOWN_FAILED");
       }
     });
   } catch (error) {
