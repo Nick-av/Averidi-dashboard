@@ -213,6 +213,7 @@ export async function startDesktopApplication({
         return duringMaintenance(() => modules.createDesktopBackup({
           destination,
           storageRoot: directories.storageRoot,
+          temporaryRoot: directories.dataRoot,
           databaseUrl: database.databaseUrl,
           pgDump: postgresBinaries.pg_dump,
           key: backupKey
