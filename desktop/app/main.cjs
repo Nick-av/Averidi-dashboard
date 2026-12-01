@@ -2,7 +2,6 @@
 
 const { app, BrowserWindow, protocol, session, net, dialog } = require('electron');
 const path = require('node:path');
-const { createDesktopProtocolHandler } = require('./protocol-proxy.cjs');
 
 protocol.registerSchemesAsPrivileged([{
   scheme: 'averidi',
@@ -79,6 +78,7 @@ if (!app.requestSingleInstanceLock()) {
   app.whenReady().then(async () => {
     try {
       runtime = await startRuntime();
+      const { createDesktopProtocolHandler } = await import('./protocol-proxy.mjs');
       await protocol.handle('averidi', createDesktopProtocolHandler({
         port: runtime.ports.webPort,
         fetchImpl: (url, options) => net.fetch(url, options)
