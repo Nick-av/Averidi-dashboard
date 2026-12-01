@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
-import { prepareDashboardFile, retainedTextFields } from "../src/engines/ingestion/ingest";
-import { analysisConfirmationSchema, analyzeDashboardData } from "../src/engines/analysis/pipeline";
+import { prepareDashboardFile } from "../src/engines/ingestion/ingest";
+import { analysisConfirmationSchema, analyzeDashboardData, retainedTextFields } from "../src/engines/analysis/pipeline";
 import { buildDashboardWidgets } from "../src/engines/visualization/widgets";
 import { addDashboardWidget, generateDashboardConfig } from "../src/engines/generation/dashboard-templates";
 import { exportDashboardMetricReport } from "../src/engines/reporting/metric-report";
