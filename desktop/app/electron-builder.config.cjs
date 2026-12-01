@@ -33,7 +33,8 @@ build.win = {
   ...build.win,
   icon: path.join(iconDirectory, "averidi-dashboard.ico"),
   target: [{ target: "nsis", arch: ["x64"] }],
-  verifyUpdateCodeSignature: true
+  verifyUpdateCodeSignature: true,
+  signExts: [".dll", ".node"]
 };
 build.nsis = {
   ...build.nsis,
@@ -60,7 +61,8 @@ build.mac = {
   gatekeeperAssess: releaseBuild,
   entitlements: path.join(__dirname, "build", "entitlements.mac.plist"),
   entitlementsInherit: path.join(__dirname, "build", "entitlements.mac.inherit.plist"),
-  notarize: releaseBuild
+  notarize: releaseBuild,
+  signExts: [".node", ".dylib", ".so", "/node", "/postgres", "/pg_ctl", "/initdb", "/pg_dump", "/pg_restore", "/psql"]
 };
 build.dmg = {
   ...(build.dmg || {}),
