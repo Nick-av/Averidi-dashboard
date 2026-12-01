@@ -13,7 +13,8 @@ const password = randomBytes(48).toString("base64url");
 const databaseOptions = {
   databaseDirectory: path.join(dataDirectory, "cluster"),
   logDirectory: path.join(dataDirectory, "logs"),
-  databasePassword: password
+  databasePassword: password,
+  applicationRoot: repositoryRoot
 };
 
 let localDatabase;
@@ -21,7 +22,6 @@ let prisma;
 try {
   localDatabase = await startLocalPostgres(databaseOptions);
   const databaseUrl = new URL(localDatabase.databaseUrl);
-  const port = localDatabase.port;
 
   const migration = spawnSync(process.execPath, ["--import", "tsx", "scripts/migrate-database.mjs"], {
     cwd: repositoryRoot,
