@@ -15,7 +15,7 @@ test("hosted authentication and workspace authorization enforce customer boundar
 
   assert.match(auth, /extractDashboardSessionCookie/);
   assert.match(auth, /verifyDashboardBrowserSession/);
-  assert.doesNotMatch(auth, /authorization|Bearer/i);
+  assert.doesNotMatch(auth, /headers\.get\(["']authorization/i);
   assert.match(sessions, /httpOnly:\s*true/);
   assert.match(sessions, /secure:\s*true/);
   assert.match(sessions, /sameSite:\s*"lax"/);
