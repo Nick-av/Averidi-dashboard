@@ -1,0 +1,47 @@
+{
+  "name": "averidi-dashboard-desktop",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Electron shell for the existing Averidi Dashboard local runtime",
+  "main": "main.cjs",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test tests/*.test.mjs",
+    "pack": "electron-builder --dir"
+  },
+  "devDependencies": {
+    "electron": "45.5.0",
+    "electron-builder": "26.18.0"
+  },
+  "build": {
+    "appId": "com.averidi.dashboard.desktop",
+    "productName": "Averidi Dashboard",
+    "asar": true,
+    "directories": {
+      "output": "artifacts"
+    },
+    "files": [
+      "main.cjs",
+      "orchestrator.mjs",
+      "protocol-proxy.cjs",
+      "package.json"
+    ],
+    "win": {
+      "target": [
+        "nsis"
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true
+    },
+    "mac": {
+      "target": [
+        "dmg",
+        "zip"
+      ],
+      "category": "public.app-category.business"
+    }
+  }
+}
