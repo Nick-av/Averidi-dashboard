@@ -198,7 +198,7 @@ export async function startLocalPostgres({
 }) {
   if (typeof databaseDirectory !== "string" || !path.isAbsolute(databaseDirectory) ||
       typeof logDirectory !== "string" || !path.isAbsolute(logDirectory) ||
-      typeof databasePassword !== "string" || databasePassword.length < 32) {
+      typeof databasePassword !== "string" || !/^[A-Za-z0-9_-]{48,}$/.test(databasePassword)) {
     throw new Error("DESKTOP_DATABASE_INVALID_CONFIGURATION");
   }
   const databaseRoot = path.resolve(databaseDirectory);
