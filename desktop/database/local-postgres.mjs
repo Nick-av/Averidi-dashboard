@@ -302,13 +302,13 @@ export async function startLocalPostgres({
       if (!Number.isInteger(port) || port < 1024 || port > 65535) {
         throw new Error("DESKTOP_DATABASE_INVALID_LOOPBACK_PORT");
       }
+      startedHere = true;
       await run(binaries.pg_ctl, [
         "-D", databaseRoot,
         "-l", logFile,
         "-o", "-h " + LOOPBACK + " -p " + port + " -c listen_addresses=" + LOOPBACK + " -c password_encryption=scram-sha-256",
         "-w", "-t", "60", "start"
       ], { timeoutMs: 75_000 });
-      startedHere = true;
       ownsCluster = true;
     }
 
