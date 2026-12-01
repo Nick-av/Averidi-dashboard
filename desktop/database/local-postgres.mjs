@@ -62,7 +62,8 @@ function commandEnvironment(extra = {}) {
 export function runLocalDatabaseCommand(executable, args, {
   env = {},
   timeoutMs = 60_000,
-  allowFailure = false
+  allowFailure = false,
+  cwd
 } = {}) {
   return new Promise((resolve, reject) => {
     const child = spawn(executable, args, {
