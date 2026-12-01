@@ -29,7 +29,7 @@ test("desktop protocol rejects foreign hosts, credentials and unsupported method
   const handler = createDesktopProtocolHandler({ port: 38123, fetchImpl: async () => new Response("unexpected") });
   assert.equal((await handler(new Request("averidi://evil/dashboard/app"))).status, 404);
   assert.equal((await handler(new Request("averidi://user:pass@app/dashboard/app"))).status, 404);
-  assert.equal((await handler(new Request("averidi://app/dashboard/app", { method: "TRACE" }))).status, 405);
+  assert.equal((await handler({ url: "averidi://app/dashboard/app", method: "TRACE", headers: new Headers(), body: null })).status, 405);
 });
 
 test("desktop protocol rewrites only same-backend redirects and preserves Set-Cookie", async () => {
