@@ -39,7 +39,7 @@ test("accepts only HTTPS update feeds without embedded credentials or query toke
     "https://user:pass@updates.example.com/feed",
     "https://updates.example.com/feed?token=secret",
     "https://updates.example.com/feed#latest",
-    "not-a-url"
+    "https://127.0.0.1/feed",\n    "https://[::1]/feed",\n    "not-a-url"
   ]) assert.throws(() => validateUpdateFeedUrl(url));
 });
 
@@ -96,6 +96,18 @@ test("downloads only after explicit confirmation and offers restart after verifi
   await new Promise(resolve => setImmediate(resolve));
   assert.equal(f.manager.getState().status, "installing");
   assert.deepEqual(f.updater.installArgs, [false, true]);
+  f.manager.stop();
+});
+
+test("respects a user's decision to postpone an update download", async () => {
+  const f = fixture({ dialogResponses: [1] });
+  let downloads = 0;
+  f.updater.downloadUpdate = async () => { downloads += 1; };
+  f.manager.start();
+  f.updater.emit("update-available", { version: "1.2.0" });
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(downloads, 0);
+  assert.equal(f.manager.getState().status, "available");
   f.manager.stop();
 });
 
