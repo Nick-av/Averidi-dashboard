@@ -186,7 +186,12 @@
     "backup:restore": "node --import tsx scripts/dashboard-backup.mjs restore",
     "test:backup": "node --import tsx --test tests/dashboard-backup.test.mjs",
     "verify:backup": "npm run test:backup && npm run test:storage-lifecycle && npm run verify:database:recovery",
-    "backup:scheduled": "node scripts/scheduled-backup.mjs"
+    "backup:scheduled": "node scripts/scheduled-backup.mjs",
+    "test:security-isolation-contract": "node --import tsx --test tests/security-isolation-delivery.test.ts",
+    "test:security-headers": "node --import tsx --test tests/security-headers.test.ts",
+    "test:pwa-security": "node --test tests/pwa-service-worker.test.mjs tests/pwa-connectivity.test.mjs",
+    "test:desktop-auth-browser": "node scripts/test-auth-worker.mjs tests/browser/desktop-authentication.test.ts",
+    "verify:security-isolation": "npm run test:security-isolation-contract && npm run test:session-cookie && npm run test:auth-boundary && npm run test:security-headers && npm run test:production-security && npm run test:source-isolation && npm run test:pwa-security && npm run test:tenant-isolation && npm run test:browser-session && npm run test:workspace-integration && npm run test:admin-access && npm run test:admin-permissions && npm run test:admin-bridge && npm run test:database-runtime-role && npm run test:storage && npm run test:object-storage && npm run test:storage-lifecycle && npm run test:auth-browser && npm run test:desktop-auth-browser"
   },
   "dependencies": {
     "@duckdb/node-api": "1.4.5-r.1",
