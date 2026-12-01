@@ -4,13 +4,16 @@ import type {VerifiedDashboardActor as Actor} from '../../server/workspace-acces
 import {requireWorkspaceRole} from '../../server/workspace-access';
 import {assertCustomPermission} from '../permissions/policy';
 import {quotaKeys,quotaSchema,type QuotaKey} from './contracts';
+import {desktopLicenseStatus} from '../../server/desktop-license';
 export async function workspaceQuotaUsage(workspaceId:string,tx:Prisma.TransactionClient=db){
  const subscription=await tx.dashboardSubscription.findUnique({where:{workspaceId},select:{planCode:true,billingPlan:{select:{code:true,entitlements:true}}}});
- const entitlements=subscription?.billingPlan?.entitlements;
+ const desktop=process.env.DASHBOARD_DESKTOP_MODE==='true'?desktopLicenseStatus():null;
+ if(desktop&&desktop.status!=='ACTIVE'&&desktop.status!=='OFFLINE_GRACE')throw Error('DESKTOP_LICENSE_REQUIRED');
+ const entitlements=desktop?.license?.entitlements??subscription?.billingPlan?.entitlements;
  const raw=entitlements&&typeof entitlements==='object'&&!Array.isArray(entitlements)?entitlements.quotas:undefined;
  const parsed=quotaSchema.safeParse(raw??{});if(!parsed.success)throw Error('QUOTA_POLICY_INVALID');
  const [record]=await tx.$queryRaw<{usage:Record<QuotaKey,string>}[]>`SELECT dashboard_quota_usage(${workspaceId}) AS usage`;
- return {planCode:subscription?.billingPlan?.code??subscription?.planCode??null,resources:quotaKeys.map(key=>{
+ return {planCode:desktop?.license?.planCode??subscription?.billingPlan?.code??subscription?.planCode??null,resources:quotaKeys.map(key=>{
   const used=record.usage[key],limit=parsed.data[key]??null;
   return {key,used,limit:limit===null?null:String(limit),remaining:limit===null?null:(BigInt(used)>=BigInt(limit)?'0':String(BigInt(limit)-BigInt(used))),overLimit:limit!==null&&BigInt(used)>BigInt(limit)};
  })};
