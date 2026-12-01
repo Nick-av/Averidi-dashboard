@@ -83,11 +83,12 @@ export async function prepareDesktopDataDirectories(userDataPath) {
   if (!appStat.isDirectory() || appStat.isSymbolicLink()) {
     throw new Error("DESKTOP_STORAGE_USER_DATA_ROOT_NOT_REGULAR");
   }
+  // macOS may expose an ancestor through a system alias (for example /var -> /private/var).
+  // Reject a symlink at the userData leaf, but use its canonical absolute path for all children.
   const canonicalAppRoot = await realpath(appDataRoot);
-  if (canonicalAppRoot !== appDataRoot) throw new Error("DESKTOP_STORAGE_USER_DATA_ROOT_SYMLINK");
 
   const windowsUserSid = process.platform === "win32" ? windowsCurrentUserSid() : undefined;
-  const dataRoot = await ensurePrivateDirectory(path.join(appDataRoot, "data"), { windowsUserSid });
+  const dataRoot = await ensurePrivateDirectory(path.join(canonicalAppRoot, "data"), { windowsUserSid });
   const databaseRoot = await ensurePrivateDirectory(path.join(dataRoot, "database"), { windowsUserSid });
   const storageRoot = await ensurePrivateDirectory(path.join(dataRoot, "storage"), { windowsUserSid });
 
@@ -96,7 +97,7 @@ export async function prepareDesktopDataDirectories(userDataPath) {
   }
 
   return Object.freeze({
-    appDataRoot,
+    appDataRoot: canonicalAppRoot,
     dataRoot,
     databaseRoot,
     storageRoot,
