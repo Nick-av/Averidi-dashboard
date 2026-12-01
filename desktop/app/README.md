@@ -127,9 +127,10 @@ For a packaged application, the shell expects the release bundle to provide:
 - resources/dashboard: the built existing Dashboard runtime, source modules, Prisma migrations and production dependencies.
 - resources/node: the separate Node.js 22 runtime.
 - resources/runtime, resources/storage and resources/database: trusted desktop runtime modules.
-- resources/postgres/<platform>/native: the pinned platform PostgreSQL binaries.
+- resources/postgres/<platform>/native: the pinned platform PostgreSQL server binaries.
+- resources/postgres-backup-tools/<platform>/bin plus its adjacent runtime libraries: checksum-verified PostgreSQL 18.7 `pg_dump`, `pg_restore` and `psql` tools used for local backup and recovery.
 
-The first three infrastructure modules and PostgreSQL binary resource mappings are wired into the Electron packaging configuration. The complete Dashboard/Node runtime bundle is still a release-build task; it is not claimed to be present until Item 34.
+The desktop backup-tool fetcher downloads the PostgreSQL 18.7 client archive for the build platform, verifies its pinned SHA-256 digest, checks all three executable versions, and stages the complete binary/runtime-library directory. The pack command and cross-platform CI both run this fetcher. The server and backup-tool resource mappings are wired into the Electron packaging configuration. The complete Dashboard/Node runtime bundle is still a release-build task; it is not claimed to be present until Item 34.
 
 ## Security boundaries
 
@@ -146,6 +147,8 @@ The first three infrastructure modules and PostgreSQL binary resource mappings a
 - desktop/app/tests/shell.test.mjs covers protocol security, local-only database enforcement, desktop-mode environment, startup order, migration gating and reverse shutdown.
 - desktop/app/tests/update-manager.test.mjs covers HTTPS feed validation, release signing policy, scheduled/manual checks, explicit download approval, progress, restart and failure handling. desktop/app/tests/windows-update-signature.test.mjs covers fail-closed Windows Authenticode verification and publisher matching.
 - desktop/app/tests/local-secrets.test.mjs covers encrypted credential persistence, missing-key recovery protection and failure when OS encryption is unavailable.
+- desktop/backup/tests/recovery.test.mjs covers encrypted database and storage backups, portable recovery keys, tamper detection, separate-database restore and retention of the previous database/storage for rollback.
+- desktop/backup/fetch-tools.mjs downloads PostgreSQL 18.7 client tools from the pinned upstream release and verifies SHA-256 before packaging.
 - desktop/licensing/tests/license.test.mjs covers Ed25519 signatures, installation binding, tamper rejection, validity dates, expiry, issuer-defined offline grace, perpetual offline use and atomic activation. desktop/licensing/tests/clock.test.mjs covers authenticated clock state and rollback detection.
 - tests/browser/desktop-authentication.test.ts covers first-owner bootstrap, invited multi-user registration, workspace role assignment, one-time recovery-code consumption and rotation, password reset, session cookies, workspace isolation, bearer rejection, same-origin protection, sign-in and logout.
 - desktop/poc/local-database/verify.mjs applies the complete existing migration history to a disposable PostgreSQL 18.7 cluster, checks the existing Prisma/schema/SQL features, then verifies graceful shutdown, port release and persistent restart.
