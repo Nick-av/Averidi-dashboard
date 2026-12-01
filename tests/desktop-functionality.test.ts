@@ -5,6 +5,7 @@ import { mkdtemp, rm, stat } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { startDesktopApplication } from "../desktop/app/orchestrator.mjs";
+import { crossDeliveryScenario } from "./fixtures/cross-delivery-scenario";
 
 const root = process.cwd();
 const startDesktop = startDesktopApplication as unknown as (options: any) => Promise<any>;
@@ -177,13 +178,7 @@ test("desktop completes the Dashboard workflow and recovers local data with inte
     if (!created.ok) throw new Error("DESKTOP_FUNCTIONALITY_DATASET_CREATE_FAILED");
     const datasetId = created.dataset.id;
     const params = { params: Promise.resolve({ workspaceId, datasetId }) };
-    const csv = [
-      "id,amount,cost,day,channel",
-      "001,50,20,2026-01-01,Shop",
-      "002,100,40,2026-01-02,Web",
-      "003,200,80,2026-01-03,Web",
-      ""
-    ].join("\n");
+    const csv = crossDeliveryScenario.csv;
     const form = new FormData();
     form.set("file", new File([csv], "orders.csv", { type: "text/csv" }));
     const uploadRequest = new Request(
@@ -204,32 +199,12 @@ test("desktop completes the Dashboard workflow and recovers local data with inte
       analysisService.requestDatasetAnalysis(actor, workspaceId, datasetId, versionId),
       /CONFIRMATION_REQUIRED/
     );
-    const mappings = [
-      ["id", "ORDER"],
-      ["amount", "REVENUE"],
-      ["cost", "COST"],
-      ["day", "TIME"],
-      ["channel", "CHANNEL"]
-    ].map(([sourceField, canonicalConcept]) => ({ sourceField, canonicalConcept }));
+    const mappings = crossDeliveryScenario.mappings.map(([sourceField, canonicalConcept]) => ({ sourceField, canonicalConcept }));
     assert.equal(
       (await datasets.confirmWorkspaceDatasetFields(actor, workspaceId, datasetId, { versionId, mappings })).ok,
       true
     );
-    const rules = {
-      versionId,
-      grain: "ORDER",
-      currency: "USD",
-      currencyMode: "SINGLE",
-      revenueBasis: "NET",
-      costBasis: "COGS",
-      refundsIncluded: true,
-      discountsIncluded: true,
-      taxIncluded: false,
-      shippingIncluded: false,
-      cancellationTreatment: "ALREADY_EXCLUDED",
-      returnTreatment: "ALREADY_NETTED",
-      timezone: "America/New_York"
-    };
+    const rules = crossDeliveryScenario.metricRules(versionId);
     assert.equal(
       (await datasets.confirmWorkspaceDatasetMetricRules(actor, workspaceId, datasetId, rules)).ok,
       true
@@ -242,11 +217,7 @@ test("desktop completes the Dashboard workflow and recovers local data with inte
     }) as Awaited<ReturnType<typeof analysisService.readDatasetAnalysis>>["analysis"];
     assert.ok(analysis?.outcomes?.length);
     const metricValues = Object.fromEntries(analysis.outcomes!.map(metric => [metric.key, metric.value]));
-    assert.equal(metricValues.REVENUE, 350);
-    assert.equal(metricValues.COST, 140);
-    assert.equal(metricValues.PROFIT, 210);
-    assert.equal(metricValues.GROSS_MARGIN, 0.6);
-    assert.equal(metricValues.ORDERS, 3);
+    for (const [key, value] of Object.entries(crossDeliveryScenario.expected.kpis)) assert.equal(metricValues[key], value, `cross-delivery KPI ${key}`);
 
     // Generate and edit a dashboard through the existing governed services.
     const generated = await generateRoute.POST(
@@ -270,20 +241,20 @@ test("desktop completes the Dashboard workflow and recovers local data with inte
     assert.equal(saved.ok, true);
 
     const dashboard = await analysisViews.readWorkspaceDashboardData(actor, workspaceId, viewId, {});
-    assert.equal(dashboard.widgets[0].outcome.value, 350);
-    assert.deepEqual(dashboard.widgets.at(-1)?.series.map(point => point.value), [50, 300]);
+    assert.equal(dashboard.widgets[0].outcome.value, crossDeliveryScenario.expected.kpis.REVENUE);
+    assert.deepEqual(Object.fromEntries(dashboard.widgets.at(-1)!.series.map(point => [point.label, point.value])), crossDeliveryScenario.expected.channelRevenue);
     const filtered = await dataRoute.POST(
       apiRequest("/views/" + viewId + "/data", { filters: [{ type: "CATEGORY", field: "channel", value: "Web" }] }),
       { params: Promise.resolve({ workspaceId, viewId }) }
     );
     assert.equal(filtered.status, 200);
-    assert.equal((await filtered.json()).widgets[0].outcome.value, 300);
+    assert.equal((await filtered.json()).widgets[0].outcome.value, crossDeliveryScenario.expected.webFilteredRevenue);
     const report = await reportRoute.POST(
       apiRequest("/views/" + viewId + "/report", {}),
       { params: Promise.resolve({ workspaceId, viewId }) }
     );
     assert.equal(report.status, 200);
-    assert.match(await report.text(), /350/);
+    assert.match(await report.text(), new RegExp(String(crossDeliveryScenario.expected.reportRevenue)));
 
     // Verify the local workspace authorization boundary and reject cross-tenant access.
     await assert.rejects(
