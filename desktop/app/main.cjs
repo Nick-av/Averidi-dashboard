@@ -1,6 +1,6 @@
 'use strict';
 
-const { app, BrowserWindow, protocol, session, net, dialog } = require('electron');
+const { app, BrowserWindow, protocol, session, net, dialog, safeStorage } = require('electron');
 const path = require('node:path');
 
 protocol.registerSchemesAsPrivileged([{
@@ -19,15 +19,33 @@ function requiredEnvironment(name) {
   return value;
 }
 
+function platformPostgresDirectory() {
+  if (process.platform === 'win32' && process.arch === 'x64') return 'windows-x64';
+  if (process.platform === 'darwin' && process.arch === 'x64') return 'darwin-x64';
+  if (process.platform === 'darwin' && process.arch === 'arm64') return 'darwin-arm64';
+  throw new Error('DESKTOP_DATABASE_UNSUPPORTED_PLATFORM');
+}
+
 async function startRuntime() {
   const { startDesktopApplication } = await import('./orchestrator.mjs');
+  const runtimeResourceRoot = app.isPackaged ? process.resourcesPath : path.resolve(__dirname, '..');
+  const applicationRoot = app.isPackaged
+    ? path.join(process.resourcesPath, 'dashboard')
+    : path.resolve(__dirname, '../..');
+  const nodeExecutable = app.isPackaged
+    ? path.join(process.resourcesPath, 'node', process.platform === 'win32' ? 'node.exe' : 'bin/node')
+    : path.resolve(requiredEnvironment('AVERIDI_NODE_EXECUTABLE'));
+  const binaryDirectory = app.isPackaged
+    ? path.join(process.resourcesPath, 'postgres', platformPostgresDirectory(), 'native', 'bin')
+    : path.join(__dirname, 'node_modules', '@embedded-postgres', platformPostgresDirectory(), 'native', 'bin');
   return startDesktopApplication({
     userDataPath: app.getPath('userData'),
-    applicationRoot: path.resolve(requiredEnvironment('AVERIDI_DASHBOARD_RUNTIME_ROOT')),
-    nodeExecutable: path.resolve(requiredEnvironment('AVERIDI_NODE_EXECUTABLE')),
-    databaseUrl: requiredEnvironment('DASHBOARD_DATABASE_URL'),
-    sessionSecret: requiredEnvironment('DASHBOARD_SESSION_SECRET'),
-    releaseMode: requiredEnvironment('DASHBOARD_RELEASE_MODE')
+    runtimeResourceRoot,
+    applicationRoot,
+    nodeExecutable,
+    binaryDirectory,
+    safeStorage,
+    releaseMode: process.env.DASHBOARD_RELEASE_MODE || 'GENERAL'
   });
 }
 
@@ -89,7 +107,8 @@ if (!app.requestSingleInstanceLock()) {
       app.on('activate', () => {
         if (BrowserWindow.getAllWindows().length === 0) createMainWindow();
       });
-    } catch {
+    } catch (error) {
+      console.error('DESKTOP_STARTUP_FAILED', error?.message ?? error);
       dialog.showErrorBox(
         'Averidi Dashboard could not start',
         'The local Dashboard services are not ready. Check the desktop runtime configuration and local database, then try again.'
