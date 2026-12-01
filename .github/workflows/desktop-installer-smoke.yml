@@ -41,12 +41,12 @@ permissions:
   contents: read
 
 concurrency:
-  group: desktop-installer-smoke-\${{ github.ref }}-\${{ matrix.os }}
+  group: desktop-installer-smoke-${{ github.ref }}-${{ matrix.os }}
   cancel-in-progress: true
 
 jobs:
   installer:
-    name: Build and install (\${{ matrix.label }})
+    name: Build and install (${{ matrix.label }})
     strategy:
       fail-fast: false
       matrix:
@@ -57,7 +57,7 @@ jobs:
             label: macOS Apple Silicon
           - os: macos-15-intel
             label: macOS Intel
-    runs-on: \${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 90
     env:
       DASHBOARD_DATABASE_URL: postgresql://desktop_build:build-only@127.0.0.1:9/desktop_build?schema=public
@@ -68,7 +68,7 @@ jobs:
       DASHBOARD_DATA_CONNECTORS_ENABLED: "false"
       DASHBOARD_ADMIN_BRIDGE_ENABLED: "false"
       NEXT_TELEMETRY_DISABLED: "1"
-      AVERIDI_DESKTOP_VERSION: 0.1.0-ci.\${{ github.run_number }}
+      AVERIDI_DESKTOP_VERSION: 0.1.0-ci.${{ github.run_number }}
       CSC_IDENTITY_AUTO_DISCOVERY: "false"
     steps:
       - uses: actions/checkout@v4
@@ -128,7 +128,7 @@ jobs:
           trap - EXIT
       - uses: actions/upload-artifact@v4
         with:
-          name: desktop-installer-smoke-\${{ matrix.label }}-\${{ github.run_number }}
+          name: desktop-installer-smoke-${{ matrix.label }}-${{ github.run_number }}
           path: desktop/app/artifacts/*
           if-no-files-found: error
           retention-days: 7
