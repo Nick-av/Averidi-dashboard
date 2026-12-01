@@ -111,6 +111,12 @@ test("desktop first-run account setup, local sign-in, session security and works
     const before = await context.request.get(base + "/api/auth/desktop-setup");
     assert.equal(before.status(), 200);
     assert.deepEqual(await before.json(), { setupRequired: true });
+    const oversized = await context.request.post(base + "/api/auth/desktop-setup", {
+      headers: { origin },
+      data: { name: "x".repeat(5000), email: "oversized-" + id + "@example.test", password }
+    });
+    assert.equal(oversized.status(), 413, "first-run setup must reject oversized request bodies");
+    assert.deepEqual(await (await context.request.get(base + "/api/auth/desktop-setup")).json(), { setupRequired: true });
 
     await page.getByRole("link", { name: "Set up this computer for offline use" }).click();
     await page.getByRole("heading", { name: "Set up Averidi Dashboard on this computer" }).waitFor();
