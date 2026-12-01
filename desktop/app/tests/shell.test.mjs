@@ -136,6 +136,7 @@ test("desktop startup initializes local data and database, migrates, then starts
   };
   modules.startDashboardWorker = async ({ env }) => {
     assert.equal(env.DASHBOARD_WORKER_ENABLED, "true");
+    assert.equal(env.DASHBOARD_DESKTOP_MODE, "true");
     assert.equal(env.DASHBOARD_STORAGE_BACKEND, "local");
     assert.equal(env.DASHBOARD_DATABASE_URL, databaseUrl);
     events.push("worker");
