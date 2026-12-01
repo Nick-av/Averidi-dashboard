@@ -20,8 +20,7 @@ export async function GET(request: Request) {
   }
   return NextResponse.json({
     ...licence,
-    ...(trial ? { trial } : {}),
-    ...(trial && !trial.active ? { status: "TRIAL_EXPIRED" } : {}),
+    ...(trial ? { trial, status: trial.active ? "TRIAL" : "TRIAL_EXPIRED" } : {}),
     installationId: process.env.DASHBOARD_DESKTOP_INSTALLATION_ID ?? null
   }, { headers });
 }
