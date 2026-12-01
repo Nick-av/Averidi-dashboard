@@ -218,7 +218,10 @@ export async function startLocalPostgres({
   const binaries = injectedBinaries ?? await resolveLocalPostgresBinaries({ binaryDirectory });
   const pgVersionFile = path.join(databaseRoot, "PG_VERSION");
   const pidFile = path.join(databaseRoot, "postmaster.pid");
+  const initializationMarker = path.join(path.dirname(databaseRoot), ".postgresql-18-initialized");
   const initialized = await fileExists(pgVersionFile);
+  const markerExists = await fileExists(initializationMarker);
+  if (markerExists && !initialized) throw new Error("DESKTOP_DATABASE_CLUSTER_MISSING_AFTER_INITIALIZATION");
   if (initialized) {
     const version = (await readFile(pgVersionFile, "utf8")).trim();
     if (version !== POSTGRES_MAJOR) throw new Error("DESKTOP_DATABASE_UNSUPPORTED_CLUSTER_VERSION");
