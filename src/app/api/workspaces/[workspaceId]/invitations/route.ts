@@ -28,6 +28,12 @@ export async function POST(request:Request,context:C){
  const email=input&&typeof input==="object"&&"email" in input?(input as {email:unknown}).email:null;
  try {const result=await createWorkspaceInvitation(actor,workspaceId,role,email);
  if(!result.ok)return NextResponse.json(result,{status:result.error==="FORBIDDEN"?403:result.error==="ALREADY_MEMBER"?409:400,headers:{"Cache-Control":"no-store"}});
+ if(process.env.DASHBOARD_DESKTOP_MODE==="true"){
+  const invitationUrl=new URL("/dashboard/app/desktop-register",request.url);
+  invitationUrl.searchParams.set("token",result.token);
+  invitationUrl.searchParams.set("email",normalizeEmail(email));
+  return NextResponse.json({ok:true,invitation:result.invitation,token:result.token,invitationUrl:invitationUrl.pathname+invitationUrl.search},{status:201,headers:{"Cache-Control":"private, no-store"}});
+ }
  const workspace=await dashboardDb.dashboardWorkspace.findUnique({where:{id:workspaceId},select:{name:true}});
  try{await sendWorkspaceInvitationEmail(request,normalizeEmail(email),result.token,workspace?.name??"your Averidi workspace",result.invitation.role as "EDITOR"|"VIEWER");}
  catch{await revokeWorkspaceInvitation(actor,workspaceId,result.invitation.id);return NextResponse.json({error:"INVITATION_EMAIL_UNAVAILABLE",message:"The invitation could not be emailed. No active invitation was left behind. Check email configuration and try again."},{status:503,headers:{"Cache-Control":"no-store"}});}
