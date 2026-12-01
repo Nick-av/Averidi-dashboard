@@ -1,7 +1,8 @@
-import {test} from "node:test";
+import {test,after} from "node:test";
 import assert from "node:assert/strict";
 import {randomUUID} from "node:crypto";
 import {dashboardDb} from "../src/server/db";
+after(()=>dashboardDb.$disconnect());
 import {createActorWorkspace,listActorWorkspaces,removeWorkspaceMember,changeWorkspaceMemberRole} from "../src/features/workspaces/service";
 import {createWorkspaceInvitation,acceptWorkspaceInvitation,revokeWorkspaceInvitation} from "../src/features/workspaces/invitations";
 
