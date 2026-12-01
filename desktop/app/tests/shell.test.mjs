@@ -100,6 +100,26 @@ test("desktop protocol rewrites same-backend redirects and preserves session coo
   assert.match(response.headers.get("set-cookie") ?? "", /HttpOnly/);
 });
 
+test("desktop protocol forwards only the browser session cookie to the fixed local service", async () => {
+  let captured;
+  const cookie = "__Secure-averidi-dashboard=signed.local.session";
+  const handler = createDesktopProtocolHandler({
+    port: 38123,
+    fetchImpl: async (url, options) => {
+      captured = { url, options };
+      return new Response("ok", { status: 200 });
+    }
+  });
+  const response = await handler(new Request("averidi://app/dashboard/app/api/auth/me", {
+    headers: { cookie, origin: "averidi://app", "sec-fetch-site": "same-origin" }
+  }));
+  assert.equal(response.status, 200);
+  assert.equal(captured.url, "http://127.0.0.1:38123/dashboard/app/api/auth/me");
+  assert.equal(captured.options.headers.get("cookie"), cookie);
+  assert.equal(captured.options.credentials, "omit");
+  assert.equal(captured.options.redirect, "manual");
+});
+
 test("desktop protocol refuses redirects to external hosts", async () => {
   const handler = createDesktopProtocolHandler({
     port: 38123,
