@@ -1,7 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {performance} from 'node:perf_hooks';
-import {randomUUID} from 'node:crypto';
 import {prepareDashboardFile,DashboardIngestValidationError} from '../src/engines/ingestion/ingest';
 import {analysisConfirmationSchema,analyzeDashboardData,retainedTextFields} from '../src/engines/analysis/pipeline';
 import {buildDashboardWidgets} from '../src/engines/visualization/widgets';
