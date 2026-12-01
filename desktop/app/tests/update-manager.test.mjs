@@ -84,7 +84,7 @@ test("manual check reports when the installation is current", async () => {
 });
 
 test("downloads only after explicit confirmation and offers restart after verification", async () => {
-  const f = fixture({ dialogResponses: [0, 1, 0] });
+  const f = fixture({ dialogResponses: [0, 0] });
   f.manager.start();
   f.updater.emit("update-available", { version: "1.1.0" });
   await new Promise(resolve => setImmediate(resolve));
