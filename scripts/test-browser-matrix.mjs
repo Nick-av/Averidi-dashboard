@@ -9,6 +9,7 @@ const scenarios = [
   { engine: 'firefox', viewport: 'desktop' },
   { engine: 'webkit', viewport: 'desktop' }
 ];
+let failed = false;
 for (const scenario of scenarios) {
   console.log('\n=== Averidi customer-journey acceptance: ' + scenario.engine + ' / ' + scenario.viewport + ' ===');
   const env = {
@@ -32,9 +33,10 @@ for (const scenario of scenarios) {
   });
   if (code !== 0) {
     console.error('FAIL: ' + scenario.engine + ' / ' + scenario.viewport + ' customer-journey acceptance exited with ' + code);
-    process.exitCode = Number(code) || 1;
-    break;
+    failed = true;
+    continue;
   }
   console.log('PASS: ' + scenario.engine + ' / ' + scenario.viewport + ' complete customer-journey acceptance');
 }
-if (!process.exitCode) console.log('\nPASS: full customer journey on Chromium desktop/tablet/mobile and Firefox/WebKit desktop.');
+if (failed) process.exitCode = 1;
+else console.log('\nPASS: full customer journey on Chromium desktop/tablet/mobile and Firefox/WebKit desktop.');
