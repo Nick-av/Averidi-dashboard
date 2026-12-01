@@ -62,15 +62,19 @@ test("the shared business scenario has identical governed KPIs, widget values, f
 });
 
 test("hosted browser/PWA and offline desktop acceptance use the same immutable scenario fixture", async () => {
-  const [hostedPwa, desktop, hostedWorkflow, desktopWorkflow] = await Promise.all([
+  const [hostedPwa, desktop, hostedWorkflow, desktopWorkflow, browserMatrix, packageJson] = await Promise.all([
     readFile(new URL("../scripts/test-bi-browser.mjs", import.meta.url), "utf8"),
     readFile(new URL("./desktop-functionality.test.ts", import.meta.url), "utf8"),
     readFile(new URL("../.github/workflows/verify.yml", import.meta.url), "utf8"),
-    readFile(new URL("../.github/workflows/desktop-platform-acceptance.yml", import.meta.url), "utf8")
+    readFile(new URL("../.github/workflows/desktop-platform-acceptance.yml", import.meta.url), "utf8"),
+    readFile(new URL("../scripts/test-browser-matrix.mjs", import.meta.url), "utf8"),
+    readFile(new URL("../package.json", import.meta.url), "utf8")
   ]);
   assert.match(hostedPwa, /crossDeliveryScenario/);
   assert.match(desktop, /crossDeliveryScenario/);
-  assert.match(hostedWorkflow, /scripts\/test-bi-browser\.mjs/);
+  assert.match(hostedWorkflow, /npm run verify:mobile-accessibility/);
+  assert.match(browserMatrix, /chromium.*desktop.*chromium.*tablet.*chromium.*mobile.*firefox.*webkit/s);
+  assert.equal(JSON.parse(packageJson).scripts["verify:mobile-accessibility"], "npm run test:browser-matrix");
   assert.match(desktopWorkflow, /test:desktop-functionality/);
 });
 
