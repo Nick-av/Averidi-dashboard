@@ -178,7 +178,6 @@ test("desktop first-run account setup, local sign-in, session security and works
     await page.getByRole("link", { name: "Set up this computer for offline use" }).waitFor({ state: "detached" });
     await page.getByRole("link", { name: "Recover local account" }).waitFor();
     await page.getByRole("link", { name: "Join a workspace" }).waitFor();
-    await page.getByText("Local password recovery and additional account registration are not available in this desktop build.").waitFor({ state: "detached" });
 
     const invitedEmail = "invited-" + id + "@example.test";
     const invitationResponse = await context.request.post(base + "/api/workspaces/" + workspaceId + "/invitations", {
@@ -222,7 +221,7 @@ test("desktop first-run account setup, local sign-in, session security and works
       data: { name: "Second User", email: "second-" + id + "@example.test", password }
     });
     assert.equal(secondSetup.status(), 409, "only the first local account may be bootstrapped");
-    assert.equal(await db.dashboardUser.count(), 1);
+    assert.equal(await db.dashboardUser.count(), 2, "bootstrap remains one-time while invited local users can register");
 
     const isolated = await browser.newContext({ ignoreHTTPSErrors: false });
     contexts.push(isolated);
