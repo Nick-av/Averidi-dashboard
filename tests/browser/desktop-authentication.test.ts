@@ -179,9 +179,11 @@ test("desktop first-run account setup, local sign-in, session security and works
       headers: { authorization: "Bearer forged" }
     })).status(), 401, "bearer tokens must never authenticate local desktop users");
 
+    const outsiderUserId = randomUUID();
     const outsider = await db.dashboardUser.create({
       data: {
-        externalSubject: "dashboard-local|" + randomUUID(),
+        id: outsiderUserId,
+        externalSubject: "dashboard-local|" + outsiderUserId,
         email: "outsider-" + id + "@example.test",
         emailVerifiedAt: new Date()
       },
