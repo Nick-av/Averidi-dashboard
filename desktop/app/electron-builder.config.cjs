@@ -10,7 +10,7 @@ const version = process.env.AVERIDI_DESKTOP_VERSION || packageJson.version;
 const build = structuredClone(packageJson.build);
 const iconDirectory = path.join(__dirname, "build", "icons");
 
-if (!/^\\d+\\.\\d+\\.\\d+(?:-[0-9A-Za-z.-]+)?(?:\\+[0-9A-Za-z.-]+)?$/.test(version)) {
+if (!/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/.test(version)) {
   throw new Error("AVERIDI_DESKTOP_VERSION must be a valid semantic version.");
 }
 if (releaseBuild && !process.env.AVERIDI_DESKTOP_VERSION) {
