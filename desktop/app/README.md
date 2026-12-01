@@ -100,7 +100,8 @@ The first three infrastructure modules and PostgreSQL binary resource mappings a
 ## Tests and acceptance boundary
 
 - desktop/app/tests/shell.test.mjs covers protocol security, local-only database enforcement, desktop-mode environment, startup order, migration gating and reverse shutdown.
-- desktop/app/tests/local-secrets.test.mjs covers encrypted credential persistence, missing-key recovery protection and failure when OS encryption is unavailable.\n- tests/browser/desktop-authentication.test.ts covers first-owner bootstrap, invited multi-user registration, workspace role assignment, one-time recovery-code consumption and rotation, password reset, session cookies, workspace isolation, bearer rejection, same-origin protection, sign-in and logout.
+- desktop/app/tests/local-secrets.test.mjs covers encrypted credential persistence, missing-key recovery protection and failure when OS encryption is unavailable.
+- tests/browser/desktop-authentication.test.ts covers first-owner bootstrap, invited multi-user registration, workspace role assignment, one-time recovery-code consumption and rotation, password reset, session cookies, workspace isolation, bearer rejection, same-origin protection, sign-in and logout.
 - desktop/poc/local-database/verify.mjs applies the complete existing migration history to a disposable PostgreSQL 18.7 cluster, checks the existing Prisma/schema/SQL features, then verifies graceful shutdown, port release and persistent restart.
 - .github/workflows/local-postgres-poc.yml tests Windows x64, macOS Intel and macOS Apple silicon. .github/workflows/desktop-app-shell.yml tests the shell and secret lifecycle on the same platforms.
 
