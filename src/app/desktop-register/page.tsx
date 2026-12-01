@@ -12,6 +12,7 @@ export default function DesktopRegisterPage() {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [created, setCreated] = useState(false);
+  const [accountExists, setAccountExists] = useState(false);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -44,6 +45,7 @@ export default function DesktopRegisterPage() {
         ACCOUNT_EXISTS: "An account already exists for this email. Sign in, then open the invitation link again.",
         RATE_LIMITED: "Too many attempts. Wait 15 minutes before trying again."
       };
+      setAccountExists(result.error === "ACCOUNT_EXISTS");
       setMessage(messages[result.error ?? ""] ?? "Local account registration is unavailable. Try again.");
     } catch {
       setMessage("The local Dashboard service could not be reached. Try again.");
@@ -71,6 +73,7 @@ export default function DesktopRegisterPage() {
       <button type="submit" disabled={busy}>{busy ? "Creating account…" : "Create account and join workspace"}</button>
     </form>
     {message ? <p role="alert">{message}</p> : null}
+    {accountExists ? <p><Link href={"/login?next=" + encodeURIComponent("/dashboard/app/invitations/accept?token=" + invitationToken)}>Sign in and accept this invitation</Link></p> : null}
     <p><Link href="/login">Already have an account? Sign in</Link></p>
   </section></main>;
 }
