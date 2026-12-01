@@ -31,17 +31,19 @@ export async function resolveLocalPostgresBinaries({ binaryDirectory, backupBina
     throw new Error("DESKTOP_DATABASE_INVALID_BINARY_DIRECTORY");
   }
   const extension = process.platform === "win32" ? ".exe" : "";
-  const backupDirectory = backupBinaryDirectory ?? directory;
-  if (typeof backupDirectory !== "string" || !path.isAbsolute(backupDirectory)) {
+  if (backupBinaryDirectory !== undefined &&
+      (typeof backupBinaryDirectory !== "string" || !path.isAbsolute(backupBinaryDirectory))) {
     throw new Error("DESKTOP_DATABASE_INVALID_BACKUP_BINARY_DIRECTORY");
   }
   const result = Object.freeze({
     initdb: path.join(directory, "initdb" + extension),
     pg_ctl: path.join(directory, "pg_ctl" + extension),
     postgres: path.join(directory, "postgres" + extension),
-    pg_dump: path.join(backupDirectory, "pg_dump" + extension),
-    pg_restore: path.join(backupDirectory, "pg_restore" + extension),
-    psql: path.join(backupDirectory, "psql" + extension)
+    ...(backupBinaryDirectory ? {
+      pg_dump: path.join(backupBinaryDirectory, "pg_dump" + extension),
+      pg_restore: path.join(backupBinaryDirectory, "pg_restore" + extension),
+      psql: path.join(backupBinaryDirectory, "psql" + extension)
+    } : {})
   });
   for (const [name, executable] of Object.entries(result)) {
     const info = await lstat(executable).catch(() => null);
@@ -49,7 +51,7 @@ export async function resolveLocalPostgresBinaries({ binaryDirectory, backupBina
       throw new Error("DESKTOP_DATABASE_POSTGRES_BINARY_MISSING_" + name.toUpperCase());
     }
     const resolved = await realpath(executable);
-    const allowedDirectory = ["initdb", "pg_ctl", "postgres"].includes(name) ? directory : backupDirectory;
+    const allowedDirectory = ["initdb", "pg_ctl", "postgres"].includes(name) ? directory : backupBinaryDirectory;
     if (!resolved.startsWith(path.resolve(allowedDirectory) + path.sep)) {
       throw new Error("DESKTOP_DATABASE_POSTGRES_BINARY_OUTSIDE_DIRECTORY");
     }
