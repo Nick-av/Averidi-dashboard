@@ -18,7 +18,7 @@ const sizes=[1_000,10_000,50_000] as const;
 async function retain(name:string,payload:unknown){
  const folder=process.env.DASHBOARD_PERFORMANCE_REPORT_DIR||path.join(process.cwd(),'.local','performance','reports');
  await mkdir(folder,{recursive:true,mode:0o700});
- await writeFile(path.join(folder,name),JSON.stringify(payload,null,2)+'\\n',{mode:0o600});
+ await writeFile(path.join(folder,name),JSON.stringify(payload,null,2)+'\n',{mode:0o600});
 }
 function csvFor(rows:number){
  const lines=['id,amount,cost,day,channel'];
