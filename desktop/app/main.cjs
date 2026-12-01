@@ -64,7 +64,7 @@ async function startRuntime() {
 }
 
 async function backupDesktopData() {
-  let keyFile;
+  let keyFile, keyFileCreated = false;
   try {
     const selected = await dialog.showOpenDialog(mainWindow, {
       title: 'Choose a location for the Averidi backup',
@@ -86,10 +86,8 @@ async function backupDesktopData() {
     }
     const key = randomBytes(32);
     const handle = await open(keyFile, 'wx', 0o600);
-    try { await handle.writeFile(key.toString('base64url') + '\n', 'utf8'); await handle.sync(); }
+    try { await handle.writeFile(key.toString('base64url') + '\n', 'utf8'); await handle.sync(); keyFileCreated = true; }
     finally { await handle.close(); }
-    await mkdir(destination, { recursive: false, mode: 0o700 });
-    await rm(destination, { recursive: true, force: true });
     const result = await runtime.createBackup(destination, key);
     await dialog.showMessageBox(mainWindow, {
       type: 'info',
@@ -99,7 +97,7 @@ async function backupDesktopData() {
         '\nStorage size: ' + result.storageBytes + ' bytes\n\nKeep the separate recovery-key file in a secure place. It is required to restore this backup on this or another computer.'
     });
   } catch (error) {
-    if (keyFile) await rm(keyFile, { force: true }).catch(() => {});
+    if (keyFileCreated) await rm(keyFile, { force: true }).catch(() => {});
     dialog.showErrorBox('Backup failed', error?.message || 'Averidi could not complete the backup. Your existing Dashboard data has not been intentionally removed.');
   }
 }
