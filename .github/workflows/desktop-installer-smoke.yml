@@ -41,7 +41,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: desktop-installer-smoke-${{ github.ref }}-${{ matrix.os }}
+  group: desktop-installer-smoke-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
