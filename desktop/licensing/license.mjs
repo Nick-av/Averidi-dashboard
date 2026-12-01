@@ -1,5 +1,6 @@
 import { sign, verify, randomUUID } from "node:crypto";
 import { open, lstat, readFile, rename, rm, mkdir } from "node:fs/promises";
+import { lstatSync, readFileSync } from "node:fs";
 import path from "node:path";
 
 const PREFIX = "AVDL1";
@@ -108,6 +109,15 @@ export function evaluateDesktopLicense(token, {
     return { status: "EXPIRED", license: summary };
   }
   return { status: "ACTIVE", license: summary };
+}
+
+export function readDesktopLicenseSync(filePath) {
+  if (typeof filePath !== "string" || !path.isAbsolute(filePath)) throw new Error("DESKTOP_LICENSE_PATH_INVALID");
+  let info;
+  try { info = lstatSync(filePath); }
+  catch (error) { if (error.code === "ENOENT") return null; throw error; }
+  if (!info.isFile() || info.isSymbolicLink() || info.size > MAX_LICENSE_BYTES) throw new Error("DESKTOP_LICENSE_FILE_INVALID");
+  return readFileSync(filePath, "utf8").trim();
 }
 
 export async function readDesktopLicense(filePath) {
