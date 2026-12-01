@@ -25,10 +25,13 @@ test("creates and reloads OS-encrypted database and session credentials", async 
   try {
     const safeStorage = fakeSafeStorage();
     const first = await loadOrCreateDesktopSecrets({ dataRoot, databaseDirectory, safeStorage });
+    assert.match(first.databaseAdminPassword, /^[A-Za-z0-9_-]{48,}$/);
     assert.match(first.databasePassword, /^[A-Za-z0-9_-]{48,}$/);
+    assert.notEqual(first.databaseAdminPassword, first.databasePassword);
     assert.ok(first.sessionSecret.length >= 48);
     const stored = await readFile(path.join(dataRoot, "desktop-secrets.bin"));
-    assert.equal(stored.subarray(0, 4).toString("ascii"), "AVD1");
+    assert.equal(stored.subarray(0, 4).toString("ascii"), "AVD2");
+    assert.equal(stored.includes(Buffer.from(first.databaseAdminPassword)), false);
     assert.equal(stored.includes(Buffer.from(first.databasePassword)), false);
     assert.equal(stored.includes(Buffer.from(first.sessionSecret)), false);
     const second = await loadOrCreateDesktopSecrets({ dataRoot, databaseDirectory, safeStorage });
@@ -38,6 +41,26 @@ test("creates and reloads OS-encrypted database and session credentials", async 
   }
 });
 
+test("migrates the previous encrypted credential format to separate database roles", async () => {
+  const root = await mkdtemp(path.join(tmpdir(), "averidi-desktop-secrets-"));
+  const dataRoot = path.join(root, "data");
+  const databaseDirectory = path.join(dataRoot, "database");
+  await mkdir(databaseDirectory, { recursive: true });
+  const safeStorage = fakeSafeStorage();
+  const previous = { databasePassword: "p".repeat(48), sessionSecret: "s".repeat(48) };
+  const encrypted = Buffer.concat([Buffer.from("AVD1"), safeStorage.encryptString(JSON.stringify(previous))]);
+  await writeFile(path.join(dataRoot, "desktop-secrets.bin"), encrypted, { mode: 0o600 });
+  try {
+    const migrated = await loadOrCreateDesktopSecrets({ dataRoot, databaseDirectory, safeStorage });
+    assert.equal(migrated.databaseAdminPassword, previous.databasePassword);
+    assert.notEqual(migrated.databasePassword, previous.databasePassword);
+    assert.equal(migrated.sessionSecret, previous.sessionSecret);
+    const saved = await readFile(path.join(dataRoot, "desktop-secrets.bin"));
+    assert.equal(saved.subarray(0, 4).toString("ascii"), "AVD2");
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
 test("does not silently replace missing credentials for an existing PostgreSQL cluster", async () => {
   const root = await mkdtemp(path.join(tmpdir(), "averidi-desktop-secrets-"));
   const dataRoot = path.join(root, "data");
