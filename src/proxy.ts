@@ -3,6 +3,7 @@ import {checkDashboardRequestRate} from "./server/rate-limit";
 import {DASHBOARD_SESSION_COOKIE} from "./server/session-cookie";
 import {dashboardSameOrigin} from "./server/request-origin";
 import { dashboardReleaseConfig, isDashboardWorkspaceReleased } from "./server/release-gate";
+import { desktopLicenseStatus } from "./server/desktop-license";
 
 /** Gate at the HTTP boundary, not merely by hiding UI controls. */
 function releaseResponse(request:NextRequest) {
@@ -36,6 +37,26 @@ function releaseResponse(request:NextRequest) {
   // Allow authentication in BETA without releasing any additional workspace.
   if(config.mode!=="OFF" && ["/api/auth/signup","/api/auth/password-login","/api/auth/verify","/api/auth/resend-verification","/api/auth/password-reset"].includes(pathname) && request.method==="POST")return NextResponse.next();
   if(config.mode==="OFF")return NextResponse.json({error:"DASHBOARD_NOT_RELEASED"},{status:503});
+  if(process.env.DASHBOARD_DESKTOP_MODE==="true") {
+    const localAccessPaths = new Set([
+      "/desktop-license", "/api/auth/desktop-license",
+      "/desktop-setup", "/api/auth/desktop-setup",
+      "/desktop-register", "/api/auth/desktop-register",
+      "/desktop-recovery", "/api/auth/desktop-recovery",
+      "/login", "/api/auth/login", "/api/auth/refresh", "/api/auth/me",
+      "/api/auth/logout", "/api/auth/logout-all", "/signed-out"
+    ]);
+    if(!localAccessPaths.has(pathname)) {
+      const licence = desktopLicenseStatus();
+      if(licence.status!=="ACTIVE"&&licence.status!=="OFFLINE_GRACE") {
+        return NextResponse.json({
+          error:"DESKTOP_LICENSE_REQUIRED",
+          status:licence.status,
+          activationPath:"/dashboard/app/desktop-license"
+        },{status:402,headers:{"Cache-Control":"no-store"}});
+      }
+    }
+  }
   // The desktop-only first-run account bootstrap is local to the installed app.
   // The route independently enforces the desktop flag and same-origin boundary.
   if(process.env.DASHBOARD_DESKTOP_MODE==="true" &&
@@ -80,4 +101,4 @@ export async function proxy(request:NextRequest) {
 function safeDecode(value:string):string {
   try {return decodeURIComponent(value);} catch{return "";}
 }
-export const config={matcher:["/","/demo","/studio/:path*","/organizations/:path*","/settings/:path*","/activity","/account-erasure","/desktop-setup/:path*","/workspaces/:path*","/api/:path*"]};
+export const config={matcher:["/","/demo","/studio/:path*","/organizations/:path*","/settings/:path*","/activity","/account-erasure","/desktop-setup/:path*","/desktop-license/:path*","/desktop-register/:path*","/desktop-recovery/:path*","/login","/signed-out","/workspaces/:path*","/api/:path*"]};
