@@ -91,6 +91,8 @@
     "test:bi-workflow": "node --import tsx --test tests/bi-workflow.test.ts",
     "verify:bi": "npm run db:validate && npm run db:deploy && npm run db:generate && npm run test:analysis-engine && npm run test:bi-workflow && npm run typecheck && npm run build && npm run test:bi-browser",
     "test:bi-browser": "node --import tsx scripts/test-bi-browser.mjs",
+    "test:browser-matrix": "node scripts/test-browser-matrix.mjs",
+    "verify:mobile-accessibility": "npm run test:browser-matrix",
     "test:worker-handlers": "node --import tsx --test tests/worker-handlers.test.ts",
     "test:worker-processes": "node --import tsx --test tests/worker-process-isolation.test.ts",
     "verify:worker": "npm run db:validate && npm run db:deploy && npm run db:generate && npm run test:worker-handlers && npm run test:worker-processes && npm run test:worker-lifecycle && npm run test:worker-database && npm run typecheck",
