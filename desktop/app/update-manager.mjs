@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { validateUpdateFeedUrl } from "./update-feed.cjs";
 
 const INITIAL_STATE = Object.freeze({ status: "idle", version: null, percent: 0, message: "Updates have not been checked." });
@@ -6,10 +8,10 @@ function safeErrorMessage(error) {
   return typeof error?.message === "string" ? error.message.slice(0, 500) : "DESKTOP_UPDATE_FAILED";
 }
 
-export function hasSecureUpdateFeed(resourcesPath, readFile = path => require("node:fs").readFileSync(path, "utf8")) {
+export function hasSecureUpdateFeed(resourcesPath, readFile = filePath => readFileSync(filePath, "utf8")) {
   if (typeof resourcesPath !== "string" || !resourcesPath) return false;
   try {
-    const content = readFile(require("node:path").join(resourcesPath, "app-update.yml"));
+    const content = readFile(path.join(resourcesPath, "app-update.yml"));
     if (!/^provider:\s*generic\s*$/m.test(content)) return false;
     const match = content.match(/^url:\s*["']?([^"'\r\n]+)["']?\s*$/m);
     if (!match) return false;
