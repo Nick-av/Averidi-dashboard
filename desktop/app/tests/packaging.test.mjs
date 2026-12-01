@@ -61,7 +61,7 @@ test("desktop release staging bundles the built Dashboard, local services and ma
     }
     await writeFile(executable, "node-runtime");
     const result = await prepareDesktopReleaseResources({
-      root, output, executable, platform: "win32", arch: "x64", nodeVersion: "v22.22.0"
+      root, output, executable, platform: "win32", arch: "x64", nodeVersion: "22.22.0"
     });
     assert.equal(result.platform, "win32");
     assert.equal(result.architecture, "x64");
@@ -81,7 +81,7 @@ test("desktop release staging bundles the built Dashboard, local services and ma
 
 test("desktop release staging rejects unsupported platforms and missing production builds", async () => {
   await assert.rejects(
-    () => prepareDesktopReleaseResources({ platform: "linux", arch: "x64", nodeVersion: "v22.22.0" }),
+    () => prepareDesktopReleaseResources({ platform: "linux", arch: "x64", nodeVersion: "22.22.0" }),
     /DESKTOP_PACKAGE_UNSUPPORTED_PLATFORM/
   );
   const root = await mkdtemp(path.join(os.tmpdir(), "averidi-release-incomplete-"));
@@ -89,7 +89,7 @@ test("desktop release staging rejects unsupported platforms and missing producti
     await assert.rejects(
       () => prepareDesktopReleaseResources({
         root, output: path.join(root, "out"), executable: process.execPath,
-        platform: "darwin", arch: "arm64", nodeVersion: "v22.22.0"
+        platform: "darwin", arch: "arm64", nodeVersion: "22.22.0"
       }),
       /DESKTOP_PACKAGE_NEXT_BUILD_MISSING/
     );
