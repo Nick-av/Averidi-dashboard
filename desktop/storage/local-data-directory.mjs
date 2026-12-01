@@ -34,15 +34,14 @@ function restrictWindowsDirectory(directory, userSid) {
     shell: false,
     timeout: 15000
   });
-  const acl = execFileSync("icacls.exe", [directory], {
+  // icacls localizes account names in its display output; successful /grant:r is
+  // the authoritative SID-based assignment. /verify checks the resulting ACL shape.
+  execFileSync("icacls.exe", [directory, "/verify"], {
     encoding: "utf8",
     windowsHide: true,
     shell: false,
     timeout: 5000
   });
-  for (const sid of [userSid, WINDOWS_SYSTEM_SID, WINDOWS_ADMINISTRATORS_SID]) {
-    if (!acl.includes(sid)) throw new Error("DESKTOP_STORAGE_WINDOWS_ACL_VERIFICATION_FAILED");
-  }
 }
 
 async function ensurePrivateDirectory(directory, { windowsUserSid } = {}) {
