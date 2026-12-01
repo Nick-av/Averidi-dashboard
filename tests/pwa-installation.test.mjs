@@ -31,7 +31,7 @@ test("Safari desktop and iOS receive platform-specific manual instructions", () 
 
 test("installed mode suppresses the installation suggestion", () => {
   assert.match(component, /display-mode: standalone/);
-  assert.match(component, /navigator\.standalone/);
+  assert.match(component, /\(navigator as Navigator & \{ standalone\?: boolean \}\)\.standalone === true/);
   assert.match(component, /if \(!platform \|\| installed \|\| dismissed\) return null/);
 });
 
