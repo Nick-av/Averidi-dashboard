@@ -23,7 +23,7 @@ async function fixture(t) {
   await mkdir(backupRoot, { mode: 0o700 });
   await mkdir(path.join(storageRoot, "uploads", "workspace-1"), { recursive: true, mode: 0o700 });
   await writeFile(path.join(storageRoot, "uploads", "workspace-1", "source.bin"), Buffer.from("customer-upload"), { mode: 0o600 });
-  return { root, storageRoot, backupRoot, key: createDesktopBackupKey() };
+  return { root, directories, storageRoot, backupRoot, key: createDesktopBackupKey() };
 }
 async function makeBackup(values) {
   const destination = path.join(values.backupRoot, "Averidi-Backup-Test");
@@ -33,7 +33,7 @@ async function makeBackup(values) {
     await writeFile(file, Buffer.from("postgres-custom-format-fixture"), { mode: 0o600 });
   };
   const result = await createDesktopBackup({
-    destination, storageRoot: values.storageRoot, databaseUrl: appUrl,
+    destination, storageRoot: values.storageRoot, temporaryRoot: values.directories.dataRoot, databaseUrl: appUrl,
     pgDump: "/postgres/pg_dump", key: values.key, runCommand,
     now: new Date("2026-12-01T00:00:00.000Z")
   });
