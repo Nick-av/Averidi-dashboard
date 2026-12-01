@@ -23,8 +23,11 @@
     "files": [
       "main.cjs",
       "orchestrator.mjs",
-      "protocol-proxy.cjs",
-      "package.json"
+      "protocol-proxy.mjs",
+      "package.json",
+      "../runtime/**/*",
+      "../storage/**/*",
+      "../../src/server/windows-storage-acl.*"
     ],
     "win": {
       "target": [
