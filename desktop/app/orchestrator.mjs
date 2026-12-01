@@ -1,4 +1,5 @@
 import path from "node:path";
+import { mkdir } from "node:fs/promises";
 import { pathToFileURL } from "node:url";
 import { loadOrCreateDesktopSecrets } from "./local-secrets.mjs";
 
@@ -87,9 +88,14 @@ export async function startDesktopApplication({
   });
   if (!secrets || typeof secrets.databaseAdminPassword !== "string" ||
       typeof secrets.databasePassword !== "string" ||
-      typeof secrets.sessionSecret !== "string" || secrets.sessionSecret.length < 48) {
+      typeof secrets.sessionSecret !== "string" || secrets.sessionSecret.length < 48 ||
+      typeof secrets.installationId !== "string") {
     throw new Error("DESKTOP_SHELL_LOCAL_SECRETS_INVALID");
   }
+
+  const licenseDirectory = path.join(directories.dataRoot, "licensing");
+  await mkdir(licenseDirectory, { recursive: true, mode: 0o700 });
+  const licensePath = path.join(licenseDirectory, "activation.lic");
 
   let database;
   let worker;
@@ -127,6 +133,9 @@ export async function startDesktopApplication({
       DASHBOARD_STORAGE_ROOT: directories.storageRoot,
       DASHBOARD_WORKER_ENABLED: "true",
       DASHBOARD_DESKTOP_MODE: "true",
+      DASHBOARD_DESKTOP_INSTALLATION_ID: secrets.installationId,
+      DASHBOARD_DESKTOP_LICENSE_PATH: licensePath,
+      AVERIDI_DESKTOP_LICENSE_PUBLIC_KEY: process.env.AVERIDI_DESKTOP_LICENSE_PUBLIC_KEY ?? "",
       DASHBOARD_PUBLIC_ORIGIN: publicOrigin,
       DASHBOARD_RELEASE_MODE: releaseMode
     };
