@@ -34,11 +34,11 @@ try{
   if(limits&&!checked)throw Error('PERFORMANCE_INVALID_ROW_BUDGET');
   const rssBytes=process.memoryUsage().rss;
   const passed=checked?(generated.elapsedMs<=limits.generateMs&&elapsedMs<=limits.readMs&&rssBytes<=limits.maxRssBytes):null;
-  const result={rows:count,seed:generated.seed,bytes:generated.bytes,sha256:generated.sha256,generateMs:generated.elapsedMs,readMs:elapsedMs,rssBytes,first,last,budget:checked?'EVALUATED':'UNSET',budgetPassed:passed,engineExecution:'NOT_BENCHMARKED_EXISTING_50000_ROW_CAP'};
+  const result={rows:count,seed:generated.seed,bytes:generated.bytes,sha256:generated.sha256,generateMs:generated.elapsedMs,readMs:elapsedMs,rssBytes,first,last,budget:checked?'EVALUATED':'UNSET',budgetPassed:passed,benchmarkScope:'SYNTHETIC_CSV_GENERATION_AND_STREAM_READ_ONLY'};
   summary.cases.push(result);await record();console.log(JSON.stringify(result));
   if(!keep)await rm(file,{force:true});
   if(checked&&!passed)throw Error('PERFORMANCE_BUDGET_EXCEEDED:'+count);
  }
  summary.status='PASSED_GENERATOR_AND_STREAM_READ';summary.finishedAt=new Date().toISOString();await record();
- console.log('Seeded generator and stream-read checks passed; engine performance is NOT verified. Baseline evidence: '+path.join(output,'summary.json'));
+ console.log('Seeded CSV generation and stream-read checks passed. Dashboard engine measurements are retained separately by tests/performance-runtime.test.ts. File-I/O evidence: '+path.join(output,'summary.json'));
 }catch(error){summary.status='FAILED';summary.error=error instanceof Error?error.message:String(error);summary.finishedAt=new Date().toISOString();await record();console.error(summary.error);process.exitCode=1;}
