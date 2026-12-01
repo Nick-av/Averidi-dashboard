@@ -1,0 +1,48 @@
+name: Desktop application shell
+
+on:
+  push:
+    branches: [app-creation]
+    paths:
+      - "desktop/app/**"
+      - "desktop/runtime/**"
+      - "desktop/storage/**"
+      - "src/server/windows-storage-acl.*"
+      - ".github/workflows/desktop-app-shell.yml"
+  pull_request:
+    branches: [app-creation]
+    paths:
+      - "desktop/app/**"
+      - "desktop/runtime/**"
+      - "desktop/storage/**"
+      - "src/server/windows-storage-acl.*"
+      - ".github/workflows/desktop-app-shell.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: desktop-app-shell-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  shell:
+    name: Desktop shell tests (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest, macos-15-intel]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        working-directory: desktop/app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install isolated Electron shell dependencies
+        run: npm install --no-audit --no-fund
+      - name: Test desktop startup orchestration and secure protocol bridge
+        run: npm test
