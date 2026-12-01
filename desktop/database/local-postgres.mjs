@@ -34,7 +34,10 @@ export async function resolveLocalPostgresBinaries({ binaryDirectory } = {}) {
   const result = Object.freeze({
     initdb: path.join(directory, "initdb" + extension),
     pg_ctl: path.join(directory, "pg_ctl" + extension),
-    postgres: path.join(directory, "postgres" + extension)
+    postgres: path.join(directory, "postgres" + extension),
+    pg_dump: path.join(directory, "pg_dump" + extension),
+    pg_restore: path.join(directory, "pg_restore" + extension),
+    psql: path.join(directory, "psql" + extension)
   });
   for (const [name, executable] of Object.entries(result)) {
     const info = await lstat(executable).catch(() => null);
