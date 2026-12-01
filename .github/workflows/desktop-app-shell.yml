@@ -5,6 +5,12 @@ on:
     branches: [app-creation]
     paths:
       - "desktop/app/**"
+      - "desktop/licensing/**"
+      - "src/proxy.ts"
+      - "src/server/desktop-license.ts"
+      - "src/app/api/auth/desktop-license/**"
+      - "src/app/desktop-license/**"
+      - "src/components/auth/DesktopLicense.tsx"
       - "desktop/runtime/**"
       - "desktop/database/**"
       - "desktop/storage/**"
@@ -47,6 +53,6 @@ jobs:
       - name: Install pinned platform PostgreSQL binaries
         run: npm install --omit=dev --no-package-lock --no-audit --no-fund
       - name: Check desktop shell and database module syntax
-        run: node --check main.cjs && node --check orchestrator.mjs && node --check protocol-proxy.mjs && node --check ../database/local-postgres.mjs
+        run: node --check main.cjs && node --check orchestrator.mjs && node --check protocol-proxy.mjs && node --check ../database/local-postgres.mjs && node --check ../licensing/license.mjs && node --check ../licensing/issue-license.mjs
       - name: Test desktop startup orchestration and secure protocol bridge
         run: npm test
