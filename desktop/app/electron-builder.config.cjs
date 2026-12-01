@@ -76,7 +76,6 @@ if (process.platform === "win32") {
     throw new Error("WIN_CSC_LINK and WIN_CSC_KEY_PASSWORD are required for signed Windows installers.");
   }
   if (releaseBuild) build.forceCodeSigning = true;
-  else build.win.sign = false;
 }
 if (process.platform === "darwin") {
   if (releaseBuild && (!process.env.CSC_LINK || !process.env.CSC_KEY_PASSWORD ||
