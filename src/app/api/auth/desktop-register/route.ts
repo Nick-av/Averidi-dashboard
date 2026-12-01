@@ -112,6 +112,7 @@ export async function POST(request: Request) {
       ok: true,
       userId: user.user.id,
       workspaceId: user.workspaceId,
+      recoveryCode,
       redirect: "/dashboard/app/workspaces/" + encodeURIComponent(user.workspaceId) + "/overview"
     }, { status: 201, headers });
     response.cookies.set(DASHBOARD_SESSION_COOKIE, session, dashboardSessionCookieOptions());
