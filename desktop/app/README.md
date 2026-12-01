@@ -68,6 +68,7 @@ The desktop app uses the signed licence implementation in `desktop/licensing/lic
 - The verifier uses Ed25519. The private signing key is never present in the desktop app or repository; only the public verification key is bundled with the installer.
 - A signed `offlineUntil` claim controls any grace period after the licence expiry. No fixed online check-in interval, device count or grace duration is hard-coded. A perpetual licence has null expiry and no check-in deadline.
 - A valid licence works without internet access. Invalid, mismatched, not-yet-valid and expired licences are rejected at the application HTTP boundary.
+- Before a paid licence is activated, the existing one-calendar-month account trial is honoured using the same account-created timestamp and trial evaluator as the hosted application. Trial expiry is not reset by creating another local workspace.
 
 For release preparation, generate and protect an Ed25519 private key outside source control, then set `AVERIDI_DESKTOP_LICENSE_PUBLIC_KEY` in the release environment. Run `node desktop/licensing/prepare-public-key.mjs` before packaging so the public key is embedded in the installer. Issue customer licences only on the controlled signing machine using `desktop/licensing/issue-license.mjs`. See [desktop/licensing/README.md](../licensing/README.md) for the payload and key-management procedure.
 
