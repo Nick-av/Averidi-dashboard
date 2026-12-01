@@ -13,7 +13,8 @@ test("desktop package contains the pinned PostgreSQL tools for this platform", a
         : null;
   assert.ok(packageDirectory, "This target must be in the supported desktop platform matrix.");
   const binaryDirectory = path.resolve(import.meta.dirname, "../node_modules/@embedded-postgres", packageDirectory, "native", "bin");
-  const binaries = await resolveLocalPostgresBinaries({ binaryDirectory });
+  const backupBinaryDirectory = path.resolve(import.meta.dirname, "../../backup/tools", packageDirectory, "bin");
+  const binaries = await resolveLocalPostgresBinaries({ binaryDirectory, backupBinaryDirectory });
   for (const executable of Object.values(binaries)) {
     assert.ok(path.isAbsolute(executable));
   }
