@@ -114,3 +114,24 @@ test("rejects a non-local database URL and a non-empty backup destination", asyn
   }), /DESKTOP_BACKUP_DESTINATION_NOT_EMPTY/);
   assert.equal(await readFile(path.join(destination, "keep.txt"), "utf8"), "keep");
 });
+
+test("restores the previous database and storage if the database switch fails", async t => {
+  const values = await fixture(t);
+  const { destination } = await makeBackup(values);
+  await writeFile(path.join(values.storageRoot, "uploads", "workspace-1", "source.bin"), "keep-current-data");
+  let psqlCalls = 0;
+  const runCommand = async executable => {
+    if (executable === "/postgres/psql") {
+      psqlCalls += 1;
+      if (psqlCalls === 3) throw new Error("simulated database rename failure");
+    }
+  };
+  await assert.rejects(() => restoreDesktopBackup({
+    directory: destination, storageRoot: values.storageRoot, databaseUrl: appUrl,
+    databaseAdminUrl: adminUrl, pgRestore: "/postgres/pg_restore", psql: "/postgres/psql",
+    key: values.key, runCommand
+  }), /simulated database rename failure/);
+  assert.equal(await readFile(path.join(values.storageRoot, "uploads", "workspace-1", "source.bin"), "utf8"), "keep-current-data");
+  assert.equal(psqlCalls, 5);
+  assert.equal((await readdir(path.dirname(values.storageRoot))).some(name => name.startsWith("storage.previous-")), false);
+});
