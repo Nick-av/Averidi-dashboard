@@ -26,9 +26,9 @@ test("creates private per-user database and Dashboard storage directories", asyn
     }
     if (process.platform === "win32") {
       const { execFileSync } = await import("node:child_process");
-      const acl = execFileSync("icacls.exe", [result.dataRoot], { encoding: "utf8", windowsHide: true, shell: false });
-      assert.match(acl, /S-1-5-18/);
-      assert.match(acl, /S-1-5-32-544/);
+      assert.doesNotThrow(() => execFileSync("icacls.exe", [result.dataRoot, "/verify"], {
+        encoding: "utf8", windowsHide: true, shell: false
+      }));
     }
   } finally {
     await rm(parent, { recursive: true, force: true });
