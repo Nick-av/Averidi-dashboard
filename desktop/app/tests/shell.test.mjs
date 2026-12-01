@@ -48,7 +48,8 @@ function commonOptions(overrides = {}) {
     loadSecrets: async () => ({
       databaseAdminPassword: "a".repeat(48),
       databasePassword: "d".repeat(48),
-      sessionSecret: "s".repeat(48)
+      sessionSecret: "s".repeat(48),
+      installationId: "d10d7a6e-8baf-4c4e-9c7f-6a4b9a5d0a21"
     }),
     runMigrations: async () => {},
     allocatePort: async () => ++port,
@@ -157,6 +158,8 @@ test("desktop startup initializes local data and database, migrates, then starts
   modules.startDashboardWorker = async ({ env }) => {
     assert.equal(env.DASHBOARD_WORKER_ENABLED, "true");
     assert.equal(env.DASHBOARD_DESKTOP_MODE, "true");
+    assert.equal(env.DASHBOARD_DESKTOP_INSTALLATION_ID, "d10d7a6e-8baf-4c4e-9c7f-6a4b9a5d0a21");
+    assert.equal(env.DASHBOARD_DESKTOP_LICENSE_PATH, path.join(directories.dataRoot, "licensing", "activation.lic"));
     assert.equal(env.DASHBOARD_STORAGE_BACKEND, "local");
     assert.equal(env.DASHBOARD_DATABASE_URL, databaseUrl);
     events.push("worker");
