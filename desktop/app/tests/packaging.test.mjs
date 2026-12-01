@@ -86,6 +86,7 @@ test("desktop release staging rejects unsupported platforms and missing producti
   );
   const root = await mkdtemp(path.join(os.tmpdir(), "averidi-release-incomplete-"));
   try {
+    await writeFile(path.join(root, "package.json"), JSON.stringify({ version: "0.1.0" }));
     await assert.rejects(
       () => prepareDesktopReleaseResources({
         root, output: path.join(root, "out"), executable: process.execPath,
