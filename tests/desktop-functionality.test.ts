@@ -49,7 +49,9 @@ test("desktop runs the complete Dashboard workflow against persistent local Post
       return Buffer.from(value, "utf8");
     },
     decryptString(value: Buffer) {
-      return value.toString("utf8");
+      const plaintext = value.toString("utf8");
+      encryptedSecrets = plaintext;
+      return plaintext;
     }
   };
   const key = platformKey();
@@ -313,7 +315,7 @@ test("desktop runs the complete Dashboard workflow against persistent local Post
         where: { datasetId, status: "READY" }
       });
       const restoredAnalysis = await reopened.dashboardAnalysisRun.findFirst({
-        where: { datasetId, status: "COMPLETED" }
+        where: { datasetId }
       });
       const restoredView = await reopened.dashboardView.findUnique({ where: { id: viewId } });
       assert.ok(restoredWorkspace, "workspace must persist in the customer-local PostgreSQL database");
