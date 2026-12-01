@@ -85,7 +85,8 @@ export async function startDesktopApplication({
     databaseDirectory: directories.databaseRoot,
     safeStorage
   });
-  if (!secrets || typeof secrets.databasePassword !== "string" ||
+  if (!secrets || typeof secrets.databaseAdminPassword !== "string" ||
+      typeof secrets.databasePassword !== "string" ||
       typeof secrets.sessionSecret !== "string" || secrets.sessionSecret.length < 48) {
     throw new Error("DESKTOP_SHELL_LOCAL_SECRETS_INVALID");
   }
@@ -103,6 +104,7 @@ export async function startDesktopApplication({
     database = await startLocalDatabase({
       databaseDirectory: directories.databaseRoot,
       logDirectory: path.join(directories.dataRoot, "logs"),
+      databaseAdminPassword: secrets.databaseAdminPassword,
       databasePassword: secrets.databasePassword,
       applicationRoot,
       binaryDirectory
