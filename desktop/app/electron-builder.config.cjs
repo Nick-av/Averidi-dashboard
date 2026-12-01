@@ -10,7 +10,9 @@ const build = structuredClone(packageJson.build);
 if (releaseBuild && !configuredUrl) {
   throw new Error("AVERIDI_DESKTOP_UPDATE_URL is required for a signed desktop release.");
 }
-if (configuredUrl && !releaseBuild) {\n  throw new Error("AVERIDI_DESKTOP_RELEASE_BUILD=true is required when configuring a customer update feed.");\n}
+if (configuredUrl && !releaseBuild) {
+  throw new Error("AVERIDI_DESKTOP_RELEASE_BUILD=true is required when configuring a customer update feed.");
+}
 if (configuredUrl) {
   build.publish = [{
     provider: "generic",
