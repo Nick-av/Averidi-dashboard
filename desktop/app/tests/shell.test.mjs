@@ -46,6 +46,7 @@ function commonOptions(overrides = {}) {
     releaseMode: "GENERAL",
     runtimeModules: createRuntimeModules(),
     loadSecrets: async () => ({
+      databaseAdminPassword: "a".repeat(48),
       databasePassword: "d".repeat(48),
       sessionSecret: "s".repeat(48)
     }),
@@ -128,6 +129,7 @@ test("desktop startup initializes local data and database, migrates, then starts
   modules.startLocalPostgres = async options => {
     assert.equal(options.databaseDirectory, directories.databaseRoot);
     assert.equal(options.logDirectory, path.join(directories.dataRoot, "logs"));
+    assert.equal(options.databaseAdminPassword, "a".repeat(48));
     assert.equal(options.databasePassword, "d".repeat(48));
     events.push("database");
     return { databaseUrl, port: 54321, stop: async () => events.push("stop-database") };
