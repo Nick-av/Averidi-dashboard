@@ -272,7 +272,7 @@ export async function restoreDesktopBackup({ directory, storageRoot, databaseUrl
     await runCommand(psql, ["--no-psqlrc", "--set", "ON_ERROR_STOP=1", "--dbname", admin.toString(),
       "--command", 'ALTER DATABASE "' + databaseName + '" RENAME TO "' + previousName + '"'], { env: adminEnv });
     oldDatabaseRenamed = true;
-    await run(psql, ["--no-psqlrc", "--set", "ON_ERROR_STOP=1", "--dbname", admin.toString(),
+    await runCommand(psql, ["--no-psqlrc", "--set", "ON_ERROR_STOP=1", "--dbname", admin.toString(),
       "--command", 'ALTER DATABASE "' + restoreName + '" RENAME TO "' + databaseName + '"'], { env: adminEnv });
     newDatabaseRenamed = true; createdDatabase = false;
     // Retain the previous database and storage as rollback material; never delete customer data automatically.
