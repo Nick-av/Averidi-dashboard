@@ -151,13 +151,13 @@ export async function startDesktopApplication({
       ports: Object.freeze({ workerHealthPort, webPort }),
       async stop() {
         if (stopped) return;
-        stopped = true;
         const errors = [];
         for (const service of [server, worker, database]) {
           try { await service?.stop(); }
           catch { errors.push("DESKTOP_SHELL_SERVICE_STOP_FAILED"); }
         }
         if (errors.length) throw new Error(errors[0]);
+        stopped = true;
       }
     });
   } catch (error) {
