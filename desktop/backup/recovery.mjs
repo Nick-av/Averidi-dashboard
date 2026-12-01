@@ -1,33 +1,25 @@
 import { createCipheriv, createDecipheriv, createHash, hkdfSync, randomBytes, randomUUID } from "node:crypto";
 import { spawn } from "node:child_process";
-import { constants } from "node:fs";
-import { chmod, lstat, mkdir, open, readdir, readFile, realpath, rename, rm, stat } from "node:fs/promises";
+import { constants, createReadStream, createWriteStream } from "node:fs";
+import { chmod, lstat, mkdir, open, readdir, realpath, rename, rm, stat } from "node:fs/promises";
 import path from "node:path";
+import { Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
-import { createReadStream, createWriteStream } from "node:fs";
 
 const MAGIC = Buffer.from("AVDB1", "ascii");
 const AAD = Buffer.from("averidi-desktop-backup-v1");
 const DATABASE_NAME = "averidi_dashboard_local";
 const APPLICATION_USER = "averidi_dashboard";
-const ADMIN_DATABASE = "postgres";
 const MAX_MANIFEST = 32 * 1024 * 1024;
 const MAX_OBJECTS = 200000;
-
-const fail = (condition, code) => { if (!condition) throw new Error(code); };
-const digest = value => createHash("sha256").update(value).digest("hex");
+const fail = (ok, code) => { if (!ok) throw new Error(code); };
+const hash = bytes => createHash("sha256").update(bytes).digest("hex");
+const aad = value => Buffer.concat([AAD, Buffer.from(value)]);
 export function deriveDesktopBackupKey(sessionSecret) {
   fail(typeof sessionSecret === "string" && sessionSecret.length >= 48, "DESKTOP_BACKUP_KEY_INVALID");
   return Buffer.from(hkdfSync("sha256", Buffer.from(sessionSecret), AAD, Buffer.from("backup-encryption"), 32));
 }
-function keyBytes(value) {
-  fail(Buffer.isBuffer(value) && value.length === 32, "DESKTOP_BACKUP_KEY_INVALID");
-  return value;
-}
-function safeName(value) {
-  fail(typeof value === "string" && /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/.test(value), "DESKTOP_BACKUP_PATH_INVALID");
-  return value;
-}
+function keyBytes(value) { fail(Buffer.isBuffer(value) && value.length === 32, "DESKTOP_BACKUP_KEY_INVALID"); return value; }
 async function privateDirectory(directory, create = false) {
   fail(typeof directory === "string" && path.isAbsolute(directory) && path.resolve(directory) === directory &&
     directory !== path.parse(directory).root, "DESKTOP_BACKUP_PATH_INVALID");
@@ -45,9 +37,9 @@ async function writePrivate(file, bytes) {
   const handle = await open(file, "wx", 0o600);
   try { await handle.writeFile(bytes); await handle.sync(); } finally { await handle.close(); }
 }
-async function readPrivate(file, maxBytes) {
+async function readPrivate(file, limit) {
   const info = await lstat(file);
-  fail(info.isFile() && !info.isSymbolicLink() && info.size <= maxBytes && await realpath(file) === file, "DESKTOP_BACKUP_FILE_INVALID");
+  fail(info.isFile() && !info.isSymbolicLink() && info.size <= limit && await realpath(file) === file, "DESKTOP_BACKUP_FILE_INVALID");
   if (process.platform !== "win32") fail((info.mode & 0o077) === 0, "DESKTOP_BACKUP_PERMISSIONS_INVALID");
   const handle = await open(file, constants.O_RDONLY | constants.O_NOFOLLOW);
   try {
@@ -56,215 +48,242 @@ async function readPrivate(file, maxBytes) {
     return await handle.readFile();
   } finally { await handle.close(); }
 }
-function encrypt(bytes, secret, aad) {
-  const nonce = randomBytes(12);
-  const cipher = createCipheriv("aes-256-gcm", secret, nonce);
-  cipher.setAAD(aad);
-  const encrypted = Buffer.concat([cipher.update(bytes), cipher.final()]);
-  return Buffer.concat([MAGIC, nonce, cipher.getAuthTag(), encrypted]);
-}
-function decrypt(bytes, secret, aad) {
-  fail(bytes.length >= 33 && bytes.subarray(0, 5).equals(MAGIC), "DESKTOP_BACKUP_CORRUPT");
-  const decipher = createDecipheriv("aes-256-gcm", secret, bytes.subarray(5, 17));
-  decipher.setAAD(aad);
-  decipher.setAuthTag(bytes.subarray(17, 33));
-  try { return Buffer.concat([decipher.update(bytes.subarray(33)), decipher.final()]); }
-  catch { throw new Error("DESKTOP_BACKUP_CORRUPT"); }
-}
 function run(executable, args, options = {}) {
   return new Promise((resolve, reject) => {
-    const child = spawn(executable, args, { shell: false, windowsHide: true, stdio: ["ignore", "pipe", "pipe"], ...options });
+    const child = spawn(executable, args, { shell: false, windowsHide: true, stdio: ["ignore", "ignore", "pipe"], ...options });
     let stderr = "";
-    child.stderr.on("data", chunk => { stderr = (stderr + chunk.toString("utf8")).slice(-8000); });
+    child.stderr.on("data", chunk => { stderr = (stderr + chunk.toString("utf8")).slice(-4000); });
     child.once("error", () => reject(new Error("DESKTOP_BACKUP_PROCESS_START_FAILED")));
-    child.once("close", code => code === 0 ? resolve() : reject(new Error("DESKTOP_BACKUP_PROCESS_FAILED: " + stderr.slice(-1000))));
+    child.once("close", code => code === 0 ? resolve() : reject(new Error("DESKTOP_BACKUP_PROCESS_FAILED: " + stderr)));
   });
 }
-function databaseUrlParts(value) {
+function databaseUrl(value) {
   let url;
   try { url = new URL(value); } catch { throw new Error("DESKTOP_BACKUP_DATABASE_URL_INVALID"); }
   fail(["postgres:", "postgresql:"].includes(url.protocol) && url.hostname === "127.0.0.1" &&
-    decodeURIComponent(url.pathname.slice(1)) === DATABASE_NAME && url.username === APPLICATION_USER &&
+    url.username === APPLICATION_USER && decodeURIComponent(url.pathname.slice(1)) === DATABASE_NAME &&
     !!url.password && !url.hash, "DESKTOP_BACKUP_DATABASE_URL_INVALID");
   return url;
 }
-function adminUrl(value, database = ADMIN_DATABASE) {
+function adminDatabaseUrl(value, database = "postgres") {
   const url = new URL(value);
+  fail(["postgres:", "postgresql:"].includes(url.protocol) && url.hostname === "127.0.0.1" && !!url.password,
+    "DESKTOP_BACKUP_DATABASE_URL_INVALID");
   url.username = "averidi_admin";
   url.pathname = "/" + database;
-  return url.toString();
+  return url;
 }
-async function listFiles(root, directory = root) {
-  const result = [];
-  for (const entry of await readdir(directory, { withFileTypes: true })) {
-    const full = path.join(directory, entry.name);
-    const info = await lstat(full);
+async function encryptFile(source, target, secret, associatedData) {
+  const nonce = randomBytes(12);
+  const cipher = createCipheriv("aes-256-gcm", secret, nonce);
+  cipher.setAAD(associatedData);
+  const temporary = target + ".cipher-" + randomUUID();
+  const plainHash = createHash("sha256"), encryptedHash = createHash("sha256");
+  let plainBytes = 0, encryptedBytes = 0;
+  const meter = new Transform({ transform(chunk, encoding, callback) {
+    plainBytes += chunk.length; plainHash.update(chunk); callback(null, chunk);
+  }});
+  const encryptedMeter = new Transform({ transform(chunk, encoding, callback) {
+    encryptedBytes += chunk.length; encryptedHash.update(chunk); callback(null, chunk);
+  }});
+  try {
+    await pipeline(createReadStream(source), meter, cipher, encryptedMeter, createWriteStream(temporary, { flags: "wx", mode: 0o600 }));
+    const handle = await open(target, "wx", 0o600);
+    try {
+      await handle.writeFile(Buffer.concat([MAGIC, nonce, cipher.getAuthTag()]));
+      await handle.sync();
+    } finally { await handle.close(); }
+    await pipeline(createReadStream(temporary), createWriteStream(target, { flags: "a", mode: 0o600 }));
+    return { size: String(plainBytes), sha256: plainHash.digest("hex"), encryptedSha256: encryptedHash.digest("hex"),
+      encryptedBytes: String(encryptedBytes) };
+  } finally { await rm(temporary, { force: true }); }
+}
+async function decryptFile(source, target, secret, associatedData, expected) {
+  const info = await lstat(source);
+  fail(info.isFile() && !info.isSymbolicLink() && await realpath(source) === source && info.size >= 33,
+    "DESKTOP_BACKUP_CORRUPT");
+  const handle = await open(source, constants.O_RDONLY | constants.O_NOFOLLOW);
+  let header;
+  try { header = Buffer.alloc(33); const read = await handle.read(header, 0, 33, 0); fail(read.bytesRead === 33 && header.subarray(0, 5).equals(MAGIC), "DESKTOP_BACKUP_CORRUPT"); }
+  finally { await handle.close(); }
+  const decipher = createDecipheriv("aes-256-gcm", secret, header.subarray(5, 17));
+  decipher.setAAD(associatedData); decipher.setAuthTag(header.subarray(17, 33));
+  const plainHash = createHash("sha256"), encryptedHash = createHash("sha256");
+  let plainBytes = 0, encryptedBytes = 0;
+  const encryptedMeter = new Transform({ transform(chunk, encoding, callback) {
+    encryptedBytes += chunk.length; encryptedHash.update(chunk); callback(null, chunk);
+  }});
+  const plainMeter = new Transform({ transform(chunk, encoding, callback) {
+    plainBytes += chunk.length; plainHash.update(chunk); callback(null, chunk);
+  }});
+  try {
+    await pipeline(createReadStream(source, { start: 33 }), encryptedMeter, decipher, plainMeter, createWriteStream(target, { flags: "wx", mode: 0o600 }));
+  } catch { await rm(target, { force: true }); throw new Error("DESKTOP_BACKUP_CORRUPT"); }
+  const result = { size: String(plainBytes), sha256: plainHash.digest("hex"),
+    encryptedSha256: encryptedHash.digest("hex"), encryptedBytes: String(encryptedBytes) };
+  fail(Object.entries(expected).every(([key, value]) => result[key] === value), "DESKTOP_BACKUP_CORRUPT");
+  return result;
+}
+async function storageFiles(root, current = root) {
+  const found = [];
+  for (const entry of await readdir(current, { withFileTypes: true })) {
+    const full = path.join(current, entry.name), info = await lstat(full);
     fail(!info.isSymbolicLink(), "DESKTOP_BACKUP_STORAGE_SYMLINK");
-    if (entry.isDirectory()) result.push(...await listFiles(root, full));
+    if (entry.isDirectory()) found.push(...await storageFiles(root, full));
     else {
       fail(info.isFile(), "DESKTOP_BACKUP_STORAGE_ENTRY_INVALID");
       const relative = path.relative(root, full).split(path.sep).join("/");
       fail(relative && !relative.split("/").some(part => !part || part === "." || part === ".."), "DESKTOP_BACKUP_STORAGE_PATH_INVALID");
-      result.push({ full, relative, size: String(info.size) });
+      found.push({ full, relative });
     }
   }
-  return result;
-}
-async function copyEncryptedStorage(storageRoot, backupDirectory, secret) {
-  const root = await privateDirectory(storageRoot);
-  const files = await listFiles(root);
-  fail(files.length <= MAX_OBJECTS, "DESKTOP_BACKUP_STORAGE_LIMIT");
-  const entries = [];
-  let total = 0n;
-  for (const file of files) {
-    const bytes = await readPrivate(file.full, 50 * 1024 * 1024);
-    total += BigInt(bytes.length);
-    fail(total <= 50n * 1024n * 1024n * 1024n, "DESKTOP_BACKUP_STORAGE_LIMIT");
-    const checksum = digest(bytes);
-    const name = digest(Buffer.from(file.relative)) + ".enc";
-    const sealed = encrypt(bytes, secret, Buffer.concat([AAD, Buffer.from(file.relative)]));
-    await writePrivate(path.join(backupDirectory, name), sealed);
-    entries.push({ path: file.relative, file: name, size: String(bytes.length), sha256: checksum, encryptedSha256: digest(sealed) });
-  }
-  return { entries, bytes: String(total) };
+  return found;
 }
 function validateManifest(value) {
-  fail(value && value.version === 1 && value.product === "Averidi Dashboard Desktop" &&
+  fail(value?.version === 1 && value.product === "Averidi Dashboard Desktop" &&
     typeof value.createdAt === "string" && Number.isFinite(Date.parse(value.createdAt)) &&
-    value.database?.file === "database.dump.enc" && /^[a-f0-9]{64}$/.test(value.database.sha256) &&
-    Array.isArray(value.storage) && value.storage.length <= MAX_OBJECTS, "DESKTOP_BACKUP_MANIFEST_INVALID");
+    value.postgresMajor === "18" && value.database?.file === "database.dump.enc" &&
+    /^\d+$/.test(value.database.size) && /^[a-f0-9]{64}$/.test(value.database.sha256) &&
+    /^[a-f0-9]{64}$/.test(value.database.encryptedSha256) && Array.isArray(value.storage) &&
+    value.storage.length <= MAX_OBJECTS, "DESKTOP_BACKUP_MANIFEST_INVALID");
   const seen = new Set();
   for (const item of value.storage) {
-    fail(item && typeof item.path === "string" && item.path.length <= 1024 &&
-      !path.posix.isAbsolute(item.path) && !item.path.split("/").some(part => !part || part === "." || part === "..") &&
-      item.file === digest(Buffer.from(item.path)) + ".enc" && /^d+$/.test(item.size) &&
+    fail(typeof item.path === "string" && item.path.length <= 1024 && !path.posix.isAbsolute(item.path) &&
+      !item.path.split("/").some(part => !part || part === "." || part === "..") &&
+      item.file === hash(Buffer.from(item.path)) + ".enc" && /^\d+$/.test(item.size) &&
       /^[a-f0-9]{64}$/.test(item.sha256) && /^[a-f0-9]{64}$/.test(item.encryptedSha256) &&
       !seen.has(item.path), "DESKTOP_BACKUP_MANIFEST_INVALID");
     seen.add(item.path);
   }
 }
-export async function createDesktopBackup({ destination, storageRoot, databaseUrl, pgDump, key, now = new Date() }) {
-  const secret = keyBytes(key), db = databaseUrlParts(databaseUrl);
+async function readManifest(directory, secret) {
+  const raw = await readPrivate(path.join(directory, "manifest.enc"), MAX_MANIFEST + 64);
+  fail(raw.subarray(0, 5).equals(MAGIC), "DESKTOP_BACKUP_CORRUPT");
+  const nonce = raw.subarray(5, 17), tag = raw.subarray(17, 33);
+  const decipher = createDecipheriv("aes-256-gcm", secret, nonce); decipher.setAAD(aad("manifest")); decipher.setAuthTag(tag);
+  let parsed;
+  try { parsed = JSON.parse(Buffer.concat([decipher.update(raw.subarray(33)), decipher.final()]).toString("utf8")); }
+  catch { throw new Error("DESKTOP_BACKUP_CORRUPT"); }
+  validateManifest(parsed);
+  return parsed;
+}
+export async function createDesktopBackup({ destination, storageRoot, databaseUrl: sourceUrl, pgDump, key, now = new Date() }) {
+  const secret = keyBytes(key), db = databaseUrl(sourceUrl);
   fail(typeof pgDump === "string" && path.isAbsolute(pgDump), "DESKTOP_BACKUP_POSTGRES_TOOL_MISSING");
   const target = await privateDirectory(destination, true);
   fail((await readdir(target)).length === 0, "DESKTOP_BACKUP_DESTINATION_NOT_EMPTY");
   const temporaryDump = path.join(target, ".database-" + randomUUID() + ".dump");
-  const encryptedDump = path.join(target, "database.dump.enc");
   let complete = false;
   try {
-    await run(pgDump, ["--format=custom", "--no-owner", "--no-privileges", "--dbname", db.toString()], {
+    await run(pgDump, ["--format=custom", "--no-owner", "--no-privileges", "--file", temporaryDump, "--dbname", db.toString()], {
       env: { ...process.env, PGPASSWORD: decodeURIComponent(db.password) }
     });
-    // pg_dump writes its archive to stdout only when --file is omitted.
-    const dump = await new Promise((resolve, reject) => {
-      const child = spawn(pgDump, ["--format=custom", "--no-owner", "--no-privileges", "--dbname", db.toString()], {
-        shell: false, windowsHide: true, env: { ...process.env, PGPASSWORD: decodeURIComponent(db.password) },
-        stdio: ["ignore", "pipe", "pipe"]
-      });
-      const chunks = []; let size = 0; let stderr = "";
-      child.stdout.on("data", chunk => { size += chunk.length; fail(size <= 10 * 1024 * 1024 * 1024, "DESKTOP_BACKUP_DATABASE_LIMIT"); chunks.push(chunk); });
-      child.stderr.on("data", chunk => { stderr = (stderr + chunk.toString("utf8")).slice(-4000); });
-      child.once("error", () => reject(new Error("DESKTOP_BACKUP_PROCESS_START_FAILED")));
-      child.once("close", code => code === 0 ? resolve(Buffer.concat(chunks)) : reject(new Error("DESKTOP_BACKUP_DATABASE_DUMP_FAILED: " + stderr)));
-    });
-    await writePrivate(temporaryDump, dump);
-    const encrypted = encrypt(dump, secret, Buffer.concat([AAD, Buffer.from("database")]));
-    await writePrivate(encryptedDump, encrypted);
-    const storage = await copyEncryptedStorage(storageRoot, target, secret);
-    const manifest = {
-      version: 1, product: "Averidi Dashboard Desktop", createdAt: now.toISOString(),
-      postgresMajor: "18",
-      database: { file: "database.dump.enc", size: String(dump.length), sha256: digest(dump), encryptedSha256: digest(encrypted) },
-      storage: storage.entries, storageBytes: storage.bytes
-    };
-    const manifestBytes = Buffer.from(JSON.stringify(manifest, null, 2) + "\n");
-    await writePrivate(path.join(target, "manifest.enc"), encrypt(manifestBytes, secret, Buffer.concat([AAD, Buffer.from("manifest")])));
+    const database = await encryptFile(temporaryDump, path.join(target, "database.dump.enc"), secret, aad("database"));
+    await rm(temporaryDump, { force: true });
+    const root = await privateDirectory(storageRoot);
+    const files = await storageFiles(root);
+    fail(files.length <= MAX_OBJECTS, "DESKTOP_BACKUP_STORAGE_LIMIT");
+    const storage = []; let total = 0n;
+    for (const file of files) {
+      const source = await readPrivate(file.full, 50 * 1024 * 1024);
+      const name = hash(Buffer.from(file.relative)) + ".enc";
+      const sealed = Buffer.concat([MAGIC, randomBytes(12), Buffer.alloc(16)]);
+      const nonce = sealed.subarray(5, 17);
+      const cipher = createCipheriv("aes-256-gcm", secret, nonce); cipher.setAAD(aad(file.relative));
+      const encrypted = Buffer.concat([cipher.update(source), cipher.final()]);
+      const output = Buffer.concat([MAGIC, nonce, cipher.getAuthTag(), encrypted]);
+      await writePrivate(path.join(target, name), output);
+      total += BigInt(source.length);
+      fail(total <= 50n * 1024n * 1024n * 1024n, "DESKTOP_BACKUP_STORAGE_LIMIT");
+      storage.push({ path: file.relative, file: name, size: String(source.length), sha256: hash(source), encryptedSha256: hash(output) });
+    }
+    const manifest = { version: 1, product: "Averidi Dashboard Desktop", createdAt: now.toISOString(), postgresMajor: "18",
+      database: { file: "database.dump.enc", ...database }, storage, storageBytes: String(total) };
+    const nonce = randomBytes(12), cipher = createCipheriv("aes-256-gcm", secret, nonce);
+    cipher.setAAD(aad("manifest"));
+    const manifestBytes = Buffer.concat([cipher.update(Buffer.from(JSON.stringify(manifest))), cipher.final()]);
+    await writePrivate(path.join(target, "manifest.enc"), Buffer.concat([MAGIC, nonce, cipher.getAuthTag(), manifestBytes]));
     complete = true;
-    return { status: "COMPLETE", createdAt: manifest.createdAt, databaseBytes: manifest.database.size, storageObjects: storage.entries.length, storageBytes: storage.bytes };
+    return { status: "COMPLETE", createdAt: manifest.createdAt, databaseBytes: database.size, storageObjects: storage.length, storageBytes: String(total) };
   } finally {
     await rm(temporaryDump, { force: true });
     if (!complete) await rm(target, { recursive: true, force: true });
   }
 }
-async function validateBackupDirectory(directory, secret) {
-  const root = await privateDirectory(directory);
-  const manifestRaw = decrypt(await readPrivate(path.join(root, "manifest.enc"), MAX_MANIFEST + 64), secret, Buffer.concat([AAD, Buffer.from("manifest")]));
-  let manifest;
-  try { manifest = JSON.parse(manifestRaw.toString("utf8")); } catch { throw new Error("DESKTOP_BACKUP_MANIFEST_INVALID"); }
-  validateManifest(manifest);
-  const encryptedDatabase = await readPrivate(path.join(root, manifest.database.file), 10 * 1024 * 1024 * 1024);
-  fail(digest(encryptedDatabase) === manifest.database.encryptedSha256, "DESKTOP_BACKUP_CORRUPT");
-  const database = decrypt(encryptedDatabase, secret, Buffer.concat([AAD, Buffer.from("database")]));
-  fail(String(database.length) === manifest.database.size && digest(database) === manifest.database.sha256, "DESKTOP_BACKUP_CORRUPT");
+async function validateBackup(directory, secret, temporaryDirectory) {
+  const root = await privateDirectory(directory), manifest = await readManifest(root, secret);
+  const dumpPath = path.join(temporaryDirectory, "verified-" + randomUUID() + ".dump");
+  await decryptFile(path.join(root, manifest.database.file), dumpPath, secret, aad("database"), manifest.database);
   const storage = [];
   for (const item of manifest.storage) {
-    const sealed = await readPrivate(path.join(root, item.file), 50 * 1024 * 1024 + 64);
-    fail(digest(sealed) === item.encryptedSha256, "DESKTOP_BACKUP_CORRUPT");
-    const bytes = decrypt(sealed, secret, Buffer.concat([AAD, Buffer.from(item.path)]));
-    fail(String(bytes.length) === item.size && digest(bytes) === item.sha256, "DESKTOP_BACKUP_CORRUPT");
+    const encrypted = await readPrivate(path.join(root, item.file), 50 * 1024 * 1024 + 64);
+    fail(hash(encrypted) === item.encryptedSha256 && encrypted.subarray(0, 5).equals(MAGIC), "DESKTOP_BACKUP_CORRUPT");
+    const decipher = createDecipheriv("aes-256-gcm", secret, encrypted.subarray(5, 17));
+    decipher.setAAD(aad(item.path)); decipher.setAuthTag(encrypted.subarray(17, 33));
+    let bytes;
+    try { bytes = Buffer.concat([decipher.update(encrypted.subarray(33)), decipher.final()]); }
+    catch { throw new Error("DESKTOP_BACKUP_CORRUPT"); }
+    fail(String(bytes.length) === item.size && hash(bytes) === item.sha256, "DESKTOP_BACKUP_CORRUPT");
     storage.push({ path: item.path, bytes });
   }
-  return { manifest, database, storage };
+  return { root, manifest, dumpPath, storage };
 }
 export async function inspectDesktopBackup({ directory, key }) {
-  const result = await validateBackupDirectory(directory, keyBytes(key));
-  return { createdAt: result.manifest.createdAt, databaseBytes: result.manifest.database.size,
-    storageObjects: result.storage.length, storageBytes: result.manifest.storageBytes, postgresMajor: result.manifest.postgresMajor };
+  const secret = keyBytes(key), temp = path.join(path.dirname(path.resolve(directory)), ".averidi-inspect-" + randomUUID());
+  await mkdir(temp, { mode: 0o700 });
+  try {
+    const result = await validateBackup(directory, secret, temp);
+    return { createdAt: result.manifest.createdAt, databaseBytes: result.manifest.database.size,
+      storageObjects: result.storage.length, storageBytes: result.manifest.storageBytes, postgresMajor: result.manifest.postgresMajor };
+  } finally { await rm(temp, { recursive: true, force: true }); }
 }
-export async function restoreDesktopBackup({ directory, storageRoot, databaseUrl, databaseAdminUrl, pgRestore, psql, key }) {
-  const secret = keyBytes(key), targetUrl = databaseUrlParts(databaseUrl);
+export async function restoreDesktopBackup({ directory, storageRoot, databaseUrl: targetUrlValue, databaseAdminUrl, pgRestore, psql, key }) {
+  const secret = keyBytes(key), targetUrl = databaseUrl(targetUrlValue);
   fail(typeof pgRestore === "string" && path.isAbsolute(pgRestore) && typeof psql === "string" && path.isAbsolute(psql),
     "DESKTOP_BACKUP_POSTGRES_TOOL_MISSING");
-  const { manifest, database, storage } = await validateBackupDirectory(directory, secret);
-  fail(manifest.postgresMajor === "18", "DESKTOP_BACKUP_POSTGRES_VERSION_MISMATCH");
-  const activeStorage = await privateDirectory(storageRoot);
-  const stage = path.join(path.dirname(activeStorage), ".restore-" + randomUUID());
-  const oldStorage = path.join(path.dirname(activeStorage), ".pre-restore-" + randomUUID());
-  const restoreDb = "averidi_restore_" + randomUUID().replaceAll("-", "").slice(0, 20);
-  const admin = new URL(databaseAdminUrl);
-  fail(admin.hostname === "127.0.0.1" && admin.protocol.startsWith("postgres"), "DESKTOP_BACKUP_DATABASE_URL_INVALID");
-  let databaseCreated = false, storageMoved = false, stageMoved = false;
+  const parent = path.dirname(path.resolve(storageRoot));
+  const temp = path.join(parent, ".averidi-recovery-" + randomUUID());
+  await mkdir(temp, { mode: 0o700 });
+  let previousStorage, stagedStorage, createdDatabase, renamedDatabase;
+  const admin = adminDatabaseUrl(databaseAdminUrl);
+  const adminEnv = { ...process.env, PGPASSWORD: decodeURIComponent(admin.password) };
+  const databaseName = decodeURIComponent(targetUrl.pathname.slice(1));
+  const previousName = (databaseName + "_previous_" + randomUUID().replaceAll("-", "").slice(0, 8)).slice(0, 63);
+  const restoreName = "averidi_restore_" + randomUUID().replaceAll("-", "").slice(0, 20);
   try {
-    await mkdir(stage, { recursive: false, mode: 0o700 });
-    for (const item of storage) {
-      const destination = path.join(stage, ...item.path.split("/"));
-      fail(destination.startsWith(stage + path.sep), "DESKTOP_BACKUP_STORAGE_PATH_INVALID");
-      await mkdir(path.dirname(destination), { recursive: true, mode: 0o700 });
-      await writePrivate(destination, item.bytes);
+    const result = await validateBackup(directory, secret, temp);
+    fail(result.manifest.postgresMajor === "18", "DESKTOP_BACKUP_POSTGRES_VERSION_MISMATCH");
+    const active = await privateDirectory(storageRoot);
+    const stage = path.join(temp, "storage-stage");
+    await mkdir(stage, { mode: 0o700 });
+    for (const item of result.storage) {
+      const target = path.join(stage, ...item.path.split("/"));
+      fail(target.startsWith(stage + path.sep), "DESKTOP_BACKUP_STORAGE_PATH_INVALID");
+      await mkdir(path.dirname(target), { recursive: true, mode: 0o700 });
+      await writePrivate(target, item.bytes);
     }
-    const dumpPath = path.join(stage, ".restore.dump");
-    await writePrivate(dumpPath, database);
-    const adminEnv = { ...process.env, PGPASSWORD: decodeURIComponent(admin.password) };
-    const databaseName = decodeURIComponent(targetUrl.pathname.slice(1));
-    await run(psql, ["--no-psqlrc", "--set", "ON_ERROR_STOP=1", "--dbname", adminUrl(admin.toString()),
-      "--command", 'CREATE DATABASE "' + restoreDb + '" OWNER "' + APPLICATION_USER + '" TEMPLATE template0 ENCODING \'UTF8\'']);
-    databaseCreated = true;
-    const restoreUrl = new URL(targetUrl); restoreUrl.pathname = "/" + restoreDb;
-    await run(pgRestore, ["--exit-on-error", "--no-owner", "--no-privileges", "--dbname", restoreUrl.toString(), dumpPath], {
-      env: { ...adminEnv, PGPASSWORD: decodeURIComponent(admin.password) }
-    });
-    await rm(dumpPath, { force: true });
-    await rename(activeStorage, oldStorage); storageMoved = true;
-    await rename(stage, activeStorage); stageMoved = true;
-    const swap = 'ALTER DATABASE "' + databaseName + '" RENAME TO "' + databaseName + '_previous"; ALTER DATABASE "' +
-      restoreDb + '" RENAME TO "' + databaseName + '";';
-    await run(psql, ["--no-psqlrc", "--set", "ON_ERROR_STOP=1", "--dbname", adminUrl(admin.toString()), "--command", swap], {
-      env: adminEnv
-    });
-    databaseCreated = false;
-    return { status: "RESTORED", createdAt: manifest.createdAt, retainedPreviousStorage: oldStorage,
-      retainedPreviousDatabase: databaseName + "_previous" };
+    await run(psql, ["--no-psqlrc", "--set", "ON_ERROR_STOP=1", "--dbname", admin.toString(),
+      "--command", 'CREATE DATABASE "' + restoreName + '" OWNER "' + APPLICATION_USER + '" TEMPLATE template0 ENCODING \'UTF8\''], { env: adminEnv });
+    createdDatabase = true;
+    const restoreUrl = new URL(targetUrl); restoreUrl.username = "averidi_admin"; restoreUrl.password = decodeURIComponent(admin.password);
+    restoreUrl.pathname = "/" + restoreName;
+    await run(pgRestore, ["--exit-on-error", "--no-owner", "--no-privileges", "--dbname", restoreUrl.toString(), result.dumpPath], { env: adminEnv });
+    await rename(active, path.join(temp, "storage-previous")); previousStorage = path.join(temp, "storage-previous");
+    await rename(stage, active); stagedStorage = active;
+    const sql = 'ALTER DATABASE "' + databaseName + '" RENAME TO "' + previousName + '"; ALTER DATABASE "' +
+      restoreName + '" RENAME TO "' + databaseName + '";';
+    await run(psql, ["--no-psqlrc", "--set", "ON_ERROR_STOP=1", "--dbname", admin.toString(), "--command", sql], { env: adminEnv });
+    createdDatabase = false; renamedDatabase = true;
+    // Keep the prior database and files in the recovery directory until the next successful backup.
+    return { status: "RESTORED", createdAt: result.manifest.createdAt, previousDatabase: previousName,
+      previousStorage: previousStorage };
   } catch (error) {
-    if (stageMoved) {
-      await rm(activeStorage, { recursive: true, force: true }).catch(() => {});
-      if (storageMoved) await rename(oldStorage, activeStorage).catch(() => {});
-    } else if (storageMoved) await rename(oldStorage, activeStorage).catch(() => {});
-    if (databaseCreated) {
-      await run(psql, ["--no-psqlrc", "--set", "ON_ERROR_STOP=1", "--dbname", adminUrl(admin.toString()),
-        "--command", 'DROP DATABASE IF EXISTS "' + restoreDb + '" WITH (FORCE)'], { env: { ...process.env, PGPASSWORD: decodeURIComponent(admin.password) } }).catch(() => {});
-    }
+    if (stagedStorage) await rm(stagedStorage, { recursive: true, force: true }).catch(() => {});
+    if (previousStorage) await rename(previousStorage, storageRoot).catch(() => {});
+    if (createdDatabase) await run(psql, ["--no-psqlrc", "--set", "ON_ERROR_STOP=1", "--dbname", admin.toString(),
+      "--command", 'DROP DATABASE IF EXISTS "' + restoreName + '" WITH (FORCE)'], { env: adminEnv }).catch(() => {});
     throw error;
   } finally {
-    await rm(stage, { recursive: true, force: true });
+    await rm(temp, { recursive: true, force: true });
   }
 }
