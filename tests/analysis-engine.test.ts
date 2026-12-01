@@ -25,7 +25,8 @@ test('confirmed filters and previous-period comparison calculate actual selected
  const r=analyzeDashboardData(await prepared(),'v1',confirmation,analysisQuerySchema.parse({filters:[{type:'DATE_RANGE',field:'day',value:'2026-01-02',end:'2026-01-03'}],compare:true}));
  // Shared ingestion retains legacy timestamp semantics: UTC midnight is the prior New York day.
  assert.equal(r.outcomes.find(m=>m.key==='REVENUE')?.value,200);assert.deepEqual(r.comparison?.REVENUE,{current:200,previous:150,absolute:50,percentage:1/3});
- const webFiltered=analyzeDashboardData(await prepared(),'v1',confirmation,analysisQuerySchema.parse({filters:[crossDeliveryScenario.webFilter],compare:false}));assert.equal(webFiltered.outcomes.find(m=>m.key==='REVENUE')?.value,crossDeliveryScenario.expected.webFilteredRevenue);\n assert.throws(()=>analyzeDashboardData({} as never,'v1',confirmation,analysisQuerySchema.parse({filters:[{type:'CATEGORY',field:'unknown',value:'x'}]})));
+ const webFiltered=analyzeDashboardData(await prepared(),'v1',confirmation,analysisQuerySchema.parse({filters:[crossDeliveryScenario.webFilter],compare:false}));assert.equal(webFiltered.outcomes.find(m=>m.key==='REVENUE')?.value,crossDeliveryScenario.expected.webFilteredRevenue);
+ assert.throws(()=>analyzeDashboardData({} as never,'v1',confirmation,analysisQuerySchema.parse({filters:[{type:'CATEGORY',field:'unknown',value:'x'}]})));
  const empty=analyzeDashboardData(await prepared(),'v1',confirmation,analysisQuerySchema.parse({filters:[{type:'CATEGORY',field:'channel',value:'none'}]}));assert.equal(empty.outcomes[0].value,null);
 });
 test('charts and CSV reports use computed grouped values and prevent spreadsheet formulas',async()=>{
