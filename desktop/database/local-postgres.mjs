@@ -70,14 +70,14 @@ function commandEnvironment(extra = {}) {
   };
 }
 
-export function runLocalDatabaseCommand(executable, args, { env = {}, timeoutMs = 60_000, allowFailure = false, cwd } = {}) {
+export function runLocalDatabaseCommand(executable, args, { env = {}, timeoutMs = 60_000, allowFailure = false, cwd, captureOutput = true } = {}) {
   return new Promise((resolve, reject) => {
     const child = spawn(executable, args, {
       env: commandEnvironment(env),
       ...(cwd ? { cwd } : {}),
       shell: false,
       windowsHide: true,
-      stdio: ["ignore", "pipe", "pipe"]
+      stdio: captureOutput ? ["ignore", "pipe", "pipe"] : ["ignore", "ignore", "ignore"]
     });
     let stdout = "";
     let stderr = "";
@@ -93,8 +93,10 @@ export function runLocalDatabaseCommand(executable, args, { env = {}, timeoutMs 
       if (error) reject(error);
       else resolve(result);
     };
-    child.stdout.on("data", chunk => { stdout = (stdout + chunk.toString("utf8")).slice(-32_000); });
-    child.stderr.on("data", chunk => { stderr = (stderr + chunk.toString("utf8")).slice(-32_000); });
+    if (captureOutput) {
+      child.stdout.on("data", chunk => { stdout = (stdout + chunk.toString("utf8")).slice(-32_000); });
+      child.stderr.on("data", chunk => { stderr = (stderr + chunk.toString("utf8")).slice(-32_000); });
+    }
     child.once("error", error => finish(new Error("DESKTOP_DATABASE_COMMAND_START_FAILED", { cause: error })));
     child.once("close", (code, signal) => {
       if (timedOut) {
