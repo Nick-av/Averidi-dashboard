@@ -85,7 +85,8 @@ export async function POST(request: Request) {
           email,
           displayName: name,
           passwordHash,
-          emailVerifiedAt: now
+          emailVerifiedAt: now,
+          credentialTokens: { create: { kind: "RESET", tokenHash: tokenHash(recoveryCode), expiresAt: new Date("9999-12-31T23:59:59.999Z") } }
         },
         select: { id: true }
       });
