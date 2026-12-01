@@ -15,10 +15,7 @@ const MAX_OBJECTS = 200000;
 const fail = (ok, code) => { if (!ok) throw new Error(code); };
 const hash = bytes => createHash("sha256").update(bytes).digest("hex");
 const aad = value => Buffer.concat([AAD, Buffer.from(value)]);
-export function deriveDesktopBackupKey(sessionSecret) {
-  fail(typeof sessionSecret === "string" && sessionSecret.length >= 48, "DESKTOP_BACKUP_KEY_INVALID");
-  return Buffer.from(hkdfSync("sha256", Buffer.from(sessionSecret), AAD, Buffer.from("backup-encryption"), 32));
-}
+export function createDesktopBackupKey() { return randomBytes(32); }
 function keyBytes(value) { fail(Buffer.isBuffer(value) && value.length === 32, "DESKTOP_BACKUP_KEY_INVALID"); return value; }
 async function privateDirectory(directory, create = false) {
   fail(typeof directory === "string" && path.isAbsolute(directory) && path.resolve(directory) === directory &&
@@ -167,7 +164,7 @@ async function readManifest(directory, secret) {
   validateManifest(parsed);
   return parsed;
 }
-export async function createDesktopBackup({ destination, storageRoot, databaseUrl: sourceUrl, pgDump, key, now = new Date() }) {
+export async function createDesktopBackup({ destination, storageRoot, databaseUrl: sourceUrl, pgDump, key, now = new Date(), runCommand = run }) {
   const secret = keyBytes(key), db = databaseUrl(sourceUrl);
   fail(typeof pgDump === "string" && path.isAbsolute(pgDump), "DESKTOP_BACKUP_POSTGRES_TOOL_MISSING");
   const target = await privateDirectory(destination, true);
@@ -175,7 +172,7 @@ export async function createDesktopBackup({ destination, storageRoot, databaseUr
   const temporaryDump = path.join(target, ".database-" + randomUUID() + ".dump");
   let complete = false;
   try {
-    await run(pgDump, ["--format=custom", "--no-owner", "--no-privileges", "--file", temporaryDump, "--dbname", db.toString()], {
+    await runCommand(pgDump, ["--format=custom", "--no-owner", "--no-privileges", "--file", temporaryDump, "--dbname", db.toString()], {
       env: { ...process.env, PGPASSWORD: decodeURIComponent(db.password) }
     });
     const database = await encryptFile(temporaryDump, path.join(target, "database.dump.enc"), secret, aad("database"));
@@ -237,7 +234,7 @@ export async function inspectDesktopBackup({ directory, key }) {
       storageObjects: result.storage.length, storageBytes: result.manifest.storageBytes, postgresMajor: result.manifest.postgresMajor };
   } finally { await rm(temp, { recursive: true, force: true }); }
 }
-export async function restoreDesktopBackup({ directory, storageRoot, databaseUrl: targetUrlValue, databaseAdminUrl, pgRestore, psql, key }) {
+export async function restoreDesktopBackup({ directory, storageRoot, databaseUrl: targetUrlValue, databaseAdminUrl, pgRestore, psql, key, runCommand = run }) {
   const secret = keyBytes(key), targetUrl = databaseUrl(targetUrlValue);
   fail(typeof pgRestore === "string" && path.isAbsolute(pgRestore) && typeof psql === "string" && path.isAbsolute(psql),
     "DESKTOP_BACKUP_POSTGRES_TOOL_MISSING");
@@ -262,16 +259,16 @@ export async function restoreDesktopBackup({ directory, storageRoot, databaseUrl
       await mkdir(path.dirname(target), { recursive: true, mode: 0o700 });
       await writePrivate(target, item.bytes);
     }
-    await run(psql, ["--no-psqlrc", "--set", "ON_ERROR_STOP=1", "--dbname", admin.toString(),
+    await runCommand(psql, ["--no-psqlrc", "--set", "ON_ERROR_STOP=1", "--dbname", admin.toString(),
       "--command", 'CREATE DATABASE "' + restoreName + '" OWNER "' + APPLICATION_USER + '" TEMPLATE template0 ENCODING \'UTF8\''], { env: adminEnv });
     createdDatabase = true;
     const restoreUrl = new URL(targetUrl); restoreUrl.username = "averidi_admin"; restoreUrl.password = decodeURIComponent(admin.password);
     restoreUrl.pathname = "/" + restoreName;
-    await run(pgRestore, ["--exit-on-error", "--no-owner", "--no-privileges", "--dbname", restoreUrl.toString(), result.dumpPath], { env: adminEnv });
+    await runCommand(pgRestore, ["--exit-on-error", "--no-owner", "--no-privileges", "--dbname", restoreUrl.toString(), result.dumpPath], { env: adminEnv });
     previousStorage = storageRoot + ".previous-" + new Date().toISOString().replace(/[:.]/g, "-");
     await rename(active, previousStorage);
     await rename(stage, active); stagedStorage = active;
-    await run(psql, ["--no-psqlrc", "--set", "ON_ERROR_STOP=1", "--dbname", admin.toString(),
+    await runCommand(psql, ["--no-psqlrc", "--set", "ON_ERROR_STOP=1", "--dbname", admin.toString(),
       "--command", 'ALTER DATABASE "' + databaseName + '" RENAME TO "' + previousName + '"'], { env: adminEnv });
     oldDatabaseRenamed = true;
     await run(psql, ["--no-psqlrc", "--set", "ON_ERROR_STOP=1", "--dbname", admin.toString(),
@@ -281,13 +278,13 @@ export async function restoreDesktopBackup({ directory, storageRoot, databaseUrl
     return { status: "RESTORED", createdAt: result.manifest.createdAt, previousDatabase: previousName,
       previousStorage };
   } catch (error) {
-    if (newDatabaseRenamed) await run(psql, ["--no-psqlrc", "--set", "ON_ERROR_STOP=1", "--dbname", admin.toString(),
+    if (newDatabaseRenamed) await runCommand(psql, ["--no-psqlrc", "--set", "ON_ERROR_STOP=1", "--dbname", admin.toString(),
       "--command", 'ALTER DATABASE "' + databaseName + '" RENAME TO "' + restoreName + '"'], { env: adminEnv }).catch(() => {});
-    if (oldDatabaseRenamed) await run(psql, ["--no-psqlrc", "--set", "ON_ERROR_STOP=1", "--dbname", admin.toString(),
+    if (oldDatabaseRenamed) await runCommand(psql, ["--no-psqlrc", "--set", "ON_ERROR_STOP=1", "--dbname", admin.toString(),
       "--command", 'ALTER DATABASE "' + previousName + '" RENAME TO "' + databaseName + '"'], { env: adminEnv }).catch(() => {});
     if (stagedStorage) await rm(stagedStorage, { recursive: true, force: true }).catch(() => {});
     if (previousStorage) await rename(previousStorage, storageRoot).catch(() => {});
-    if (createdDatabase || newDatabaseRenamed) await run(psql, ["--no-psqlrc", "--set", "ON_ERROR_STOP=1", "--dbname", admin.toString(),
+    if (createdDatabase || newDatabaseRenamed) await runCommand(psql, ["--no-psqlrc", "--set", "ON_ERROR_STOP=1", "--dbname", admin.toString(),
       "--command", 'DROP DATABASE IF EXISTS "' + restoreName + '" WITH (FORCE)'], { env: adminEnv }).catch(() => {});
     throw error;
   } finally {
