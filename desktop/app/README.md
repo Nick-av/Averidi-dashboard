@@ -33,7 +33,7 @@ This replaces the previously tested embedded-postgres wrapper for process lifecy
 
 ## Local credentials
 
-desktop/app/local-secrets.mjs stores a versioned encrypted credential file under the protected per-user data directory. Electron safeStorage must report encryption available; otherwise startup fails closed. The file contains the database bootstrap/application password and the local session-signing secret. It is not written to browser storage or the renderer.
+desktop/app/local-secrets.mjs stores a versioned encrypted credential file under the protected per-user data directory. Electron safeStorage must report encryption available; otherwise startup fails closed. The file contains distinct database bootstrap and non-superuser application passwords, plus the local session-signing secret. The bootstrap password is never passed to the Dashboard worker or web-server environment. It is not written to browser storage or the renderer.
 
 If the credential file is missing while an existing database cluster is present, startup refuses to generate replacement credentials. A corrupted or undecryptable file also stops startup rather than resetting the database.
 
