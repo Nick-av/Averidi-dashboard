@@ -130,15 +130,19 @@ jobs:
       - name: Verify shared hosted, PWA and desktop business scenario contract
         run: npm run test:cross-delivery
       - name: Type-check and build the hosted application
+        id: hosted-build
         run: |
           npm run typecheck
           npm run build
+      - name: Test the complete responsive and accessible customer journey in Chromium, Firefox and WebKit
+        if: steps.hosted-build.outcome == 'success'
+        run: npm run verify:mobile-accessibility
       - name: Test PWA installation, launch, navigation, updates, offline fallback and authentication in Chromium and WebKit
+        if: always() && steps.hosted-build.outcome == 'success'
         run: node scripts/test-auth-worker.mjs tests/browser/authentication.test.ts
       - name: Test desktop offline first-run account setup and local authentication
+        if: always() && steps.hosted-build.outcome == 'success'
         run: node scripts/test-auth-worker.mjs tests/browser/desktop-authentication.test.ts
-      - name: Test the complete responsive and accessible customer journey in Chromium, Firefox and WebKit
-        run: npm run verify:mobile-accessibility
       - name: Retain per-browser accessibility audit reports
         if: always()
         uses: actions/upload-artifact@v4
