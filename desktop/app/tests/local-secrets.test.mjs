@@ -53,6 +53,20 @@ test("does not silently replace missing credentials for an existing PostgreSQL c
   }
 });
 
+test("does not recreate a database whose initialization marker survives a missing cluster", async () => {
+  const root = await mkdtemp(path.join(tmpdir(), "averidi-desktop-secrets-"));
+  const dataRoot = path.join(root, "data");
+  const databaseDirectory = path.join(dataRoot, "database");
+  await mkdir(databaseDirectory, { recursive: true });
+  await writeFile(path.join(dataRoot, ".postgresql-18-initialized"), "18");
+  try {
+    await assert.rejects(() => loadOrCreateDesktopSecrets({
+      dataRoot, databaseDirectory, safeStorage: fakeSafeStorage()
+    }), /DESKTOP_SECRETS_MISSING_FOR_EXISTING_DATABASE/);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
 test("fails closed when OS-backed encryption is unavailable", async () => {
   const root = await mkdtemp(path.join(tmpdir(), "averidi-desktop-secrets-"));
   try {
