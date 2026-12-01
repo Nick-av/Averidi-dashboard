@@ -48,6 +48,16 @@ test("desktop protocol rewrites only same-backend redirects and preserves Set-Co
   assert.match(response.headers.get("set-cookie") ?? "", /HttpOnly/);
 });
 
+test("desktop protocol refuses redirects to external hosts", async () => {
+  const handler = createDesktopProtocolHandler({
+    port: 38123,
+    fetchImpl: async () => new Response(null, { status: 302, headers: { location: "https://example.com/login" } })
+  });
+  const response = await handler(new Request("averidi://app/dashboard/app/login"));
+  assert.equal(response.status, 403);
+  assert.match(await response.text(), /External navigation is not available/);
+});
+
 test("desktop startup requires loopback PostgreSQL, local credentials and explicit release policy", async () => {
   const common = {
     userDataPath: "/tmp/averidi-user",
