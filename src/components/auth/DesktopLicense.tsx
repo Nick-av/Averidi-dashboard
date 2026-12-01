@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 
 type LicenseState = {
   status: string;
@@ -59,5 +60,7 @@ export default function DesktopLicense() {
       <button disabled={busy || !token.trim()}>{busy ? "Activating…" : "Activate licence"}</button>
     </form>
     {message ? <p role="status">{message}</p> : null}
+    <p><Link href="/desktop-setup">Set up the first local account</Link></p>
+    <p><Link href="/login">Sign in to an existing local account</Link></p>
   </section></main>;
 }
