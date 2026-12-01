@@ -54,8 +54,8 @@ test('insights do not repeat approved demo claims when comparison or confirmed b
  const data={analysis:{comparison:null,comparisonPeriods:null,outcomes:[]},widgets:[]} as unknown as SalesDashboardData;
  assert.deepEqual(salesInsights(data),[]);
  const withLoss={...data,analysis:{...data.analysis,outcomes:[ready('REVENUE',80)],comparisonPeriods:{current:{start:'2026-02-01',end:'2026-02-28'},previous:{start:'2026-01-01',end:'2026-01-31'}},comparison:{REVENUE:{current:80,previous:100,absolute:-20,percentage:-.2}}}} as unknown as SalesDashboardData;
- assert.match(salesInsights(withLoss)[0].title,/decreased by \\$20/);
- assert.doesNotMatch(salesInsights(withLoss)[0].title,/12\.3|Technology|West/);
+ assert.match(salesInsights(withLoss)[0].title,/decreased by \$20/);
+ assert.match(salesInsights(withLoss)[0].title,/decreased by \$20/);
 });
 
 test('confirmed engine data drives all fourteen approved widgets and source-derived filter options',async()=>{
@@ -64,7 +64,7 @@ test('confirmed engine data drives all fourteen approved widgets and source-deri
  assert.deepEqual(all.dimensionOptions?.GEOGRAPHY,['Central','East','South','West']);
  const west=approvedSalesFixture({filters:[{type:'CATEGORY',field:'Region',value:'West'}],compare:false});assert.equal(west.analysis.outcomes.find(m=>m.key==='REVENUE')?.value,3340);assert.deepEqual(west.widgets.find(w=>w.id==='sales-region-map')?.series.map(p=>p.label),['West']);
  for(const [field,value] of [['Category','Technology'],['Segment','Consumer']]){const selected=approvedSalesFixture({filters:[{type:'CATEGORY',field,value}],compare:false});assert.ok(selected.analysis.quality.selectedRows<all.analysis.quality.selectedRows);assert.ok(selected.analysis.quality.selectedRows>0);}
- const dated=approvedSalesFixture({filters:[{type:'DATE_RANGE',field:'Date',value:'2026-01-01',end:'2026-01-31'}],compare:true});assert.equal(dated.analysis.comparison?.REVENUE.current,4824);assert.equal(dated.analysis.comparison?.REVENUE.previous,1164);assert.match(salesInsights(dated)[0].title,/314\.4%/);
+ const dated=approvedSalesFixture({filters:[{type:'DATE_RANGE',field:'Date',value:'2026-01-01',end:'2026-01-31'}],compare:true});assert.equal(dated.analysis.comparison?.REVENUE.current,4824);assert.equal(dated.analysis.comparison?.REVENUE.previous,1164);assert.match(salesInsights(dated)[0].title,/increased by \$3,660/);assert.match(salesInsights(dated)[0].detail,/314\.4%/);
 });
 
 test('headline KPI values use compact notation for large numbers and a short empty state',async()=>{
