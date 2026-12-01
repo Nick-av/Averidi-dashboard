@@ -41,7 +41,7 @@ export function assertPrivateWindowsStorageAclExport(exportBuffer, userSid) {
       rawSid === "LA" && userSid.endsWith("-500") ? userSid : rawSid;
     if (type !== "A" || flags !== "OICI" || rights !== "FA" ||
         objectType !== "" || inheritedObjectType !== "" || !expected.includes(sid) || seen.includes(sid)) {
-      throw new Error("DASHBOARD_STORAGE_WINDOWS_ACL_NOT_PRIVATE: " + sddl);
+      throw new Error("DASHBOARD_STORAGE_WINDOWS_ACL_NOT_PRIVATE");
     }
     seen.push(sid);
   }
