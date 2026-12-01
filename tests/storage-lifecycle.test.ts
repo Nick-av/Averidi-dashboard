@@ -1,4 +1,4 @@
-import {test} from 'node:test';
+import {test,after} from 'node:test';
 import {spawn} from 'node:child_process';
 import assert from 'node:assert/strict';
 import {createHash,randomUUID,randomBytes} from 'node:crypto';
@@ -6,6 +6,7 @@ import {mkdtemp,mkdir,utimes,writeFile,readFile,readdir,stat,unlink,rm} from 'no
 import path from 'node:path';
 import {tmpdir} from 'node:os';
 import {dashboardDb as db} from '../src/server/db';
+after(()=>db.$disconnect());
 import {dashboardStorageKey,dashboardStoragePath,dashboardWorkspaceArtifactKey,writeDashboardObject,readDashboardObject} from '../src/server/storage';
 import {writeWorkspaceObject} from '../src/server/workspace-storage';
 import {saveStoragePolicy,archiveDatasetForRetention} from '../src/features/storage/lifecycle';
