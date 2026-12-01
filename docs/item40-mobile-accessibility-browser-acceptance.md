@@ -26,7 +26,7 @@ The browser matrix executes five full customer-journey runs:
 - Firefox at desktop, with responsive accessibility/layout scans at all three viewport profiles
 - WebKit at desktop, with responsive accessibility/layout scans at all three viewport profiles
 
-The same main workspace, Studio, upload-preview and generated-dashboard states receive responsive and axe-core scans at all three viewport sizes in every browser engine.
+The same main workspace, Studio, upload-preview and generated-dashboard states receive responsive and axe-core scans at all three viewport sizes in every browser engine. The Chromium tablet and mobile runs also enable touch input and mobile browser emulation; the primary journey actions use touch taps at those sizes.
 
 The test is run against the isolated HTTPS browser fixture and disposable `dashboard_test` database. Billing, customer records, integrations and production services are not used by the browser matrix.
 
