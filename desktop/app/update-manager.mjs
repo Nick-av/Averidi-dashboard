@@ -1,6 +1,8 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { validateUpdateFeedUrl } from "./update-feed.cjs";
+import updateFeed from "./update-feed.cjs";
+
+const { validateUpdateFeedUrl } = updateFeed;
 
 const INITIAL_STATE = Object.freeze({ status: "idle", version: null, percent: 0, message: "Updates have not been checked." });
 
@@ -132,7 +134,7 @@ export function createDesktopUpdateManager({
       });
       return result;
     }
-    if (inFlight) return inFlight;
+    if (["downloading", "downloaded", "installing"].includes(state.status)) return { ...state };\n    if (inFlight) return inFlight;
     interactiveCheck = interactive;
     publish({ status: "checking", message: "Checking for updates…" });
     inFlight = (async () => {
