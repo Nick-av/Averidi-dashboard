@@ -5,6 +5,9 @@ on:
     branches: [app-creation]
     paths:
       - "desktop/runtime/**"
+      - "src/worker/**"
+      - "src/server/db.ts"
+      - "src/server/data-boundary.ts"
       - ".github/workflows/desktop-runtime-poc.yml"
   pull_request:
     paths:
