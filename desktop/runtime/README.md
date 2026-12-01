@@ -10,7 +10,7 @@ This package separates the desktop application's trusted local runtime from the 
 | PostgreSQL database | Per-user bundled PostgreSQL cluster selected in Item 25 | Loopback-only listener, authenticated connection, existing PostgreSQL schema and migrations |
 | Dashboard file/object storage | Per-user local filesystem store selected in Item 26 | Existing storage abstraction with the local backend; no dependency on hosted S3/R2 for local data |
 | Native analytics and document libraries | Existing Node.js application dependencies, installed/bundled for each target OS and CPU | DuckDB, Prisma, Sharp, Resvg and spreadsheet dependencies must load in the Node 22 runtime for each supported target |
-| Worker and scheduled jobs | Existing worker entry point, later supervised locally | Item 28; intentionally not started here |
+| Worker and scheduled jobs | Existing `src/worker/service.ts` started by the local Node 22 worker launcher | Runs against the customer-local PostgreSQL database; existing queue leases, job processors, report/dashboard schedules and maintenance tasks are reused unchanged |
 | Resend, Stripe, PayPal and remote connectors | Existing providers when online; explicit unavailable state when offline | External services, not local runtime dependencies; no fake local payment, email or connector success |
 | Hosted reverse proxy, TLS termination and release supervisor | Local desktop-origin and local process lifecycle, integrated with Electron later | Current hosted release supervisor is Linux/server-specific and is not reused as a desktop supervisor |
 
@@ -32,16 +32,16 @@ The caller must construct the environment from trusted desktop configuration and
 - The local PostgreSQL URL must use loopback, authenticated credentials and a database name dedicated to the desktop Dashboard.
 - DASHBOARD_STORAGE_BACKEND=local and DASHBOARD_STORAGE_ROOT must point to the customer-local data directory selected in Item 26.
 - The application server must bind to loopback only. It must not listen on LAN interfaces.
-- The current readiness route includes worker readiness when DASHBOARD_WORKER_ENABLED=true; Item 28 must start the worker before the full application is declared ready.
+- The current readiness route includes worker readiness when `DASHBOARD_WORKER_ENABLED=true`; the desktop runtime must start the local worker first and only then declare the full application ready.
 - src/server/request-origin.ts currently requires HTTPS for a configured public origin in production. The final desktop origin/TLS arrangement must be validated in Item 29; this item does not weaken existing origin/CSRF checks.
 - Local account/session key lifecycle belongs to Item 30. Do not invent a persistent signing secret or silently reuse hosted credentials here.
 - Billing, email delivery and remote integrations require network access. Offline operation must report these actions unavailable rather than queueing irreversible actions or claiming success.
 
 ## Deliberate scope boundary
 
-Implemented here: a reusable process supervisor, a Node 22 Next.js application-server launcher, local PostgreSQL/filesystem dependency validation, dependency mapping and cross-platform regression tests.
+Implemented here: a reusable process supervisor, Node 22 Next.js and worker launchers, local PostgreSQL/filesystem dependency validation, dependency mapping and cross-platform regression tests. The worker launcher runs the existing worker service as a separate supervised process, exposes a loopback-only readiness endpoint only after its initial database heartbeat, and stops it through the worker's existing graceful-abort path. Scheduled dashboard and report jobs continue to be dispatched by the existing worker against the local database; no remote Averidi worker or hosted queue is required.
 
-Not implemented here: Electron integration, starting the local PostgreSQL cluster, customer data-directory creation, local worker startup, HTTPS/local-origin setup, local authentication, licensing, backup, installers or production packaging. Those belong to Items 25–38. The process supervisor and launcher are isolated so the Electron main process can wire them in Item 29 without modifying dashboard domain logic.
+Not implemented here: Electron integration/orchestration, starting the local PostgreSQL cluster, customer data-directory creation, local HTTPS/origin setup, local authentication, licensing, backup, installers or production packaging. The worker launcher is implemented but is not yet started automatically by Electron; that wiring belongs to Item 29. Those belong to Items 25–38. The process supervisor and launcher are isolated so the Electron main process can wire them in Item 29 without modifying dashboard domain logic.
 
 ## Verification
 
