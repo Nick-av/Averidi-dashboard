@@ -9,10 +9,12 @@ import { startLocalPostgres } from "../../database/local-postgres.mjs";
 const repositoryRoot = path.resolve(import.meta.dirname, "../../..");
 const dataDirectory = await mkdtemp(path.join(tmpdir(), "averidi-local-postgres-"));
 const password = randomBytes(48).toString("base64url");
+const adminPassword = randomBytes(48).toString("base64url");
 
 const databaseOptions = {
   databaseDirectory: path.join(dataDirectory, "cluster"),
   logDirectory: path.join(dataDirectory, "logs"),
+  databaseAdminPassword: adminPassword,
   databasePassword: password,
   applicationRoot: repositoryRoot
 };
