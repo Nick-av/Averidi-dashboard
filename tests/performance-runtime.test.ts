@@ -8,9 +8,10 @@ import {buildDashboardWidgets} from '../src/engines/visualization/widgets';
 import {generateDashboardConfig} from '../src/engines/generation/dashboard-templates';
 import {crossDeliveryScenario} from './fixtures/cross-delivery-scenario';
 
+const performanceVersionId='performance-version';
 const confirmation=analysisConfirmationSchema.parse({
  confirmedMappings:[['id','ORDER'],['amount','REVENUE'],['cost','COST'],['day','TIME'],['channel','CHANNEL']].map(([sourceField,canonicalConcept])=>({sourceField,canonicalConcept})),
- metricRules:crossDeliveryScenario.metricRules('performance-'+randomUUID())
+ metricRules:crossDeliveryScenario.metricRules(performanceVersionId)
 });
 const sizes=[1_000,10_000,50_000] as const;
 function csvFor(rows:number){
@@ -28,7 +29,7 @@ async function execute(rows:number){
  const ingestionMs=performance.now()-ingestStart;
  assert.equal(prepared.rows.length,rows);
  const analysisStart=performance.now();
- const analysis=analyzeDashboardData(prepared,'performance-version',confirmation);
+ const analysis=analyzeDashboardData(prepared,performanceVersionId,confirmation);
  const analysisMs=performance.now()-analysisStart;
  assert.equal(analysis.quality.status,'PASS');
  assert.equal(analysis.quality.sourceRows,rows);
@@ -61,5 +62,5 @@ test('failed upload parsing leaves no partial prepared result and a valid retry 
  await assert.rejects(()=>prepareDashboardFile({bytes:malformed,fileName:'broken.csv'}),DashboardIngestValidationError);
  const retry=await prepareDashboardFile({bytes:csvFor(1_000),fileName:'retry.csv',preserveTextFields:retainedTextFields(confirmation)});
  assert.equal(retry.rows.length,1_000);
- assert.equal(analyzeDashboardData(retry,'retry-version',confirmation).quality.status,'PASS');
+ assert.equal(analyzeDashboardData(retry,performanceVersionId,confirmation).quality.status,'PASS');
 });
