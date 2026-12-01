@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { readFile, writeFile, open, rename, rm } from "node:fs/promises";
+import { readFile, open, rename, rm, mkdir } from "node:fs/promises";
 import path from "node:path";
 import { signDesktopLicensePayload } from "./license.mjs";
 
@@ -28,7 +28,7 @@ const payload = JSON.parse(payloadText);
 const token = signDesktopLicensePayload(payload, privateKey);
 const directory = path.dirname(outputPath);
 const temporary = outputPath + ".tmp-" + process.pid;
-await import("node:fs/promises").then(fs => fs.mkdir(directory, { recursive: true }));
+await mkdir(directory, { recursive: true });
 const handle = await open(temporary, "wx", 0o600);
 try {
   await handle.writeFile(token + "\n", "utf8");
