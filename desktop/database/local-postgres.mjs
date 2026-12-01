@@ -1,0 +1,362 @@
+import { spawn } from "node:child_process";
+import { createServer, createConnection } from "node:net";
+import { open, lstat, mkdir, readFile, readdir, realpath, rm } from "node:fs/promises";
+import { randomUUID } from "node:crypto";
+import path from "node:path";
+
+const DATABASE_NAME = "averidi_dashboard_local";
+const ADMIN_USER = "averidi_admin";
+const APPLICATION_USER = "averidi_dashboard";
+const POSTGRES_MAJOR = "18";
+const LOOPBACK = "127.0.0.1";
+
+function platformPackage() {
+  if (process.platform === "win32" && process.arch === "x64") return "@embedded-postgres/windows-x64";
+  if (process.platform === "darwin" && process.arch === "x64") return "@embedded-postgres/darwin-x64";
+  if (process.platform === "darwin" && process.arch === "arm64") return "@embedded-postgres/darwin-arm64";
+  throw new Error("DESKTOP_DATABASE_UNSUPPORTED_PLATFORM");
+}
+
+export async function resolveLocalPostgresBinaries({ binaryDirectory } = {}) {
+  let directory = binaryDirectory;
+  if (!directory) {
+    const packageName = platformPackage();
+    let binaries;
+    try { binaries = await import(packageName); }
+    catch { throw new Error("DESKTOP_DATABASE_POSTGRES_BINARIES_NOT_INSTALLED"); }
+    directory = path.dirname(binaries.pg_ctl);
+  }
+  if (typeof directory !== "string" || !path.isAbsolute(directory)) {
+    throw new Error("DESKTOP_DATABASE_INVALID_BINARY_DIRECTORY");
+  }
+  const extension = process.platform === "win32" ? ".exe" : "";
+  const result = Object.freeze({
+    initdb: path.join(directory, "initdb" + extension),
+    pg_ctl: path.join(directory, "pg_ctl" + extension),
+    psql: path.join(directory, "psql" + extension)
+  });
+  for (const [name, executable] of Object.entries(result)) {
+    const info = await lstat(executable).catch(() => null);
+    if (!info?.isFile() || info.isSymbolicLink()) {
+      throw new Error("DESKTOP_DATABASE_POSTGRES_BINARY_MISSING_" + name.toUpperCase());
+    }
+    const resolved = await realpath(executable);
+    if (!resolved.startsWith(path.resolve(directory) + path.sep)) {
+      throw new Error("DESKTOP_DATABASE_POSTGRES_BINARY_OUTSIDE_DIRECTORY");
+    }
+  }
+  return result;
+}
+
+function commandEnvironment(extra = {}) {
+  return {
+    PATH: process.env.PATH ?? "",
+    ...(process.env.HOME ? { HOME: process.env.HOME } : {}),
+    ...(process.env.TMPDIR ? { TMPDIR: process.env.TMPDIR } : {}),
+    ...(process.env.SYSTEMROOT ? { SYSTEMROOT: process.env.SYSTEMROOT } : {}),
+    ...(process.env.WINDIR ? { WINDIR: process.env.WINDIR } : {}),
+    ...extra
+  };
+}
+
+export function runLocalDatabaseCommand(executable, args, {
+  env = {},
+  timeoutMs = 60_000,
+  allowFailure = false
+} = {}) {
+  return new Promise((resolve, reject) => {
+    const child = spawn(executable, args, {
+      env: commandEnvironment(env),
+      shell: false,
+      windowsHide: true,
+      stdio: ["ignore", "pipe", "pipe"]
+    });
+    let stdout = "";
+    let stderr = "";
+    let settled = false;
+    const finish = (error, result) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      if (error) reject(error);
+      else resolve(result);
+    };
+    child.stdout.on("data", chunk => { stdout = (stdout + chunk.toString("utf8")).slice(-32_000); });
+    child.stderr.on("data", chunk => { stderr = (stderr + chunk.toString("utf8")).slice(-32_000); });
+    child.once("error", error => finish(new Error("DESKTOP_DATABASE_COMMAND_START_FAILED", { cause: error })));
+    child.once("close", (code, signal) => {
+      const result = { code: code ?? 1, signal, stdout, stderr };
+      if (code === 0 || allowFailure) finish(null, result);
+      else finish(new Error("DESKTOP_DATABASE_COMMAND_FAILED: " + path.basename(executable) +
+        " exited " + (code ?? signal ?? "unknown") + ": " + (stderr || stdout).slice(-4000)));
+    });
+    const timer = setTimeout(() => {
+      child.kill("SIGTERM");
+      finish(new Error("DESKTOP_DATABASE_COMMAND_TIMEOUT: " + path.basename(executable)));
+    }, timeoutMs);
+    timer.unref?.();
+  });
+}
+
+async function allocateLoopbackPort() {
+  const server = createServer();
+  await new Promise((resolve, reject) => {
+    server.once("error", reject);
+    server.listen(0, LOOPBACK, resolve);
+  });
+  const address = server.address();
+  if (!address || typeof address === "string") throw new Error("DESKTOP_DATABASE_PORT_ALLOCATION_FAILED");
+  const port = address.port;
+  await new Promise((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
+  return port;
+}
+
+async function fileExists(file) {
+  try { await lstat(file); return true; }
+  catch (error) { if (error.code === "ENOENT") return false; throw error; }
+}
+
+async function directoryIsEmpty(directory) {
+  return (await readdir(directory)).length === 0;
+}
+
+async function readPostmasterPid(databaseDirectory) {
+  const file = path.join(databaseDirectory, "postmaster.pid");
+  const lines = (await readFile(file, "utf8")).split(/\r?\n/);
+  const pid = Number(lines[0]);
+  const storedDirectory = lines[1];
+  const port = Number(lines[3]);
+  const listenAddresses = lines[5] ?? "";
+  if (!Number.isSafeInteger(pid) || pid < 1 || !path.isAbsolute(storedDirectory) ||
+      !Number.isInteger(port) || port < 1024 || port > 65535) {
+    throw new Error("DESKTOP_DATABASE_POSTMASTER_PID_INVALID");
+  }
+  const sameDirectory = process.platform === "win32"
+    ? path.resolve(storedDirectory).toLowerCase() === path.resolve(databaseDirectory).toLowerCase()
+    : path.resolve(storedDirectory) === path.resolve(databaseDirectory);
+  if (!sameDirectory || (listenAddresses && listenAddresses !== LOOPBACK)) {
+    throw new Error("DESKTOP_DATABASE_POSTMASTER_IDENTITY_MISMATCH");
+  }
+  return { pid, port };
+}
+
+async function portAcceptsConnections(port, timeoutMs = 500) {
+  return new Promise(resolve => {
+    const socket = createConnection({ host: LOOPBACK, port });
+    const timer = setTimeout(() => { socket.destroy(); resolve(false); }, timeoutMs);
+    socket.once("connect", () => { clearTimeout(timer); socket.destroy(); resolve(true); });
+    socket.once("error", () => { clearTimeout(timer); resolve(false); });
+  });
+}
+
+async function waitForPortClosed(port, timeoutMs = 15_000) {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    if (!(await portAcceptsConnections(port, 300))) return;
+    await new Promise(resolve => setTimeout(resolve, 100));
+  }
+  throw new Error("DESKTOP_DATABASE_PORT_REMAINS_OPEN_AFTER_SHUTDOWN");
+}
+
+async function runPsql(binaries, port, password, database, sql) {
+  return runLocalDatabaseCommand(binaries.psql, [
+    "-X", "-A", "-t", "-v", "ON_ERROR_STOP=1",
+    "-h", LOOPBACK, "-p", String(port), "-U", ADMIN_USER, "-d", database,
+    "-c", sql
+  ], {
+    env: { PGPASSWORD: password, PGCONNECT_TIMEOUT: "5", PGSSLMODE: "disable" },
+    timeoutMs: 15_000
+  });
+}
+
+function connectionUrl(port, password) {
+  const url = new URL("postgresql://");
+  url.username = APPLICATION_USER;
+  url.password = password;
+  url.hostname = LOOPBACK;
+  url.port = String(port);
+  url.pathname = "/" + DATABASE_NAME;
+  url.searchParams.set("schema", "public");
+  return url.toString();
+}
+
+/**
+ * Start the pinned native PostgreSQL 18 cluster using pg_ctl directly.
+ * Shutdown uses pg_ctl's synchronous fast/immediate modes rather than the
+ * embedded-postgres wrapper's Windows taskkill process-tree implementation.
+ */
+export async function startLocalPostgres({
+  databaseDirectory,
+  logDirectory,
+  databasePassword,
+  binaryDirectory,
+  binaries: injectedBinaries,
+  allocatePort = allocateLoopbackPort,
+  command = runLocalDatabaseCommand
+}) {
+  if (typeof databaseDirectory !== "string" || !path.isAbsolute(databaseDirectory) ||
+      typeof logDirectory !== "string" || !path.isAbsolute(logDirectory) ||
+      typeof databasePassword !== "string" || databasePassword.length < 32) {
+    throw new Error("DESKTOP_DATABASE_INVALID_CONFIGURATION");
+  }
+  const databaseRoot = path.resolve(databaseDirectory);
+  const logsRoot = path.resolve(logDirectory);
+  if (databaseRoot === path.parse(databaseRoot).root || logsRoot === path.parse(logsRoot).root) {
+    throw new Error("DESKTOP_DATABASE_INVALID_DATA_DIRECTORY");
+  }
+  await mkdir(databaseRoot, { recursive: true, mode: 0o700 });
+  await mkdir(logsRoot, { recursive: true, mode: 0o700 });
+  for (const directory of [databaseRoot, logsRoot]) {
+    const info = await lstat(directory);
+    if (!info.isDirectory() || info.isSymbolicLink() || await realpath(directory) !== directory) {
+      throw new Error("DESKTOP_DATABASE_DIRECTORY_NOT_PRIVATE");
+    }
+  }
+
+  const binaries = injectedBinaries ?? await resolveLocalPostgresBinaries({ binaryDirectory });
+  const pgVersionFile = path.join(databaseRoot, "PG_VERSION");
+  const pidFile = path.join(databaseRoot, "postmaster.pid");
+  const initialized = await fileExists(pgVersionFile);
+  if (initialized) {
+    const version = (await readFile(pgVersionFile, "utf8")).trim();
+    if (version !== POSTGRES_MAJOR) throw new Error("DESKTOP_DATABASE_UNSUPPORTED_CLUSTER_VERSION");
+  } else if (!(await directoryIsEmpty(databaseRoot))) {
+    throw new Error("DESKTOP_DATABASE_UNINITIALIZED_DIRECTORY_NOT_EMPTY");
+  }
+
+  let port;
+  let startedHere = false;
+  let stopped = false;
+  let ownsCluster = false;
+  const logFile = path.join(logsRoot, "postgresql.log");
+  const passwordFile = path.join(path.dirname(databaseRoot), ".postgres-password-" + randomUUID());
+
+  const run = (executable, args, options = {}) => command(executable, args, options);
+  const stop = async () => {
+    if (stopped) return;
+    if (!(await fileExists(pidFile))) {
+      if (port !== undefined) await waitForPortClosed(port);
+      stopped = true;
+      return;
+    }
+    let fastError;
+    try {
+      await run(binaries.pg_ctl, ["-D", databaseRoot, "-m", "fast", "-w", "-t", "30", "stop"], { timeoutMs: 40_000 });
+    } catch (error) {
+      fastError = error;
+      if (await fileExists(pidFile)) {
+        await run(binaries.pg_ctl, ["-D", databaseRoot, "-m", "immediate", "-w", "-t", "30", "stop"], {
+          timeoutMs: 40_000
+        }).catch(() => {});
+      }
+    }
+    if (await fileExists(pidFile)) {
+      throw new Error("DESKTOP_DATABASE_POSTGRES_PROCESS_DID_NOT_EXIT", { cause: fastError });
+    }
+    if (port !== undefined) await waitForPortClosed(port);
+    stopped = true;
+  };
+
+  try {
+    let serverRunning = false;
+    if (initialized) {
+      const status = await run(binaries.pg_ctl, ["-D", databaseRoot, "status"], {
+        timeoutMs: 10_000, allowFailure: true
+      });
+      serverRunning = status.code === 0;
+      if (serverRunning) {
+        const pid = await readPostmasterPid(databaseRoot);
+        port = pid.port;
+        ownsCluster = true;
+        if (!(await portAcceptsConnections(port))) {
+          throw new Error("DESKTOP_DATABASE_RUNNING_CLUSTER_NOT_ACCEPTING_CONNECTIONS");
+        }
+      } else if (await fileExists(pidFile)) {
+        throw new Error("DESKTOP_DATABASE_STALE_POSTMASTER_PID");
+      }
+    }
+
+    if (!initialized) {
+      const handle = await open(passwordFile, "wx", 0o600);
+      try { await handle.writeFile(databasePassword + "\n", "utf8"); await handle.sync(); }
+      finally { await handle.close(); }
+      try {
+        await run(binaries.initdb, [
+          "--pgdata=" + databaseRoot,
+          "--username=" + ADMIN_USER,
+          "--pwfile=" + passwordFile,
+          "--auth-host=scram-sha-256",
+          "--auth-local=scram-sha-256",
+          "--encoding=UTF8",
+          "--locale=C"
+        ], { timeoutMs: 120_000 });
+      } finally {
+        await rm(passwordFile, { force: true });
+      }
+    }
+
+    if (!serverRunning) {
+      port = await allocatePort();
+      if (!Number.isInteger(port) || port < 1024 || port > 65535) {
+        throw new Error("DESKTOP_DATABASE_INVALID_LOOPBACK_PORT");
+      }
+      await run(binaries.pg_ctl, [
+        "-D", databaseRoot,
+        "-l", logFile,
+        "-o", "-h " + LOOPBACK + " -p " + port + " -c listen_addresses=" + LOOPBACK + " -c password_encryption=scram-sha-256",
+        "-w", "-t", "60", "start"
+      ], { timeoutMs: 75_000 });
+      startedHere = true;
+      ownsCluster = true;
+    }
+
+    const listenAddresses = await runPsql(binaries, port, databasePassword, "postgres",
+      "SHOW listen_addresses");
+    if (listenAddresses.stdout.trim() !== LOOPBACK) {
+      throw new Error("DESKTOP_DATABASE_LISTENER_NOT_LOOPBACK");
+    }
+
+    const roleExists = await runPsql(binaries, port, databasePassword, "postgres",
+      "SELECT 1 FROM pg_roles WHERE rolname = '" + APPLICATION_USER + "'");
+    if (roleExists.stdout.trim() !== "1") {
+      await runPsql(binaries, port, databasePassword, "postgres",
+        "CREATE ROLE " + APPLICATION_USER + " LOGIN PASSWORD '" + databasePassword +
+        "' NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION");
+    }
+    const databaseExists = await runPsql(binaries, port, databasePassword, "postgres",
+      "SELECT 1 FROM pg_database WHERE datname = '" + DATABASE_NAME + "'");
+    if (databaseExists.stdout.trim() !== "1") {
+      await runPsql(binaries, port, databasePassword, "postgres",
+        "CREATE DATABASE " + DATABASE_NAME + " OWNER " + APPLICATION_USER);
+    }
+    const appIdentity = await runLocalDatabaseCommand(binaries.psql, [
+      "-X", "-A", "-t", "-v", "ON_ERROR_STOP=1",
+      "-h", LOOPBACK, "-p", String(port), "-U", APPLICATION_USER, "-d", DATABASE_NAME,
+      "-c", "SELECT current_user || '|' || current_database()"
+    ], {
+      env: { PGPASSWORD: databasePassword, PGCONNECT_TIMEOUT: "5", PGSSLMODE: "disable" },
+      timeoutMs: 15_000
+    });
+    if (appIdentity.stdout.trim() !== APPLICATION_USER + "|" + DATABASE_NAME) {
+      throw new Error("DESKTOP_DATABASE_APPLICATION_ROLE_VERIFICATION_FAILED");
+    }
+
+    return Object.freeze({
+      port,
+      databaseUrl: connectionUrl(port, databasePassword),
+      databaseDirectory: databaseRoot,
+      async stop() {
+        await stop();
+      }
+    });
+  } catch (error) {
+    if (ownsCluster || startedHere) {
+      try { await stop(); } catch (stopError) {
+        throw new AggregateError([error, stopError], "DESKTOP_DATABASE_STARTUP_AND_CLEANUP_FAILED");
+      }
+    }
+    throw error;
+  } finally {
+    await rm(passwordFile, { force: true });
+  }
+}
