@@ -136,6 +136,7 @@ export async function startDesktopApplication({
       DASHBOARD_DESKTOP_MODE: "true",
       DASHBOARD_DESKTOP_INSTALLATION_ID: secrets.installationId,
       DASHBOARD_DESKTOP_LICENSE_PATH: licensePath,
+      DASHBOARD_DESKTOP_LICENSE_CLOCK_PATH: path.join(licenseDirectory, "clock-state.json"),
       AVERIDI_DESKTOP_LICENSE_PUBLIC_KEY: licensePublicKey,
       DASHBOARD_PUBLIC_ORIGIN: publicOrigin,
       DASHBOARD_RELEASE_MODE: releaseMode
