@@ -76,7 +76,7 @@ jobs:
           retention-days: 14
   pwa-acceptance:
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 60
     services:
       dashboard-postgres:
         image: postgres:17-alpine
@@ -105,6 +105,7 @@ jobs:
       DASHBOARD_ADMIN_BRIDGE_ENABLED: "false"
       CHECKPOINT_DISABLE: "1"
       NEXT_TELEMETRY_DISABLED: "1"
+      DASHBOARD_BROWSER_A11Y_REPORT_DIRECTORY: ${{ github.workspace }}/.local/verification/accessibility
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -113,8 +114,8 @@ jobs:
           cache: npm
       - name: Install locked dependencies
         run: npm ci --no-audit --no-fund
-      - name: Install Chromium and WebKit browser engines
-        run: npx playwright install --with-deps chromium webkit
+      - name: Install Chromium, Firefox and WebKit browser engines
+        run: npx playwright install --with-deps chromium firefox webkit
       - name: Prepare isolated Dashboard database and storage
         run: |
           npm run db:validate
@@ -136,5 +137,5 @@ jobs:
         run: node scripts/test-auth-worker.mjs tests/browser/authentication.test.ts
       - name: Test desktop offline first-run account setup and local authentication
         run: node scripts/test-auth-worker.mjs tests/browser/desktop-authentication.test.ts
-      - name: Test uploads, dashboard generation, editing, reporting and billing in the hosted PWA browser workflow
-        run: node --import tsx scripts/test-bi-browser.mjs
+      - name: Test the complete responsive and accessible customer journey in Chromium, Firefox and WebKit
+        run: npm run verify:mobile-accessibility
