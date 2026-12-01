@@ -52,7 +52,7 @@ const child = spawn(executable, ["--user-data-dir=" + userDataDirectory], {
   detached: process.platform === "darwin",
   windowsHide: true
 });
-let childOutput = "";\nfor (const stream of [child.stdout, child.stderr]) stream?.on("data", chunk => { childOutput = (childOutput + chunk.toString("utf8")).slice(-16_000); });\nconst exited = new Promise(resolve => child.once("exit", (code, signal) => resolve({ code, signal })));\nconst spawnFailure = new Promise((_, reject) => child.once("error", reject));
+let childOutput = "";\nfor (const stream of [child.stdout, child.stderr]) stream?.on("data", chunk => { childOutput = (childOutput + chunk.toString("utf8")).slice(-16_000); });\nconst exited = new Promise(resolve => child.once("exit", (code, signal) => resolve({ code, signal })));\nconst started = new Promise((resolve, reject) => { child.once("spawn", resolve); child.once("error", reject); });
 let stopped = false;
 
 async function stopApplication() {
@@ -75,7 +75,7 @@ async function stopApplication() {
 }
 
 try {
-  if (!child.pid) throw new Error("DESKTOP_ACCEPTANCE_APPLICATION_DID_NOT_START");\n  await Promise.race([spawnFailure, Promise.resolve()]);
+  if (!child.pid) throw new Error("DESKTOP_ACCEPTANCE_APPLICATION_DID_NOT_START");\n  await started;
   const deadline = Date.now() + 180_000;
   let databaseVersionFile = null;
   while (Date.now() < deadline) {
