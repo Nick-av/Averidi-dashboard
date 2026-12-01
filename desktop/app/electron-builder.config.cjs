@@ -49,8 +49,8 @@ build.mac = {
   ...build.mac,
   icon: path.join(iconDirectory, "averidi-dashboard.icns"),
   target: [
-    { target: "dmg", arch: ["x64", "arm64"] },
-    { target: "zip", arch: ["x64", "arm64"] }
+    { target: "dmg", arch: [process.arch] },
+    { target: "zip", arch: [process.arch] }
   ],
   category: "public.app-category.business",
   hardenedRuntime: releaseBuild,
