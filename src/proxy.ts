@@ -49,6 +49,9 @@ function releaseResponse(request:NextRequest) {
     if(!localAccessPaths.has(pathname)) {
       const licence = desktopLicenseStatus();
       if(licence.status!=="ACTIVE"&&licence.status!=="OFFLINE_GRACE") {
+        if(["GET","HEAD"].includes(request.method)&&!pathname.startsWith("/api/")) {
+          return NextResponse.redirect(new URL("/dashboard/app/desktop-license",request.url));
+        }
         return NextResponse.json({
           error:"DESKTOP_LICENSE_REQUIRED",
           status:licence.status,
