@@ -1,9 +1,10 @@
-import {test} from "node:test";
+import {test,after} from "node:test";
 import assert from "node:assert/strict";
 import {randomUUID} from "node:crypto";
 import {dashboardDb} from "../src/server/db";
 import {jwtVerify} from "jose";
 import {issueDashboardBrowserSession,verifyDashboardBrowserSession} from "../src/server/browser-session";
+after(()=>dashboardDb.$disconnect());
 
 test("signed Dashboard session includes controlled issuer, audience, short expiry and generation",async()=>{
  const prev=process.env.DASHBOARD_SESSION_SECRET;
