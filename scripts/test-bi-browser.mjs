@@ -16,7 +16,7 @@ import path from 'node:path';
 import {spawn,spawnSync} from 'node:child_process';
 import http from 'node:http';
 import https from 'node:https';
-import {chromium} from 'playwright';
+import {chromium,firefox,webkit} from 'playwright';
 import AxeBuilder from '@axe-core/playwright';
 import * as widgetTargetModule from '../tests/fixtures/widget-target-browser.ts';
 const {verifyWidgetTargets}=widgetTargetModule.default??widgetTargetModule;
@@ -50,17 +50,24 @@ import * as dbModule from '../src/server/db.ts';
 import * as sessionModule from '../src/server/browser-session.ts';
 const {dashboardDb:db}=dbModule.default??dbModule;
 const {issueDashboardBrowserSession}=sessionModule.default??sessionModule;
-const customerBilling=spawnSync(process.execPath,['--import','tsx','scripts/test-customer-billing-browser.mjs'],{stdio:'inherit',env:process.env});
-if(customerBilling.error)throw customerBilling.error;if(customerBilling.status!==0)throw Error('Customer billing browser acceptance failed.');
-const requestLimits=spawnSync(process.execPath,['--import','tsx','scripts/test-request-limits.mjs'],{stdio:'inherit',env:process.env});
-if(requestLimits.error)throw requestLimits.error;if(requestLimits.status!==0)throw Error('Production request-limit acceptance failed.');
+if(browserEngine==='chromium'){
+ const customerBilling=spawnSync(process.execPath,['--import','tsx','scripts/test-customer-billing-browser.mjs'],{stdio:'inherit',env:process.env});
+ if(customerBilling.error)throw customerBilling.error;if(customerBilling.status!==0)throw Error('Customer billing browser acceptance failed.');
+ const requestLimits=spawnSync(process.execPath,['--import','tsx','scripts/test-request-limits.mjs'],{stdio:'inherit',env:process.env});
+ if(requestLimits.error)throw requestLimits.error;if(requestLimits.status!==0)throw Error('Production request-limit acceptance failed.');
+}
 const url=new URL(process.env.DASHBOARD_DATABASE_URL??'');
 if(!['localhost','127.0.0.1'].includes(url.hostname)||decodeURIComponent(url.pathname)!=='/dashboard_test')throw Error('Browser acceptance requires the isolated loopback dashboard_test database.');
 const root=await mkdtemp(path.join(tmpdir(),'dashboard-bi-browser-'));
 const priorSecret=process.env.DASHBOARD_SESSION_SECRET;
 const children=[];let browser,proxy,workspace,user;
 const accessibility={scans:[]};
-async function checkAccessibility(page,phase){const result=await new AxeBuilder({page}).withTags(['wcag2a','wcag2aa','wcag21a','wcag21aa']).analyze();accessibility.scans.push({phase,violations:result.violations.map(v=>({id:v.id,impact:v.impact,description:v.description,nodes:v.nodes.map(n=>({target:n.target,failureSummary:n.failureSummary}))}))});if(process.env.DASHBOARD_BROWSER_A11Y_REPORT)await writeFile(process.env.DASHBOARD_BROWSER_A11Y_REPORT,JSON.stringify(accessibility,null,2)+'\n');assert.deepEqual(accessibility.scans.at(-1).violations,[],phase+' WCAG violations');}
+async function checkAccessibility(page,phase){const result=await new AxeBuilder({page}).withTags(['wcag2a','wcag2aa','wcag21a','wcag21aa']).analyze();accessibility.scans.push({phase,engine:browserEngine,viewport:await page.evaluate(()=>({width:innerWidth,height:innerHeight})),violations:result.violations.map(v=>({id:v.id,impact:v.impact,description:v.description,nodes:v.nodes.map(n=>({target:n.target,failureSummary:n.failureSummary}))}))});if(process.env.DASHBOARD_BROWSER_A11Y_REPORT)await writeFile(process.env.DASHBOARD_BROWSER_A11Y_REPORT,JSON.stringify(accessibility,null,2)+'\n');assert.deepEqual(accessibility.scans.at(-1).violations,[],phase+' WCAG violations');}
+const browserEngine=process.env.DASHBOARD_BROWSER_ENGINE??'chromium';
+const browserTypes={chromium,firefox,webkit};
+if(!(browserEngine in browserTypes))throw Error('Unsupported Dashboard browser engine: '+browserEngine);
+async function checkResponsiveAccessibility(page,phase){for(const viewport of [{name:'desktop',width:1440,height:900},{name:'tablet',width:768,height:1024},{name:'mobile',width:390,height:844}]){await page.setViewportSize({width:viewport.width,height:viewport.height});const dimensions=await page.evaluate(()=>({viewport:innerWidth,document:document.documentElement.scrollWidth,body:document.body.scrollWidth}));assert.ok(dimensions.document<=dimensions.viewport+1,phase+' document overflows '+viewport.name+': '+JSON.stringify(dimensions));assert.ok(dimensions.body<=dimensions.viewport+1,phase+' body overflows '+viewport.name+': '+JSON.stringify(dimensions));await checkAccessibility(page,phase+'-'+viewport.name);}await page.setViewportSize({width:1280,height:900});}
+async function checkVisibleKeyboardFocus(page,phase){await page.keyboard.press('Tab');const focus=await page.evaluate(()=>{const el=document.activeElement;if(!el||el===document.body)return null;const style=getComputedStyle(el);return {tag:el.tagName,label:el.getAttribute('aria-label')||el.textContent?.trim().slice(0,80)||'',focusVisible:el.matches(':focus-visible'),outlineStyle:style.outlineStyle,outlineWidth:parseFloat(style.outlineWidth)||0,boxShadow:style.boxShadow};});assert.ok(focus&&focus.focusVisible&&(focus.outlineStyle!=='none'&&focus.outlineWidth>0||focus.boxShadow!=='none'),phase+' keyboard focus is not visibly indicated: '+JSON.stringify(focus));}
 function listen(server){return new Promise((resolve,reject)=>{server.once('error',reject);server.listen(0,'127.0.0.1',()=>resolve(server.address().port));});}
 async function freePort(){const s=http.createServer();const port=await listen(s);await new Promise(resolve=>s.close(resolve));return port;}
 async function waitReady(port){for(let i=0;i<150;i++){try{if((await fetch(`http://127.0.0.1:${port}/dashboard/app/api/health`)).ok)return;}catch{}await new Promise(resolve=>setTimeout(resolve,200));}throw Error('Dashboard test application did not start.');}
@@ -88,16 +95,18 @@ try{
  const workerHealth=spawnSync(process.execPath,['--import','tsx','scripts/check-worker.mjs'],{env,encoding:'utf8'});assert.equal(workerHealth.status,0,workerHealth.stderr);assert.equal(JSON.parse(workerHealth.stdout.trim()).healthy,true);
  console.log('PASS: live production web, restricted-role database, private storage and separate worker are ready together.');
  const spki=createHash('sha256').update(new X509Certificate(await readFile(cert)).publicKey.export({type:'spki',format:'der'})).digest('base64');
- browser=await chromium.launch({headless:true,args:['--ignore-certificate-errors-spki-list='+spki,...(process.env.DASHBOARD_BROWSER_EXECUTABLE?['--no-sandbox','--disable-dev-shm-usage','--disable-gpu']:[])],...(process.env.DASHBOARD_BROWSER_EXECUTABLE?{executablePath:process.env.DASHBOARD_BROWSER_EXECUTABLE}:{})});
- await verifyPublicDemo(browser,origin,db,checkAccessibility);
- const context=await browser.newContext({ignoreHTTPSErrors:false,viewport:{width:1280,height:900}});
+ browser=await browserTypes[browserEngine].launch({headless:true,...(browserEngine==='chromium'?{args:['--ignore-certificate-errors-spki-list='+spki,...(process.env.DASHBOARD_BROWSER_EXECUTABLE?['--no-sandbox','--disable-dev-shm-usage','--disable-gpu']:[])],...(process.env.DASHBOARD_BROWSER_EXECUTABLE?{executablePath:process.env.DASHBOARD_BROWSER_EXECUTABLE}:{})}:{})});
+ await verifyPublicDemo(browser,origin,db,checkAccessibility,browserEngine!=='chromium');
+ const context=await browser.newContext({ignoreHTTPSErrors:browserEngine!=='chromium',viewport:{width:1280,height:900}});
  await context.addCookies([{name:'__Secure-averidi-dashboard',value:token,domain:'localhost',path:'/dashboard/app',secure:true,httpOnly:true,sameSite:'Lax'}]);
  const page=await context.newPage();page.setDefaultTimeout(25000);const errors=[];page.on('pageerror',e=>errors.push(e.message));page.on('response',response=>{if(response.status()>=400)console.error('Browser HTTP failure',response.status(),new URL(response.url()).pathname);});
  await page.goto(`${origin}/dashboard/app/workspaces/${workspace.id}`);
  await page.getByRole('heading',{name:'No dashboards yet',exact:true}).waitFor();
- await checkAccessibility(page,'empty-workspace-overview');
+ await checkVisibleKeyboardFocus(page,'workspace overview');
+ await checkResponsiveAccessibility(page,'empty-workspace-overview');
  await page.getByRole('link',{name:'Choose a dashboard',exact:true}).click();
  await page.getByRole('heading',{name:'Dashboard Studio',exact:true}).waitFor();
+ await checkResponsiveAccessibility(page,'dashboard-studio-start');
  assert.equal(await page.getByRole('region',{name:'Getting started',exact:true}).count(),0);
  await page.getByRole('region',{name:'Choose dashboard type',exact:true}).getByRole('button',{name:/^Sales performance\b/}).click();
  await page.getByRole('region',{name:'Getting started',exact:true}).getByText('1 of 6 steps complete.',{exact:true}).waitFor();
@@ -106,6 +115,8 @@ try{
  await page.getByLabel('CSV, JSON or Excel file').setInputFiles({name:'orders.csv',mimeType:'text/csv',buffer:Buffer.from(crossDeliveryScenario.csv)});
  await page.getByRole('button',{name:'Upload and profile dataset',exact:true}).click();
  await page.getByText('Review suggested field meanings (not yet confirmed)',{exact:true}).waitFor();
+ const uploadControl=page.getByLabel('CSV, JSON or Excel file');assert.ok(await uploadControl.evaluate(element=>element instanceof HTMLInputElement&&element.type==='file'&&element.labels?.length));
+ await checkResponsiveAccessibility(page,'dataset-upload-preview');
  await page.getByText('Review suggested field meanings (not yet confirmed)',{exact:true}).focus();await page.keyboard.press('Enter');
  for(const [field,concept] of crossDeliveryScenario.mappings)await page.getByLabel('Meaning of '+field,{exact:true}).selectOption(concept);
  await page.getByRole('button',{name:'Save confirmed field meanings',exact:true}).click();
@@ -119,6 +130,9 @@ try{
  const renderStarted=Date.now();
  await page.getByRole('button',{name:'Create sales performance',exact:true}).waitFor();await page.getByRole('button',{name:'Create sales performance',exact:true}).click();
  const canvas=page.getByRole('region',{name:'Dashboard results',exact:true});await canvas.getByText(`${crossDeliveryScenario.expected.kpis.REVENUE.toFixed(2)}`,{exact:false}).waitFor();assert.ok(Date.now()-renderStarted<15000,'Dashboard fixture rendering exceeded 15 seconds');
+ await checkResponsiveAccessibility(page,'generated-dashboard');
+ assert.ok(await canvas.getByRole('table').count()>0,'Charts must expose their exact values in an accessible data table');
+ const salesHost=page.locator('[data-sales-dashboard]');if(await salesHost.count()){const liveStatus=salesHost.locator('.live-status');assert.equal(await liveStatus.getAttribute('role'),'status');assert.equal(await liveStatus.getAttribute('aria-live'),'polite');const dateButton=salesHost.locator('.filter.date');if(await dateButton.count()){await dateButton.focus();await page.keyboard.press('Enter');assert.equal(await dateButton.getAttribute('aria-expanded'),'true');const datePanel=salesHost.locator('form.live-date-panel');assert.ok(await datePanel.isVisible(),'Date range disclosure must open for keyboard users');const fromDate=salesHost.getByLabel('Sales from date');assert.ok(await fromDate.evaluate(element=>{const root=element.getRootNode();return root instanceof ShadowRoot?root.activeElement===element:document.activeElement===element;}),'Opening the date range must move focus into its controls');await page.keyboard.press('Escape');assert.equal(await dateButton.getAttribute('aria-expanded'),'false');assert.ok(await dateButton.evaluate(element=>{const root=element.getRootNode();return root instanceof ShadowRoot?root.activeElement===element:document.activeElement===element;}),'Escape must close the date range and restore focus');}}
  const guide=page.getByRole('region',{name:'Getting started',exact:true});await guide.getByText('Understand targets, freshness and updates',{exact:true}).click();await guide.getByText('Neither timestamp proves that an external provider has supplied every expected record.',{exact:false}).waitFor();await guide.getByRole('link',{name:'Review targets, alert rules and notifications',exact:true}).waitFor();await checkAccessibility(page,'onboarding-guidance-expanded');
  await canvas.getByRole('region',{name:'Dashboard source quality',exact:true}).getByText('Dashboard source quality: Pass',{exact:true}).waitFor();
  await checkAccessibility(page,'populated-dashboard');
@@ -136,7 +150,7 @@ try{
  const metricTable=page.getByRole('region',{name:'Metric results table',exact:true});await metricTable.focus();await page.keyboard.press('ArrowRight');await page.waitForFunction(element=>element.scrollLeft>0,await metricTable.elementHandle());
  await checkAccessibility(page,'mobile-dashboard');
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Mobile viewport has horizontal overflow');
- console.log('PASS: keyboard and WCAG 2.1 A/AA checks on empty, populated and mobile Studio.');
+ console.log('PASS: keyboard navigation, visible focus, responsive desktop/tablet/mobile layouts, upload labels, chart data tables, live announcements, date-range disclosure and WCAG 2.1 A/AA checks.');
  await verifyWorkspacePages(page,origin,workspace.id,checkAccessibility);
  await verifyVisualReports(page,origin,workspace.id,checkAccessibility);
  await verifyMissingCategoriesAndCac(page,origin,workspace.id,db,checkAccessibility);
@@ -158,7 +172,7 @@ try{
  const stoppedHealth=spawnSync(process.execPath,['--import','tsx','scripts/check-worker.mjs'],{env,encoding:'utf8'});assert.notEqual(stoppedHealth.status,0);
  const restarted=spawn(process.execPath,['--import','tsx','src/worker/service.ts'],{env,stdio:['ignore','pipe','pipe']});children.push(restarted);restarted.stdout.resume();restarted.stderr.resume();await readiness(true);
  console.log('PASS: readiness returns 503 after worker shutdown and recovers to 200 after restart.');
- console.log('PASS: browser upload, worker profiling, confirmation, calculation, generation, chart editing, filter, metric export and mobile viewport.');
+ console.log('PASS: '+browserEngine+' browser customer journey: upload, profiling, field confirmation, KPI calculation, dashboard generation, chart editing, filtering, metric export and responsive layouts.');
 }catch(error){if(browser){const active=browser.contexts().flatMap(context=>context.pages()).at(-1);if(active)console.error('Browser failure diagnostics',JSON.stringify({path:new URL(active.url()).pathname,status:await active.getByRole('status').allTextContents(),alerts:await active.getByRole('alert').allTextContents()}));}if(browser&&process.env.DASHBOARD_BROWSER_SCREENSHOT){const pages=browser.contexts()[0]?.pages();if(pages?.[0])await pages[0].screenshot({path:process.env.DASHBOARD_BROWSER_SCREENSHOT,fullPage:true}).catch(()=>{});}throw error;}finally{
  if(browser)await browser.close();
  for(const child of children.reverse()){if(child.exitCode!==null||child.signalCode!==null)continue;child.kill('SIGTERM');await Promise.race([new Promise(resolve=>child.once('exit',resolve)),new Promise(resolve=>setTimeout(resolve,5000))]);if(child.exitCode===null)child.kill('SIGKILL');}
