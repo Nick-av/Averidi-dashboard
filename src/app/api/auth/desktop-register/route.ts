@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
 import { dashboardDb } from "../../../../server/db";
 import { dashboardSameOrigin } from "../../../../server/request-origin";
-import { hashPassword, normalizeEmail, rateLimit, tokenHash, validEmail, validPassword } from "../../../../server/local-credentials";
+import { hashPassword, normalizeEmail, newToken, rateLimit, tokenHash, validEmail, validPassword } from "../../../../server/local-credentials";
 import { hashInvitationToken } from "../../../../features/workspaces/invitations";
 import { issueDashboardBrowserSession } from "../../../../server/browser-session";
 import { DASHBOARD_SESSION_COOKIE, dashboardSessionCookieOptions } from "../../../../server/session-cookie";
