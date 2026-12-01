@@ -25,7 +25,7 @@ Electron resolves the application-data parent for the current OS user:
 The application creates only its own `data`, `database` and `storage` children. It does not change permissions on the shared parent returned by Electron.
 
 - **macOS:** directories are explicitly set to mode `0700`; the helper verifies the mode and current-user ownership. Existing Dashboard file writes retain the storage adapter's `0600` file creation mode.
-- **Windows:** the helper disables inherited ACL entries on the dedicated data root and grants full control only to the current user's SID, Local System and the built-in Administrators group. Child directories inherit that restricted ACL. It verifies that the required SIDs appear in the resulting ACL. No broad Users/Everyone grant is added.
+- **Windows:** the helper resets pre-existing explicit grants, disables inherited ACL entries on each managed directory, then grants full control only to the current user's SID, Local System and the built-in Administrators group. `src/server/windows-storage-acl.mjs` verifies the protected DACL by SID and requires exactly those three explicit FullControl allow entries with child inheritance enabled. Inherited entries, deny entries, duplicate principals and any additional principal (including Users or Everyone) are rejected.
 - Both platforms reject a data root or child directory that is a symbolic link, canonicalize the root and verify that the database and storage paths remain beneath it.
 
 The Windows ACL policy intentionally retains SYSTEM and Administrators access for OS servicing and recovery. It is not a claim that local administrators are unable to access the files.
@@ -48,7 +48,7 @@ No separate desktop file format or object namespace is introduced. Existing keys
 | `exports/<workspace>/<artifact>.bin` | Exports |
 | `temporary/<workspace>/<artifact>.bin` | Temporary objects subject to existing cleanup rules |
 
-The existing storage abstraction validates object keys, prevents traversal, writes immutable files, checks containment and rejects symlinked files/directories. Workspace-facing operations continue to authorize the actor and workspace before storage I/O. The desktop runtime must never enable the hosted S3/object backend for offline customer data.
+The existing storage abstraction validates object keys, prevents traversal, writes immutable files, checks containment and rejects symlinked files/directories. On Windows, it verifies the storage-root DACL before local writes, reads and uncommitted-upload deletion; on macOS/Linux, the existing POSIX `0700` root check remains unchanged. Workspace-facing operations continue to authorize the actor and workspace before storage I/O. The desktop runtime must never enable the hosted S3/object backend for offline customer data.
 
 ## Document handling
 
@@ -69,6 +69,6 @@ The application must not open arbitrary paths supplied by the renderer. File sel
 
 `desktop/storage/tests/local-data-directory.test.mjs` checks the per-user directory layout, platform permission policy and a real write/read/immutable-replacement round trip through the existing Dashboard storage module. The cross-platform workflow runs on Windows x64, macOS Intel and macOS Apple Silicon.
 
-**Current result:** the macOS Apple Silicon job passed, including a real round trip through the existing storage module. The Windows directory/ACL preparation test passed, but the storage round trip failed because `src/server/storage.ts` currently requires POSIX `0700` mode bits. Windows enforces directory privacy through NTFS ACLs and Node does not expose the POSIX mode bits as an equivalent ACL check. The existing shared storage module therefore rejects a correctly ACL-restricted Windows directory. The Windows integration is not complete until that shared permission check is adapted to verify the Windows ACL policy. That existing application-file change requires approval under the repository's change-control rules; it has deliberately not been made in this item yet. The macOS Intel job is still being verified.
+**Current result:** the initial cross-platform run confirmed that the existing shared storage adapter rejected Windows directories because it required POSIX `0700` mode bits. With explicit approval, the adapter now preserves that check on macOS/Linux and uses a strict SID-based NTFS DACL verifier on Windows. The Windows test also adds an unauthorized Users ACE and confirms that verification rejects it before the helper resets the directory to the approved allowlist. The updated Windows x64, macOS Intel and macOS Apple Silicon workflow is the acceptance check for this change; its result is reported separately from the earlier run.
 
 The helper and tests are not yet wired into Electron startup. That integration belongs to Item 29, when the desktop shell is connected to the trusted local runtime. The proof does not claim backup/recovery, installer, upgrade/uninstall or full desktop acceptance; those remain later plan items.
