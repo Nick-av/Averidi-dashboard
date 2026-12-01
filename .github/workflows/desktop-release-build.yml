@@ -13,7 +13,7 @@ permissions:
 
 jobs:
   signed-installer:
-    name: Signed installer (\${{ matrix.label }})
+    name: Signed installer (${{ matrix.label }})
     strategy:
       fail-fast: false
       matrix:
@@ -24,7 +24,7 @@ jobs:
             label: macOS Apple Silicon
           - os: macos-15-intel
             label: macOS Intel
-    runs-on: \${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 90
     env:
       DASHBOARD_DATABASE_URL: postgresql://desktop_build:build-only@127.0.0.1:9/desktop_build?schema=public
@@ -36,9 +36,9 @@ jobs:
       DASHBOARD_ADMIN_BRIDGE_ENABLED: "false"
       NEXT_TELEMETRY_DISABLED: "1"
       AVERIDI_DESKTOP_RELEASE_BUILD: "true"
-      AVERIDI_DESKTOP_VERSION: \${{ inputs.version }}
-      AVERIDI_DESKTOP_UPDATE_URL: \${{ secrets.AVERIDI_DESKTOP_UPDATE_URL }}
-      AVERIDI_DESKTOP_LICENSE_PUBLIC_KEY: \${{ secrets.AVERIDI_DESKTOP_LICENSE_PUBLIC_KEY }}
+      AVERIDI_DESKTOP_VERSION: ${{ inputs.version }}
+      AVERIDI_DESKTOP_UPDATE_URL: ${{ secrets.AVERIDI_DESKTOP_UPDATE_URL }}
+      AVERIDI_DESKTOP_LICENSE_PUBLIC_KEY: ${{ secrets.AVERIDI_DESKTOP_LICENSE_PUBLIC_KEY }}
       CSC_IDENTITY_AUTO_DISCOVERY: "false"
     steps:
       - uses: actions/checkout@v4
@@ -57,8 +57,8 @@ jobs:
         if: runner.os == 'Windows'
         shell: pwsh
         env:
-          WINDOWS_CERTIFICATE: \${{ secrets.WIN_CSC_LINK }}
-          WINDOWS_CERTIFICATE_PASSWORD: \${{ secrets.WIN_CSC_KEY_PASSWORD }}
+          WINDOWS_CERTIFICATE: ${{ secrets.WIN_CSC_LINK }}
+          WINDOWS_CERTIFICATE_PASSWORD: ${{ secrets.WIN_CSC_KEY_PASSWORD }}
         run: |
           if ([string]::IsNullOrWhiteSpace($env:WINDOWS_CERTIFICATE)) { throw 'WIN_CSC_LINK secret is required.' }
           if ([string]::IsNullOrWhiteSpace($env:WINDOWS_CERTIFICATE_PASSWORD)) { throw 'WIN_CSC_KEY_PASSWORD secret is required.' }
@@ -68,11 +68,11 @@ jobs:
         if: runner.os == 'macOS'
         shell: bash
         env:
-          MAC_CERTIFICATE: \${{ secrets.CSC_LINK }}
-          MAC_CERTIFICATE_PASSWORD: \${{ secrets.CSC_KEY_PASSWORD }}
-          APPLE_API_KEY_CONTENT: \${{ secrets.APPLE_API_KEY_CONTENT }}
-          APPLE_API_KEY_ID: \${{ secrets.APPLE_API_KEY_ID }}
-          APPLE_API_ISSUER: \${{ secrets.APPLE_API_ISSUER }}
+          MAC_CERTIFICATE: ${{ secrets.CSC_LINK }}
+          MAC_CERTIFICATE_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
+          APPLE_API_KEY_CONTENT: ${{ secrets.APPLE_API_KEY_CONTENT }}
+          APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+          APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
         run: |
           set -euo pipefail
           test -n "$MAC_CERTIFICATE"
@@ -114,7 +114,7 @@ jobs:
           xcrun stapler validate "$dmg"
       - uses: actions/upload-artifact@v4
         with:
-          name: averidi-dashboard-desktop-\${{ inputs.version }}-\${{ matrix.label }}
+          name: averidi-dashboard-desktop-${{ inputs.version }}-${{ matrix.label }}
           path: desktop/app/artifacts/*
           if-no-files-found: error
           retention-days: 30
