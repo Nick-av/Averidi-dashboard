@@ -53,7 +53,11 @@ const {issueDashboardBrowserSession}=sessionModule.default??sessionModule;
 const browserEngine=process.env.DASHBOARD_BROWSER_ENGINE??'chromium';
 const browserTypes={chromium,firefox,webkit};
 if(!(browserEngine in browserTypes))throw Error('Unsupported Dashboard browser engine: '+browserEngine);
-if(browserEngine==='chromium'){
+const viewportProfiles={desktop:{name:'desktop',width:1440,height:900},tablet:{name:'tablet',width:768,height:1024},mobile:{name:'mobile',width:390,height:844}};
+const journeyViewportName=process.env.DASHBOARD_BROWSER_JOURNEY_VIEWPORT??'desktop';
+const primaryViewport=viewportProfiles[journeyViewportName];
+if(!primaryViewport)throw Error('Unsupported Dashboard journey viewport: '+journeyViewportName);
+if(browserEngine==='chromium'&&journeyViewportName==='desktop'){
  const customerBilling=spawnSync(process.execPath,['--import','tsx','scripts/test-customer-billing-browser.mjs'],{stdio:'inherit',env:process.env});
  if(customerBilling.error)throw customerBilling.error;if(customerBilling.status!==0)throw Error('Customer billing browser acceptance failed.');
  const requestLimits=spawnSync(process.execPath,['--import','tsx','scripts/test-request-limits.mjs'],{stdio:'inherit',env:process.env});
@@ -66,7 +70,7 @@ const priorSecret=process.env.DASHBOARD_SESSION_SECRET;
 const children=[];let browser,proxy,workspace,user;
 const accessibility={scans:[]};
 async function checkAccessibility(page,phase){const result=await new AxeBuilder({page}).withTags(['wcag2a','wcag2aa','wcag21a','wcag21aa']).analyze();accessibility.scans.push({phase,engine:browserEngine,viewport:await page.evaluate(()=>({width:innerWidth,height:innerHeight})),violations:result.violations.map(v=>({id:v.id,impact:v.impact,description:v.description,nodes:v.nodes.map(n=>({target:n.target,failureSummary:n.failureSummary}))}))});if(process.env.DASHBOARD_BROWSER_A11Y_REPORT)await writeFile(process.env.DASHBOARD_BROWSER_A11Y_REPORT,JSON.stringify(accessibility,null,2)+'\n');assert.deepEqual(accessibility.scans.at(-1).violations,[],phase+' WCAG violations');}
-async function checkResponsiveAccessibility(page,phase){for(const viewport of [{name:'desktop',width:1440,height:900},{name:'tablet',width:768,height:1024},{name:'mobile',width:390,height:844}]){await page.setViewportSize({width:viewport.width,height:viewport.height});const dimensions=await page.evaluate(()=>({viewport:innerWidth,document:document.documentElement.scrollWidth,body:document.body.scrollWidth}));assert.ok(dimensions.document<=dimensions.viewport+1,phase+' document overflows '+viewport.name+': '+JSON.stringify(dimensions));assert.ok(dimensions.body<=dimensions.viewport+1,phase+' body overflows '+viewport.name+': '+JSON.stringify(dimensions));await checkAccessibility(page,phase+'-'+viewport.name);}await page.setViewportSize({width:1280,height:900});}
+async function checkResponsiveAccessibility(page,phase){for(const viewport of [{name:'desktop',width:1440,height:900},{name:'tablet',width:768,height:1024},{name:'mobile',width:390,height:844}]){await page.setViewportSize({width:viewport.width,height:viewport.height});const dimensions=await page.evaluate(()=>({viewport:innerWidth,document:document.documentElement.scrollWidth,body:document.body.scrollWidth}));assert.ok(dimensions.document<=dimensions.viewport+1,phase+' document overflows '+viewport.name+': '+JSON.stringify(dimensions));assert.ok(dimensions.body<=dimensions.viewport+1,phase+' body overflows '+viewport.name+': '+JSON.stringify(dimensions));await checkAccessibility(page,phase+'-'+viewport.name);}await page.setViewportSize({width:primaryViewport.width,height:primaryViewport.height});}
 async function checkVisibleKeyboardFocus(page,phase){await page.keyboard.press('Tab');const focus=await page.evaluate(()=>{const el=document.activeElement;if(!el||el===document.body)return null;const style=getComputedStyle(el);return {tag:el.tagName,label:el.getAttribute('aria-label')||el.textContent?.trim().slice(0,80)||'',focusVisible:el.matches(':focus-visible'),outlineStyle:style.outlineStyle,outlineWidth:parseFloat(style.outlineWidth)||0,boxShadow:style.boxShadow};});assert.ok(focus&&focus.focusVisible&&(focus.outlineStyle!=='none'&&focus.outlineWidth>0||focus.boxShadow!=='none'),phase+' keyboard focus is not visibly indicated: '+JSON.stringify(focus));}
 function listen(server){return new Promise((resolve,reject)=>{server.once('error',reject);server.listen(0,'127.0.0.1',()=>resolve(server.address().port));});}
 async function freePort(){const s=http.createServer();const port=await listen(s);await new Promise(resolve=>s.close(resolve));return port;}
@@ -97,7 +101,7 @@ try{
  const spki=createHash('sha256').update(new X509Certificate(await readFile(cert)).publicKey.export({type:'spki',format:'der'})).digest('base64');
  browser=await browserTypes[browserEngine].launch({headless:true,...(browserEngine==='chromium'?{args:['--ignore-certificate-errors-spki-list='+spki,...(process.env.DASHBOARD_BROWSER_EXECUTABLE?['--no-sandbox','--disable-dev-shm-usage','--disable-gpu']:[])],...(process.env.DASHBOARD_BROWSER_EXECUTABLE?{executablePath:process.env.DASHBOARD_BROWSER_EXECUTABLE}:{})}:{})});
  await verifyPublicDemo(browser,origin,db,checkAccessibility,browserEngine!=='chromium');
- const context=await browser.newContext({ignoreHTTPSErrors:browserEngine!=='chromium',viewport:{width:1280,height:900}});
+ const context=await browser.newContext({ignoreHTTPSErrors:browserEngine!=='chromium',viewport:{width:primaryViewport.width,height:primaryViewport.height}});
  await context.addCookies([{name:'__Secure-averidi-dashboard',value:token,domain:'localhost',path:'/dashboard/app',secure:true,httpOnly:true,sameSite:'Lax'}]);
  const page=await context.newPage();page.setDefaultTimeout(25000);const errors=[];page.on('pageerror',e=>errors.push(e.message));page.on('response',response=>{if(response.status()>=400)console.error('Browser HTTP failure',response.status(),new URL(response.url()).pathname);});
  await page.goto(`${origin}/dashboard/app/workspaces/${workspace.id}`);
@@ -172,7 +176,7 @@ try{
  const stoppedHealth=spawnSync(process.execPath,['--import','tsx','scripts/check-worker.mjs'],{env,encoding:'utf8'});assert.notEqual(stoppedHealth.status,0);
  const restarted=spawn(process.execPath,['--import','tsx','src/worker/service.ts'],{env,stdio:['ignore','pipe','pipe']});children.push(restarted);restarted.stdout.resume();restarted.stderr.resume();await readiness(true);
  console.log('PASS: readiness returns 503 after worker shutdown and recovers to 200 after restart.');
- console.log('PASS: '+browserEngine+' browser customer journey: upload, profiling, field confirmation, KPI calculation, dashboard generation, chart editing, filtering, metric export and responsive layouts.');
+ console.log('PASS: '+browserEngine+' '+journeyViewportName+' customer journey: upload, profiling, field confirmation, KPI calculation, dashboard generation, chart editing, filtering and metric export.');
 }catch(error){if(browser){const active=browser.contexts().flatMap(context=>context.pages()).at(-1);if(active)console.error('Browser failure diagnostics',JSON.stringify({path:new URL(active.url()).pathname,status:await active.getByRole('status').allTextContents(),alerts:await active.getByRole('alert').allTextContents()}));}if(browser&&process.env.DASHBOARD_BROWSER_SCREENSHOT){const pages=browser.contexts()[0]?.pages();if(pages?.[0])await pages[0].screenshot({path:process.env.DASHBOARD_BROWSER_SCREENSHOT,fullPage:true}).catch(()=>{});}throw error;}finally{
  if(browser)await browser.close();
  for(const child of children.reverse()){if(child.exitCode!==null||child.signalCode!==null)continue;child.kill('SIGTERM');await Promise.race([new Promise(resolve=>child.once('exit',resolve)),new Promise(resolve=>setTimeout(resolve,5000))]);if(child.exitCode===null)child.kill('SIGKILL');}
