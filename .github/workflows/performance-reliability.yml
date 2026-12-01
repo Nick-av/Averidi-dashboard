@@ -71,7 +71,6 @@ jobs:
       DASHBOARD_WORKER_ENABLED: "false"
       DASHBOARD_EXTERNAL_INTEGRATIONS_ENABLED: "false"
       DASHBOARD_DATA_CONNECTORS_ENABLED: "false"
-      DASHBOARD_BILLING_ENABLED: "false"
       DASHBOARD_ADMIN_BRIDGE_ENABLED: "false"
       DASHBOARD_PERFORMANCE_REPORT_DIR: ${{ github.workspace }}/.local/performance/reports
       CHECKPOINT_DISABLE: "1"
