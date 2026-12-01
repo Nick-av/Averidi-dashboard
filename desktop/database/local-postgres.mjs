@@ -300,6 +300,12 @@ export async function startLocalPostgres({
       }
     }
 
+    if (!markerExists) {
+      const marker = await open(initializationMarker, "wx", 0o600);
+      try { await marker.writeFile(POSTGRES_MAJOR + "\\n", "utf8"); await marker.sync(); }
+      finally { await marker.close(); }
+    }
+
     if (!serverRunning) {
       port = await allocatePort();
       if (!Number.isInteger(port) || port < 1024 || port > 65535) {
