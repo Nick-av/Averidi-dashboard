@@ -2,7 +2,7 @@
 
 **Decision:** retain PostgreSQL as the local desktop database engine. Run a per-user PostgreSQL cluster from bundled platform-specific binaries, managed by the desktop runtime. Continue using the existing PostgreSQL Prisma provider, Prisma Client, schema, migrations and PostgreSQL query semantics.
 
-**Proof-of-concept package:** `embedded-postgres@18.7.0-beta.19`, isolated from the root application dependencies. The package version is pinned for the experiment only; it is not yet approved as a production dependency.
+**Pinned binary source:** the platform-specific `@embedded-postgres/{windows-x64,darwin-x64,darwin-arm64}@18.7.0-beta.19` packages. The desktop runtime calls the bundled `initdb` and `pg_ctl` executables directly; it no longer uses the `embedded-postgres` JavaScript wrapper.
 
 ## 1. Existing database contract
 
@@ -34,7 +34,7 @@ The desktop database must satisfy this existing contract rather than weakening t
 ### Database engine and process
 
 - Bundle a supported native PostgreSQL distribution for each supported target architecture.
-- The desktop main process will supervise PostgreSQL startup, readiness, shutdown and unexpected exit. The implementation belongs to later runtime stages; this item proves the engine and migration compatibility.
+- The desktop main process supervises PostgreSQL initialization, startup, readiness, authenticated database creation, shutdown and restart. `desktop/database/local-postgres.mjs` uses `pg_ctl` directly and waits for both postmaster PID-file removal and loopback-port closure.
 - Keep PostgreSQL data in a per-user application-data directory, never in the installation directory, application bundle, source tree or temporary directory.
 - Use one isolated local cluster for the current OS user and the Averidi desktop installation. Database naming and ownership must remain separate from any website or Analyst databases.
 - Bind the server only to loopback (`127.0.0.1`); do not listen on LAN interfaces or expose a remote database port.
@@ -115,7 +115,7 @@ It:
 
 The CI workflow runs the experiment on native Windows x64, macOS Intel and macOS Apple-silicon runners. **Run 46539953048 passed on all three targets**: Windows x64, macOS Intel x64 and macOS Apple silicon arm64. The successful run applied all 47 checked-in migrations and verified 72 Dashboard tables, 4 array columns, 35 JSONB columns, 3 native enum types, Prisma Client CRUD/relations, numeric and UTC timestamp expressions, advisory transaction locks, `FOR UPDATE SKIP LOCKED`, and loopback-only listening. [View the successful cross-platform run](https://github.com/Nick-av/Averidi-dashboard/actions/runs/46539953048).
 
-The POC dependency is intentionally installed without saving it to the root package manifest or lockfile. **The successful schema/SQL test does not approve this wrapper for production lifecycle management.** On the Windows run, after the POC reported PASS, PostgreSQL logged that the checkpointer exited with code 1 and that it was terminating the other server processes. The upstream project has an open Windows issue describing `stop()` resolving before a fork-child PostgreSQL process has fully exited ([embedded-postgres issue #41](https://github.com/leinelissen/embedded-postgres/issues/41)). The architecture decision therefore remains to bundle native PostgreSQL, but the specific beta wrapper must not be adopted for production until shutdown/process-tree cleanup is fixed or a different verified supervisor is selected. The wrapper and its native binaries also require separate license, provenance, security-update and package-size review before production adoption.
+The earlier schema-compatibility run used the JavaScript wrapper and confirmed PostgreSQL 18.7 schema/SQL behaviour, but it exposed a Windows shutdown defect in that wrapper. The desktop implementation therefore avoids the wrapper entirely and uses the platform-specific native binary packages with PostgreSQL's own synchronous `pg_ctl stop -m fast -w` lifecycle, escalating to `immediate` only when needed. The new CI proof also checks that the PID file is removed, the TCP port is closed, and the same cluster can be restarted with its migration history intact. The wrapper's upstream Windows issue remains documented for provenance ([embedded-postgres issue #41](https://github.com/leinelissen/embedded-postgres/issues/41)), but its `stop()` implementation is no longer part of the selected runtime. The native binary packages still require separate license, provenance, security-update and package-size review before production adoption.
 
 ## 6. Security, reliability and operational requirements for later items
 
@@ -142,9 +142,9 @@ Items 26–28 and 30–38 implement and test the relevant storage, runtime, work
 | Evaluate SQLite, PGlite, bundled PostgreSQL and system PostgreSQL | Completed; comparison documented |
 | Select a local database architecture | Bundled native PostgreSQL selected |
 | Preserve the existing schema and business logic | Architecture reuses the existing Prisma provider, schema, migrations and SQL; no product code changed |
-| Test the full migration history on local PostgreSQL | **Passed** — all 47 migrations applied on Windows x64, macOS Intel and macOS Apple silicon |
+| Test the full migration history on local PostgreSQL | **Passed in the earlier engine proof; direct pg_ctl lifecycle rerun pending** — all 47 migrations applied on Windows x64, macOS Intel and macOS Apple silicon |
 | Test PostgreSQL arrays, JSONB, enums and locking operations | **Passed** — 4 array columns, 35 JSONB columns, 3 enum types and the advisory/row-lock probes |
-| Verify Windows/macOS architecture compatibility | **Passed** — Windows x64, macOS Intel x64 and macOS arm64 CI jobs succeeded |
+| Verify Windows/macOS architecture compatibility | **Engine compatibility passed; direct supervisor acceptance pending** — Windows x64, macOS Intel x64 and macOS arm64 engine CI jobs succeeded |
 | Implement persistent customer database lifecycle | Deferred to later desktop runtime items |
 | Implement local backup, restore and customer data migration | Deferred to Items 26 and 33 |
 
