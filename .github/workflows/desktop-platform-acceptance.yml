@@ -1,0 +1,189 @@
+name: Desktop Windows and macOS acceptance
+
+on:
+  push:
+    branches: [app-creation]
+    paths:
+      - "desktop/app/**"
+      - "desktop/backup/**"
+      - "desktop/database/**"
+      - "desktop/licensing/**"
+      - "desktop/runtime/**"
+      - "desktop/storage/**"
+      - "src/**"
+      - "prisma/**"
+      - "scripts/desktop-platform-acceptance.mjs"
+      - "package.json"
+      - "package-lock.json"
+      - "next.config.ts"
+      - ".github/workflows/desktop-platform-acceptance.yml"
+  pull_request:
+    branches: [app-creation]
+    paths:
+      - "desktop/app/**"
+      - "desktop/backup/**"
+      - "desktop/database/**"
+      - "desktop/licensing/**"
+      - "desktop/runtime/**"
+      - "desktop/storage/**"
+      - "src/**"
+      - "prisma/**"
+      - "scripts/desktop-platform-acceptance.mjs"
+      - "package.json"
+      - "package-lock.json"
+      - "next.config.ts"
+      - ".github/workflows/desktop-platform-acceptance.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: desktop-platform-acceptance-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  acceptance:
+    name: Windows/macOS acceptance (${{ matrix.label }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            label: Windows x64
+          - os: macos-15
+            label: macOS Apple Silicon
+          - os: macos-15-intel
+            label: macOS Intel
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 120
+    env:
+      DASHBOARD_DATABASE_URL: postgresql://desktop_acceptance:acceptance-only@127.0.0.1:9/desktop_acceptance?schema=public
+      DASHBOARD_RELEASE_MODE: OFF
+      DASHBOARD_EXTERNAL_INTEGRATIONS_ENABLED: "false"
+      DASHBOARD_BILLING_ENABLED: "false"
+      DASHBOARD_BILLING_SELF_SERVICE_ENABLED: "false"
+      DASHBOARD_DATA_CONNECTORS_ENABLED: "false"
+      DASHBOARD_ADMIN_BRIDGE_ENABLED: "false"
+      NEXT_TELEMETRY_DISABLED: "1"
+      AVERIDI_DESKTOP_VERSION: 0.1.${{ github.run_number }}
+      CSC_IDENTITY_AUTO_DISCOVERY: "false"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+      - name: Install application dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Build the existing Dashboard for the desktop runtime
+        run: npm run build
+      - name: Create an ephemeral licence verification key for packaging tests
+        shell: bash
+        run: |
+          node --input-type=module -e 'import {generateKeyPairSync} from "node:crypto";import {appendFileSync} from "node:fs";const {publicKey}=generateKeyPairSync("ed25519");const pem=publicKey.export({type:"spki",format:"pem"});appendFileSync(process.env.GITHUB_ENV,"AVERIDI_DESKTOP_LICENSE_PUBLIC_KEY<<AVRKEY\\n"+pem+"AVRKEY\\n");'
+      - name: Install desktop packager and platform PostgreSQL dependencies
+        working-directory: desktop/app
+        run: npm install --no-package-lock --no-audit --no-fund
+      - name: Build previous-version and current-version installers
+        shell: bash
+        working-directory: desktop/app
+        run: |
+          set -euo pipefail
+          AVERIDI_DESKTOP_VERSION=0.0.1 npm run pack
+          mkdir -p "$RUNNER_TEMP/averidi-previous-release"
+          if [[ "$RUNNER_OS" == "Windows" ]]; then
+            previous="$(find artifacts -maxdepth 1 -type f -name '*.exe' ! -name '*uninstaller*' -print -quit)"
+            test -n "$previous"
+            cp "$previous" "$RUNNER_TEMP/averidi-previous-release/Averidi-Dashboard-0.0.1.exe"
+          else
+            previous="$(find artifacts -maxdepth 1 -type f -name '*.dmg' -print -quit)"
+            test -n "$previous"
+            cp "$previous" "$RUNNER_TEMP/averidi-previous-release/Averidi-Dashboard-0.0.1.dmg"
+          fi
+          rm -rf artifacts
+          AVERIDI_DESKTOP_VERSION="$AVERIDI_DESKTOP_VERSION" npm run pack
+      - name: Run desktop shell, packaging, local storage and recovery tests
+        working-directory: desktop/app
+        run: npm test
+      - name: Verify Windows x64 package, upgrade, launch, local data retention and uninstall
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $oldInstaller = Join-Path $env:RUNNER_TEMP 'averidi-previous-release/Averidi-Dashboard-0.0.1.exe'
+          $newInstaller = Get-ChildItem desktop/app/artifacts -Filter '*.exe' | Where-Object { $_.Name -notlike '*uninstaller*' } | Select-Object -First 1
+          if (-not (Test-Path $oldInstaller) -or -not $newInstaller) { throw 'Both versioned Windows installers are required.' }
+          $bytes = [System.IO.File]::ReadAllBytes($newInstaller.FullName)
+          $peOffset = [BitConverter]::ToInt32($bytes, 0x3c)
+          $machine = [BitConverter]::ToUInt16($bytes, $peOffset + 4)
+          if ($machine -ne 0x8664) { throw ('Windows installer is not x64: PE machine ' + $machine.ToString('X4')) }
+
+          $installDirectory = Join-Path $env:RUNNER_TEMP 'Averidi Dashboard Install Test'
+          $acceptanceAppData = Join-Path $env:RUNNER_TEMP 'AveridiAcceptance/AppData'
+          New-Item -ItemType Directory -Force -Path $acceptanceAppData | Out-Null
+          $env:APPDATA = $acceptanceAppData
+          $oldInstall = Start-Process -FilePath $oldInstaller -ArgumentList @('/S', "/D=$installDirectory") -Wait -PassThru
+          if ($oldInstall.ExitCode -ne 0) { throw "Previous-version NSIS installation failed: $($oldInstall.ExitCode)" }
+          $application = Join-Path $installDirectory 'Averidi Dashboard.exe'
+          if (-not (Test-Path $application -PathType Leaf)) { throw 'Previous-version application executable is missing.' }
+          node scripts/desktop-platform-acceptance.mjs --executable $application --user-data-parent $acceptanceAppData --mode create
+          if ($LASTEXITCODE -ne 0) { throw 'Previous-version installed application did not launch and initialize its local database.' }
+
+          $upgrade = Start-Process -FilePath $newInstaller.FullName -ArgumentList @('/S', "/D=$installDirectory") -Wait -PassThru
+          if ($upgrade.ExitCode -ne 0) { throw "Windows in-place upgrade failed: $($upgrade.ExitCode)" }
+          if (-not (Test-Path $application -PathType Leaf)) { throw 'Upgraded application executable is missing.' }
+          node scripts/desktop-platform-acceptance.mjs --executable $application --user-data-parent $acceptanceAppData --mode verify
+          if ($LASTEXITCODE -ne 0) { throw 'Upgraded application failed to launch or did not preserve local customer data.' }
+
+          $uninstaller = Get-ChildItem $installDirectory -Filter 'Uninstall*.exe' | Select-Object -First 1
+          if (-not $uninstaller) { throw 'Installed NSIS uninstaller is missing.' }
+          $remove = Start-Process -FilePath $uninstaller.FullName -ArgumentList '/S' -Wait -PassThru
+          if ($remove.ExitCode -ne 0) { throw "Windows uninstall failed: $($remove.ExitCode)" }
+          if (Test-Path $application) { throw 'Windows uninstall left the application executable installed.' }
+          $marker = Get-ChildItem $acceptanceAppData -Filter 'number-38-acceptance-marker.txt' -Recurse -File | Select-Object -First 1
+          if (-not $marker) { throw 'Windows uninstall deleted customer-local data.' }
+      - name: Verify macOS architecture, upgrade, launch, local data retention and uninstall
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          set -euo pipefail
+          old_dmg="$RUNNER_TEMP/averidi-previous-release/Averidi-Dashboard-0.0.1.dmg"
+          new_dmg="$(find desktop/app/artifacts -maxdepth 1 -type f -name '*.dmg' -print -quit)"
+          test -f "$old_dmg" && test -n "$new_dmg"
+          if [[ "$(uname -m)" == "arm64" ]]; then expected_arch=arm64; else expected_arch=x86_64; fi
+          mountpoint="$RUNNER_TEMP/averidi-old-dmg"
+          installpath="$RUNNER_TEMP/Averidi Dashboard.app"
+          homepath="$RUNNER_TEMP/averidi-platform-home"
+          mkdir -p "$mountpoint" "$homepath"
+          export HOME="$homepath"
+          hdiutil attach "$old_dmg" -nobrowse -readonly -mountpoint "$mountpoint"
+          ditto "$mountpoint/Averidi Dashboard.app" "$installpath"
+          hdiutil detach "$mountpoint" -quiet
+          executable="$installpath/Contents/MacOS/Averidi Dashboard"
+          test -x "$executable"
+          architectures="$(lipo -archs "$executable")"
+          echo "$architectures" | tr ' ' '\\n' | grep -Fx "$expected_arch"
+          node scripts/desktop-platform-acceptance.mjs --executable "$executable" --user-data-parent "$HOME" --mode create
+
+          next_mount="$RUNNER_TEMP/averidi-new-dmg"
+          next_app="$RUNNER_TEMP/Averidi Dashboard.next.app"
+          mkdir -p "$next_mount"
+          hdiutil attach "$new_dmg" -nobrowse -readonly -mountpoint "$next_mount"
+          ditto "$next_mount/Averidi Dashboard.app" "$next_app"
+          hdiutil detach "$next_mount" -quiet
+          rm -rf "$installpath"
+          mv "$next_app" "$installpath"
+          executable="$installpath/Contents/MacOS/Averidi Dashboard"
+          test -x "$executable"
+          node scripts/desktop-platform-acceptance.mjs --executable "$executable" --user-data-parent "$HOME" --mode verify
+          rm -rf "$installpath"
+          test ! -e "$installpath"
+          marker="$(find "$HOME" -name 'number-38-acceptance-marker.txt' -type f -print -quit)"
+          test -n "$marker"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: desktop-platform-acceptance-${{ matrix.label }}-${{ github.run_number }}
+          path: desktop/app/artifacts/*
+          if-no-files-found: error
+          retention-days: 7
