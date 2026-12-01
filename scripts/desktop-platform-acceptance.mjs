@@ -15,7 +15,7 @@ for (let index = 2; index < process.argv.length; index += 2) {
 const executableArgument = args.get("executable");
 const userDataParentArgument = args.get("user-data-parent");
 const executable = executableArgument ? path.resolve(executableArgument) : "";
-const userDataParent = userDataParentArgument ? path.resolve(userDataParentArgument) : "";
+const userDataParent = userDataParentArgument ? path.resolve(userDataParentArgument) : "";\nconst userDataDirectory = userDataParent ? path.join(userDataParent, "averidi-desktop-acceptance-user-data") : "";
 const mode = args.get("mode");
 const markerName = "number-38-acceptance-marker.txt";
 const markerContents = "Averidi Dashboard customer-local data survives application upgrades and uninstall.\n";
@@ -24,7 +24,7 @@ if (!executable || !userDataParent || !["create", "verify"].includes(mode)) {
   throw new Error("DESKTOP_ACCEPTANCE_ARGUMENTS_REQUIRED");
 }
 await access(executable);
-await mkdir(userDataParent, { recursive: true });
+await mkdir(userDataDirectory, { recursive: true });
 
 async function findDatabaseVersion(directory, depth = 0) {
   if (depth > 9) return null;
@@ -45,14 +45,14 @@ async function findDatabaseVersion(directory, depth = 0) {
   return null;
 }
 
-const child = spawn(executable, [], {
+const child = spawn(executable, ["--user-data-dir=" + userDataDirectory], {
   cwd: path.dirname(executable),
   env: process.env,
-  stdio: "ignore",
+  stdio: ["ignore", "pipe", "pipe"],
   detached: process.platform === "darwin",
   windowsHide: true
 });
-const exited = new Promise(resolve => child.once("exit", (code, signal) => resolve({ code, signal })));
+let childOutput = "";\nfor (const stream of [child.stdout, child.stderr]) stream?.on("data", chunk => { childOutput = (childOutput + chunk.toString("utf8")).slice(-16_000); });\nconst exited = new Promise(resolve => child.once("exit", (code, signal) => resolve({ code, signal })));\nconst spawnFailure = new Promise((_, reject) => child.once("error", reject));
 let stopped = false;
 
 async function stopApplication() {
@@ -75,18 +75,18 @@ async function stopApplication() {
 }
 
 try {
-  if (!child.pid) throw new Error("DESKTOP_ACCEPTANCE_APPLICATION_DID_NOT_START");
+  if (!child.pid) throw new Error("DESKTOP_ACCEPTANCE_APPLICATION_DID_NOT_START");\n  await Promise.race([spawnFailure, Promise.resolve()]);
   const deadline = Date.now() + 180_000;
   let databaseVersionFile = null;
   while (Date.now() < deadline) {
     if (child.exitCode !== null || child.signalCode !== null) {
       throw new Error("DESKTOP_ACCEPTANCE_APPLICATION_EXITED_BEFORE_DATABASE_READY");
     }
-    databaseVersionFile = await findDatabaseVersion(userDataParent);
+    databaseVersionFile = await findDatabaseVersion(userDataDirectory);
     if (databaseVersionFile) break;
     await new Promise(resolve => setTimeout(resolve, 1_000));
   }
-  if (!databaseVersionFile) throw new Error("DESKTOP_ACCEPTANCE_LOCAL_DATABASE_NOT_INITIALIZED");
+  if (!databaseVersionFile) throw new Error("DESKTOP_ACCEPTANCE_LOCAL_DATABASE_NOT_INITIALIZED: " + (childOutput || "No application stdout/stderr was emitted."));
   const databaseVersion = (await readFile(databaseVersionFile, "utf8")).trim();
   if (databaseVersion !== "18") throw new Error("DESKTOP_ACCEPTANCE_POSTGRES_VERSION_UNEXPECTED");
 
