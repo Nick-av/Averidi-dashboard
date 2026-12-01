@@ -100,6 +100,23 @@ The URL above is an example only. The actual host must be selected and provision
 
 The update manager is in `desktop/app/update-manager.mjs`; HTTPS feed validation is in `desktop/app/update-feed.cjs`; release build policy is in `desktop/app/electron-builder.config.cjs`. Its automated tests cover HTTPS validation, feed configuration, scheduled and manual checks, explicit download approval, progress, verified restart, and fail-closed errors.
 
+## Local backup and recovery — Item 33
+
+The native application menu provides **Back Up Dashboard Data…** and **Restore Dashboard Data…**. Both operations temporarily stop the local web server and worker while keeping the local PostgreSQL service available, then restart the services when the operation finishes. This prevents normal application writes and background jobs from changing the storage set while the database snapshot and file objects are captured.
+
+A backup contains both parts of the local customer data:
+- A PostgreSQL 18 custom-format database dump, streamed to disk and encrypted with AES-256-GCM.
+- Every regular file in the local Dashboard storage directory, encrypted individually with AES-256-GCM and recorded with its relative object key, byte count and SHA-256 digest.
+- An encrypted manifest that records the backup timestamp, PostgreSQL major version, database integrity values and storage inventory.
+
+The backup folder contains ciphertext only. The application generates a random 256-bit recovery key and asks the user to save it as a separate file outside the selected backup location. The recovery key is not stored in the backup folder or local application database. Keep the key separately and securely; without it the backup cannot be decrypted. This also permits restoring to a different computer with a different local installation identity.
+
+Restore first authenticates and verifies the encrypted manifest, database archive and every storage object before changing the active data. It restores the database into a newly created local PostgreSQL database and stages the storage tree separately. Only after both are ready does it switch the database name and storage directory. The previous database and storage directory are retained as rollback material; the application does not automatically delete them. The app and worker are restarted after the operation. The recovery key and backup must be from the same backup.
+
+Backups are written to a user-selected location, so customers can choose an external drive or other separately managed destination. Store the recovery-key file in a different secure location. Backups are not automatically uploaded to Averidi or any third-party service. The customer is responsible for keeping backup copies and recovery keys available.
+
+The recovery implementation is in `desktop/backup/recovery.mjs`; the native menu workflow is in `desktop/app/main.cjs`. PostgreSQL backup utilities (`pg_dump`, `pg_restore`, and `psql`) are resolved from the same pinned PostgreSQL 18 platform bundle as the local database server. The existing hosted backup process and its environment variables are not changed.
+
 ## Runtime configuration
 
 The database URL and session secret are no longer required as manually supplied environment variables.
@@ -134,4 +151,4 @@ The first three infrastructure modules and PostgreSQL binary resource mappings a
 - desktop/poc/local-database/verify.mjs applies the complete existing migration history to a disposable PostgreSQL 18.7 cluster, checks the existing Prisma/schema/SQL features, then verifies graceful shutdown, port release and persistent restart.
 - .github/workflows/local-postgres-poc.yml tests Windows x64, macOS Intel and macOS Apple silicon. .github/workflows/desktop-app-shell.yml tests the shell, secret lifecycle, update manager and signature-verification module on the same platforms.
 
-The shell and service orchestration are not yet a finished customer installer. A real packaged launch still depends on the complete Dashboard/Node runtime bundle. Backup/recovery, installer/signing and full offline acceptance remain later plan items. The production licence key pair and customer-specific licence issuance must be provisioned by the release operator before distribution. No production server, staging environment, hosted database, customer data or production credentials are used.
+The shell and service orchestration are not yet a finished customer installer. A real packaged launch still depends on the complete Dashboard/Node runtime bundle. Installer/signing and full offline acceptance remain later plan items. The production licence key pair and customer-specific licence issuance must be provisioned by the release operator before distribution. No production server, staging environment, hosted database, customer data or production credentials are used.
