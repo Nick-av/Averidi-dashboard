@@ -135,3 +135,31 @@ test("restores the previous database and storage if the database switch fails", 
   assert.equal(psqlCalls, 5);
   assert.equal((await readdir(path.dirname(values.storageRoot))).some(name => name.startsWith("storage.previous-")), false);
 });
+
+test("inspects an encrypted backup from read-only external media without changing it", async t => {
+  const values = await fixture(t);
+  const { destination } = await makeBackup(values);
+  const manifestPath = path.join(destination, "manifest.enc");
+  if (process.platform !== "win32") {
+    const { chmod } = await import("node:fs/promises");
+    await chmod(destination, 0o500);
+    await chmod(manifestPath, 0o400);
+  }
+  try {
+    const details = await inspectDesktopBackup({
+      directory: destination, key: values.key, temporaryParent: values.root
+    });
+    assert.equal(details.storageObjects, 1);
+    if (process.platform !== "win32") {
+      const { stat } = await import("node:fs/promises");
+      assert.equal((await stat(destination)).mode & 0o777, 0o500);
+      assert.equal((await stat(manifestPath)).mode & 0o777, 0o400);
+    }
+  } finally {
+    if (process.platform !== "win32") {
+      const { chmod } = await import("node:fs/promises");
+      await chmod(manifestPath, 0o600);
+      await chmod(destination, 0o700);
+    }
+  }
+});
