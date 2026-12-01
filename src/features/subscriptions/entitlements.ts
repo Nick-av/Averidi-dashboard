@@ -32,8 +32,12 @@ export async function workspaceDashboardEntitlement(actor:VerifiedDashboardActor
  if(!await requireWorkspaceRole(actor,workspaceId,"VIEWER"))return null;
  if(process.env.DASHBOARD_DESKTOP_MODE==="true") {
   const licence=desktopLicenseStatus();
-  const active=licence.status==="ACTIVE"||licence.status==="OFFLINE_GRACE";
-  return {active,planCode:active?licence.license?.planCode??null:null,checkedAt:new Date().toISOString()};
+  if(licence.status==="ACTIVE"||licence.status==="OFFLINE_GRACE") {
+   return {active:true,planCode:licence.license?.planCode??null,checkedAt:new Date().toISOString()};
+  }
+  if(licence.status!=="NOT_ACTIVATED")return {active:false,planCode:null,checkedAt:new Date().toISOString()};
+  const trial=await dashboardTrialForActor(actor);
+  return trial?.active?{active:true,planCode:"TRIAL",checkedAt:new Date().toISOString()}:{active:false,planCode:null,checkedAt:new Date().toISOString()};
  }
  const row=await dashboardDb.dashboardSubscription.findUnique({where:{workspaceId},select:{planCode:true,status:true,currentPeriodEnd:true,accessSuspended:true,billingPlan:{select:{active:true,entitlements:true}}}});
  const paid=evaluateDashboardSubscription(row);
