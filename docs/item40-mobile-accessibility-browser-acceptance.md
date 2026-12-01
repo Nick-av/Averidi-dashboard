@@ -20,15 +20,17 @@ npx playwright install --with-deps chromium firefox webkit
 npm run verify:mobile-accessibility
 ```
 
-The browser matrix executes the existing full browser customer journey in three browser engines:
+The browser matrix executes five full customer-journey runs:
 
-- Chromium — Chromium-based desktop browser engine
-- Firefox — Firefox browser engine
-- WebKit — Safari browser engine
+- Chromium at desktop, tablet and mobile primary viewports
+- Firefox at desktop, with responsive accessibility/layout scans at all three viewport profiles
+- WebKit at desktop, with responsive accessibility/layout scans at all three viewport profiles
+
+The same main workspace, Studio, upload-preview and generated-dashboard states receive responsive and axe-core scans at all three viewport sizes in every browser engine.
 
 The test is run against the isolated HTTPS browser fixture and disposable `dashboard_test` database. Billing, customer records, integrations and production services are not used by the browser matrix.
 
-Each engine runs the customer journey at these viewport profiles on the workspace overview, Studio, upload preview and generated dashboard:
+Each run checks these viewport profiles on the workspace overview, Studio, upload preview and generated dashboard:
 
 | Profile | Viewport |
 |---|---:|
