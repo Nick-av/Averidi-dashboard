@@ -55,11 +55,16 @@ export async function loadOrCreateDesktopSecrets({
   }
 
   const clusterVersion = path.join(databaseDirectory, "PG_VERSION");
+  const initializationMarker = path.join(dataRoot, ".postgresql-18-initialized");
   const existingCluster = await lstat(clusterVersion).catch(error => {
     if (error.code === "ENOENT") return null;
     throw error;
   });
-  if (existingCluster) {
+  const existingMarker = await lstat(initializationMarker).catch(error => {
+    if (error.code === "ENOENT") return null;
+    throw error;
+  });
+  if (existingCluster || existingMarker) {
     throw new Error("DESKTOP_SECRETS_MISSING_FOR_EXISTING_DATABASE");
   }
 
