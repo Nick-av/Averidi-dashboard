@@ -1,6 +1,6 @@
 'use strict';
 
-const { app, BrowserWindow, protocol, session, net, dialog, safeStorage } = require('electron');
+const { app, BrowserWindow, protocol, session, net, dialog, safeStorage, Menu } = require('electron');
 const path = require('node:path');
 const { readFileSync } = require('node:fs');
 
@@ -10,6 +10,7 @@ protocol.registerSchemesAsPrivileged([{
 }]);
 
 let runtime;
+let updateManager;
 let mainWindow;
 let quitting = false;
 let shutdownPromise;
@@ -60,6 +61,48 @@ async function startRuntime() {
   });
 }
 
+async function initializeDesktopUpdates() {
+  if (!app.isPackaged) return;
+  const { autoUpdater } = require('electron-updater');
+  const { createDesktopUpdateManager, hasSecureUpdateFeed } = await import('./update-manager.mjs');
+  autoUpdater.logger = console;
+  const checkItem = {
+    label: 'Check for Updates…',
+    click: () => { void updateManager?.checkForUpdates({ interactive: true }); }
+  };
+  const installItem = {
+    label: 'Install Update and Restart',
+    enabled: false,
+    click: () => { void updateManager?.installDownloadedUpdate(); }
+  };
+  updateManager = createDesktopUpdateManager({
+    app,
+    autoUpdater,
+    dialog,
+    feedConfigured: hasSecureUpdateFeed(process.resourcesPath),
+    onStateChange: state => {
+      checkItem.enabled = !['checking', 'downloading', 'installing'].includes(state.status);
+      checkItem.label = state.status === 'checking' ? 'Checking for Updates…' :
+        state.status === 'downloading' ? `Downloading Update (${state.percent.toFixed(0)}%)…` :
+        'Check for Updates…';
+      installItem.enabled = state.status === 'downloaded';
+    }
+  });
+  const applicationMenu = Menu.buildFromTemplate([{
+    label: app.name || 'Averidi Dashboard',
+    submenu: [
+      { role: 'about' },
+      { type: 'separator' },
+      checkItem,
+      installItem,
+      { type: 'separator' },
+      { role: 'quit' }
+    ]
+  }]);
+  Menu.setApplicationMenu(applicationMenu);
+  updateManager.start();
+}
+
 function createMainWindow() {
   if (mainWindow && !mainWindow.isDestroyed()) {
     mainWindow.focus();
@@ -95,6 +138,8 @@ function createMainWindow() {
 async function shutdown() {
   if (shutdownPromise) return shutdownPromise;
   shutdownPromise = (async () => {
+    updateManager?.stop();
+    updateManager = null;
     try { await runtime?.stop(); } finally { runtime = null; }
   })();
   return shutdownPromise;
@@ -115,6 +160,8 @@ if (!app.requestSingleInstanceLock()) {
       session.defaultSession.setPermissionRequestHandler((_contents, _permission, callback) => callback(false));
       session.defaultSession.setPermissionCheckHandler(() => false);
       createMainWindow();
+      try { await initializeDesktopUpdates(); }
+      catch (error) { console.error('DESKTOP_UPDATE_INITIALIZATION_FAILED', error?.message ?? error); }
       app.on('activate', () => {
         if (BrowserWindow.getAllWindows().length === 0) createMainWindow();
       });
