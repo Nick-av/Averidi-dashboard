@@ -1,0 +1,134 @@
+name: Desktop installer build and install smoke tests
+
+on:
+  push:
+    branches: [app-creation]
+    paths:
+      - "desktop/app/**"
+      - "desktop/backup/**"
+      - "desktop/database/**"
+      - "desktop/licensing/**"
+      - "desktop/runtime/**"
+      - "desktop/storage/**"
+      - "src/**"
+      - "prisma/**"
+      - "scripts/**"
+      - "public/brand/**"
+      - "package.json"
+      - "package-lock.json"
+      - "next.config.ts"
+      - ".github/workflows/desktop-installer-smoke.yml"
+  pull_request:
+    branches: [app-creation]
+    paths:
+      - "desktop/app/**"
+      - "desktop/backup/**"
+      - "desktop/database/**"
+      - "desktop/licensing/**"
+      - "desktop/runtime/**"
+      - "desktop/storage/**"
+      - "src/**"
+      - "prisma/**"
+      - "scripts/**"
+      - "public/brand/**"
+      - "package.json"
+      - "package-lock.json"
+      - "next.config.ts"
+      - ".github/workflows/desktop-installer-smoke.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: desktop-installer-smoke-\${{ github.ref }}-\${{ matrix.os }}
+  cancel-in-progress: true
+
+jobs:
+  installer:
+    name: Build and install (\${{ matrix.label }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            label: Windows x64
+          - os: macos-15
+            label: macOS Apple Silicon
+          - os: macos-15-intel
+            label: macOS Intel
+    runs-on: \${{ matrix.os }}
+    timeout-minutes: 90
+    env:
+      DASHBOARD_DATABASE_URL: postgresql://desktop_build:build-only@127.0.0.1:9/desktop_build?schema=public
+      DASHBOARD_RELEASE_MODE: OFF
+      DASHBOARD_EXTERNAL_INTEGRATIONS_ENABLED: "false"
+      DASHBOARD_BILLING_ENABLED: "false"
+      DASHBOARD_BILLING_SELF_SERVICE_ENABLED: "false"
+      DASHBOARD_DATA_CONNECTORS_ENABLED: "false"
+      DASHBOARD_ADMIN_BRIDGE_ENABLED: "false"
+      NEXT_TELEMETRY_DISABLED: "1"
+      AVERIDI_DESKTOP_VERSION: 0.1.0-ci.\${{ github.run_number }}
+      CSC_IDENTITY_AUTO_DISCOVERY: "false"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+      - name: Install application dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Build the existing Dashboard for the desktop runtime
+        run: npm run build
+      - name: Create an ephemeral licence verification key for packaging tests
+        shell: bash
+        run: |
+          node --input-type=module -e 'import {generateKeyPairSync} from "node:crypto";import {appendFileSync} from "node:fs";const {publicKey}=generateKeyPairSync("ed25519");const pem=publicKey.export({type:"spki",format:"pem"});appendFileSync(process.env.GITHUB_ENV,"AVERIDI_DESKTOP_LICENSE_PUBLIC_KEY<<AVRKEY\n"+pem+"AVRKEY\n");'
+      - name: Install desktop packager and platform PostgreSQL dependencies
+        working-directory: desktop/app
+        run: npm install --no-package-lock --no-audit --no-fund
+      - name: Build Windows installer or macOS DMG and ZIP
+        working-directory: desktop/app
+        run: npm run pack
+        env:
+          AVERIDI_DESKTOP_RELEASE_BUILD: "false"
+      - name: Install and uninstall Windows NSIS package
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $installer = Get-ChildItem desktop/app/artifacts -Filter '*.exe' | Where-Object { $_.Name -notlike '*uninstaller*' } | Select-Object -First 1
+          if (-not $installer) { throw 'Windows NSIS installer was not generated.' }
+          $installDirectory = Join-Path $env:RUNNER_TEMP 'Averidi Dashboard Install Test'
+          $install = Start-Process -FilePath $installer.FullName -ArgumentList @('/S', "/D=$installDirectory") -Wait -PassThru
+          if ($install.ExitCode -ne 0) { throw "NSIS install failed: $($install.ExitCode)" }
+          $application = Join-Path $installDirectory 'Averidi Dashboard.exe'
+          if (-not (Test-Path $application -PathType Leaf)) { throw 'Installed application executable is missing.' }
+          $uninstaller = Get-ChildItem $installDirectory -Filter 'Uninstall*.exe' | Select-Object -First 1
+          if (-not $uninstaller) { throw 'NSIS uninstaller is missing.' }
+          $remove = Start-Process -FilePath $uninstaller.FullName -ArgumentList '/S' -Wait -PassThru
+          if ($remove.ExitCode -ne 0) { throw "NSIS uninstall failed: $($remove.ExitCode)" }
+      - name: Mount, install and remove macOS application bundle
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          set -euo pipefail
+          dmg="$(find desktop/app/artifacts -maxdepth 1 -name '*.dmg' -print -quit)"
+          zip="$(find desktop/app/artifacts -maxdepth 1 -name '*.zip' -print -quit)"
+          test -n "$dmg" && test -n "$zip"
+          mountpoint="$RUNNER_TEMP/averidi-dmg-mount"
+          installpath="$RUNNER_TEMP/Averidi Dashboard.app"
+          mkdir -p "$mountpoint"
+          hdiutil attach "$dmg" -nobrowse -readonly -mountpoint "$mountpoint"
+          trap 'hdiutil detach "$mountpoint" -quiet || true' EXIT
+          test -d "$mountpoint/Averidi Dashboard.app"
+          ditto "$mountpoint/Averidi Dashboard.app" "$installpath"
+          test -x "$installpath/Contents/MacOS/Averidi Dashboard"
+          rm -rf "$installpath"
+          hdiutil detach "$mountpoint" -quiet
+          trap - EXIT
+      - uses: actions/upload-artifact@v4
+        with:
+          name: desktop-installer-smoke-\${{ matrix.label }}-\${{ github.run_number }}
+          path: desktop/app/artifacts/*
+          if-no-files-found: error
+          retention-days: 7
