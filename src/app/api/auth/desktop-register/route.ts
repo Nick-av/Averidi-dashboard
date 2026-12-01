@@ -4,6 +4,8 @@ import { dashboardDb } from "../../../../server/db";
 import { dashboardSameOrigin } from "../../../../server/request-origin";
 import { hashPassword, normalizeEmail, newToken, rateLimit, tokenHash, validEmail, validPassword } from "../../../../server/local-credentials";
 import { hashInvitationToken } from "../../../../features/workspaces/invitations";
+import { assertDashboardAdmission } from "../../../../features/administration/configuration";
+import { setAuditActor } from "../../../../features/audit/context";
 import { issueDashboardBrowserSession } from "../../../../server/browser-session";
 import { DASHBOARD_SESSION_COOKIE, dashboardSessionCookieOptions } from "../../../../server/session-cookie";
 
@@ -63,6 +65,7 @@ export async function POST(request: Request) {
     const id = randomUUID();
     const now = new Date();
     const user = await dashboardDb.$transaction(async tx => {
+      await assertDashboardAdmission(tx, "WORKSPACE_INVITATIONS_ENABLED");
       await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${DESKTOP_REGISTER_LOCK}), hashtext(${email}))`;
       const invitation = await tx.dashboardWorkspaceInvitation.findUnique({
         where: { tokenHash: hashInvitationToken(invitationToken) }
@@ -85,6 +88,7 @@ export async function POST(request: Request) {
         },
         select: { id: true }
       });
+      await setAuditActor(tx, { userId: created.id, issuer: "dashboard-local", subject: created.id }, "APPLICATION");
       const claimed = await tx.dashboardWorkspaceInvitation.updateMany({
         where: { id: invitation.id, revokedAt: null, acceptedAt: null, expiresAt: { gt: now } },
         data: { acceptedAt: now, acceptedById: created.id }
