@@ -50,6 +50,9 @@ import * as dbModule from '../src/server/db.ts';
 import * as sessionModule from '../src/server/browser-session.ts';
 const {dashboardDb:db}=dbModule.default??dbModule;
 const {issueDashboardBrowserSession}=sessionModule.default??sessionModule;
+const browserEngine=process.env.DASHBOARD_BROWSER_ENGINE??'chromium';
+const browserTypes={chromium,firefox,webkit};
+if(!(browserEngine in browserTypes))throw Error('Unsupported Dashboard browser engine: '+browserEngine);
 if(browserEngine==='chromium'){
  const customerBilling=spawnSync(process.execPath,['--import','tsx','scripts/test-customer-billing-browser.mjs'],{stdio:'inherit',env:process.env});
  if(customerBilling.error)throw customerBilling.error;if(customerBilling.status!==0)throw Error('Customer billing browser acceptance failed.');
@@ -63,9 +66,6 @@ const priorSecret=process.env.DASHBOARD_SESSION_SECRET;
 const children=[];let browser,proxy,workspace,user;
 const accessibility={scans:[]};
 async function checkAccessibility(page,phase){const result=await new AxeBuilder({page}).withTags(['wcag2a','wcag2aa','wcag21a','wcag21aa']).analyze();accessibility.scans.push({phase,engine:browserEngine,viewport:await page.evaluate(()=>({width:innerWidth,height:innerHeight})),violations:result.violations.map(v=>({id:v.id,impact:v.impact,description:v.description,nodes:v.nodes.map(n=>({target:n.target,failureSummary:n.failureSummary}))}))});if(process.env.DASHBOARD_BROWSER_A11Y_REPORT)await writeFile(process.env.DASHBOARD_BROWSER_A11Y_REPORT,JSON.stringify(accessibility,null,2)+'\n');assert.deepEqual(accessibility.scans.at(-1).violations,[],phase+' WCAG violations');}
-const browserEngine=process.env.DASHBOARD_BROWSER_ENGINE??'chromium';
-const browserTypes={chromium,firefox,webkit};
-if(!(browserEngine in browserTypes))throw Error('Unsupported Dashboard browser engine: '+browserEngine);
 async function checkResponsiveAccessibility(page,phase){for(const viewport of [{name:'desktop',width:1440,height:900},{name:'tablet',width:768,height:1024},{name:'mobile',width:390,height:844}]){await page.setViewportSize({width:viewport.width,height:viewport.height});const dimensions=await page.evaluate(()=>({viewport:innerWidth,document:document.documentElement.scrollWidth,body:document.body.scrollWidth}));assert.ok(dimensions.document<=dimensions.viewport+1,phase+' document overflows '+viewport.name+': '+JSON.stringify(dimensions));assert.ok(dimensions.body<=dimensions.viewport+1,phase+' body overflows '+viewport.name+': '+JSON.stringify(dimensions));await checkAccessibility(page,phase+'-'+viewport.name);}await page.setViewportSize({width:1280,height:900});}
 async function checkVisibleKeyboardFocus(page,phase){await page.keyboard.press('Tab');const focus=await page.evaluate(()=>{const el=document.activeElement;if(!el||el===document.body)return null;const style=getComputedStyle(el);return {tag:el.tagName,label:el.getAttribute('aria-label')||el.textContent?.trim().slice(0,80)||'',focusVisible:el.matches(':focus-visible'),outlineStyle:style.outlineStyle,outlineWidth:parseFloat(style.outlineWidth)||0,boxShadow:style.boxShadow};});assert.ok(focus&&focus.focusVisible&&(focus.outlineStyle!=='none'&&focus.outlineWidth>0||focus.boxShadow!=='none'),phase+' keyboard focus is not visibly indicated: '+JSON.stringify(focus));}
 function listen(server){return new Promise((resolve,reject)=>{server.once('error',reject);server.listen(0,'127.0.0.1',()=>resolve(server.address().port));});}
