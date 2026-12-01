@@ -2,12 +2,46 @@ import { randomBytes } from "node:crypto";
 import { open, lstat, readFile, rename, rm } from "node:fs/promises";
 import path from "node:path";
 
-const FILE_MAGIC = Buffer.from("AVD1", "ascii");
+const FILE_MAGIC_V1 = Buffer.from("AVD1", "ascii");
+const FILE_MAGIC = Buffer.from("AVD2", "ascii");
+
+function validPassword(value) {
+  return typeof value === "string" && /^[A-Za-z0-9_-]{48,}$/.test(value);
+}
 
 function validSecrets(value) {
   return value && typeof value === "object" &&
-    typeof value.databasePassword === "string" && /^[A-Za-z0-9_-]{48,}$/.test(value.databasePassword) &&
+    validPassword(value.databaseAdminPassword) &&
+    validPassword(value.databasePassword) &&
     typeof value.sessionSecret === "string" && value.sessionSecret.length >= 48;
+}
+
+function validVersionOneSecrets(value) {
+  return value && typeof value === "object" &&
+    validPassword(value.databasePassword) &&
+    typeof value.sessionSecret === "string" && value.sessionSecret.length >= 48;
+}
+
+async function writeEncryptedSecrets(file, secrets, safeStorage) {
+  const encrypted = Buffer.concat([FILE_MAGIC, safeStorage.encryptString(JSON.stringify(secrets))]);
+  const temporary = file + ".tmp-" + randomBytes(12).toString("hex");
+  const handle = await open(temporary, "wx", 0o600);
+  try {
+    await handle.writeFile(encrypted);
+    await handle.sync();
+  } finally {
+    await handle.close();
+  }
+  try {
+    await rename(temporary, file);
+  } catch (error) {
+    await rm(temporary, { force: true });
+    throw error;
+  }
+  const saved = await lstat(file);
+  if (process.platform !== "win32" && (saved.mode & 0o077) !== 0) {
+    throw new Error("DESKTOP_SECRETS_FILE_PERMISSIONS_INVALID");
+  }
 }
 
 /**
@@ -41,17 +75,29 @@ export async function loadOrCreateDesktopSecrets({
       throw new Error("DESKTOP_SECRETS_FILE_PERMISSIONS_INVALID");
     }
     const encrypted = await readFile(file);
-    if (encrypted.length <= FILE_MAGIC.length || !encrypted.subarray(0, FILE_MAGIC.length).equals(FILE_MAGIC)) {
-      throw new Error("DESKTOP_SECRETS_FILE_FORMAT_INVALID");
-    }
-    let secrets;
+    let version;
+    if (encrypted.subarray(0, FILE_MAGIC.length).equals(FILE_MAGIC)) version = 2;
+    else if (encrypted.subarray(0, FILE_MAGIC_V1.length).equals(FILE_MAGIC_V1)) version = 1;
+    else throw new Error("DESKTOP_SECRETS_FILE_FORMAT_INVALID");
+    let decoded;
     try {
-      secrets = JSON.parse(safeStorage.decryptString(encrypted.subarray(FILE_MAGIC.length)));
+      decoded = JSON.parse(safeStorage.decryptString(encrypted.subarray(FILE_MAGIC.length)));
     } catch {
       throw new Error("DESKTOP_SECRETS_DECRYPTION_FAILED");
     }
-    if (!validSecrets(secrets)) throw new Error("DESKTOP_SECRETS_CONTENT_INVALID");
-    return Object.freeze({ ...secrets });
+    if (version === 2) {
+      if (!validSecrets(decoded)) throw new Error("DESKTOP_SECRETS_CONTENT_INVALID");
+      return Object.freeze({ ...decoded });
+    }
+    if (!validVersionOneSecrets(decoded)) throw new Error("DESKTOP_SECRETS_CONTENT_INVALID");
+    const migrated = {
+      databaseAdminPassword: decoded.databasePassword,
+      databasePassword: randomSecret(),
+      sessionSecret: decoded.sessionSecret
+    };
+    if (!validSecrets(migrated)) throw new Error("DESKTOP_SECRETS_GENERATION_FAILED");
+    await writeEncryptedSecrets(file, migrated, safeStorage);
+    return Object.freeze(migrated);
   }
 
   const clusterVersion = path.join(databaseDirectory, "PG_VERSION");
@@ -69,31 +115,13 @@ export async function loadOrCreateDesktopSecrets({
   }
 
   const secrets = {
+    databaseAdminPassword: randomSecret(),
     databasePassword: randomSecret(),
     sessionSecret: randomSecret()
   };
-  if (!validSecrets(secrets)) throw new Error("DESKTOP_SECRETS_GENERATION_FAILED");
-  const encrypted = Buffer.concat([
-    FILE_MAGIC,
-    safeStorage.encryptString(JSON.stringify(secrets))
-  ]);
-  const temporary = file + ".tmp-" + randomBytes(12).toString("hex");
-  const handle = await open(temporary, "wx", 0o600);
-  try {
-    await handle.writeFile(encrypted);
-    await handle.sync();
-  } finally {
-    await handle.close();
+  if (!validSecrets(secrets) || secrets.databaseAdminPassword === secrets.databasePassword) {
+    throw new Error("DESKTOP_SECRETS_GENERATION_FAILED");
   }
-  try {
-    await rename(temporary, file);
-  } catch (error) {
-    await rm(temporary, { force: true });
-    throw error;
-  }
-  if (process.platform !== "win32") {
-    const saved = await lstat(file);
-    if ((saved.mode & 0o077) !== 0) throw new Error("DESKTOP_SECRETS_FILE_PERMISSIONS_INVALID");
-  }
+  await writeEncryptedSecrets(file, secrets, safeStorage);
   return Object.freeze(secrets);
 }
