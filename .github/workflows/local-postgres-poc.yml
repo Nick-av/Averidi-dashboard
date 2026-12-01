@@ -36,7 +36,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, macos-15-intel, macos-latest]
+        include:
+          - os: windows-latest
+            binary_package: windows-x64
+          - os: macos-15-intel
+            binary_package: darwin-x64
+          - os: macos-latest
+            binary_package: darwin-arm64
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     steps:
@@ -54,8 +60,8 @@ jobs:
       - name: Generate the existing Prisma Client
         run: npm run db:generate
 
-      - name: Install isolated embedded PostgreSQL experiment
-        run: npm install --no-save --package-lock=false embedded-postgres@18.7.0-beta.19
+      - name: Install pinned native PostgreSQL 18.7 binaries
+        run: npm install --no-save --package-lock=false @embedded-postgres/${{ matrix.binary_package }}@18.7.0-beta.19
 
       - name: Apply migrations and verify PostgreSQL compatibility
         if: runner.os != 'Windows'
