@@ -51,12 +51,16 @@ async function startRuntime() {
   const binaryDirectory = app.isPackaged
     ? path.join(process.resourcesPath, 'postgres', platformPostgresDirectory(), 'native', 'bin')
     : path.join(__dirname, 'node_modules', '@embedded-postgres', platformPostgresDirectory(), 'native', 'bin');
+  const backupBinaryDirectory = app.isPackaged
+    ? path.join(process.resourcesPath, 'postgres-backup-tools', platformPostgresDirectory(), 'bin')
+    : path.join(__dirname, '..', 'backup', 'tools', platformPostgresDirectory(), 'bin');
   return startDesktopApplication({
     userDataPath: app.getPath('userData'),
     runtimeResourceRoot,
     applicationRoot,
     nodeExecutable,
     binaryDirectory,
+    backupBinaryDirectory,
     safeStorage,
     licensePublicKey: desktopLicensePublicKey(),
     releaseMode: process.env.DASHBOARD_RELEASE_MODE || 'GENERAL'
