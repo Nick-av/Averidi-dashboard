@@ -81,7 +81,9 @@ export async function startDesktopApplication({
   const launchWorker = startWorker ?? modules.startDashboardWorker;
   const launchServer = startServer ?? modules.startDashboardServer;
   const runCommand = modules.runLocalDatabaseCommand;
-  const postgresBinaries = await modules.resolveLocalPostgresBinaries({ binaryDirectory });
+  const postgresBinaries = modules.resolveLocalPostgresBinaries
+    ? await modules.resolveLocalPostgresBinaries({ binaryDirectory })
+    : { pg_dump: path.join(applicationRoot, "pg_dump"), pg_restore: path.join(applicationRoot, "pg_restore"), psql: path.join(applicationRoot, "psql") };
 
   const directories = await prepareDirectories(userDataPath);
   const secrets = await loadSecrets({
@@ -184,7 +186,6 @@ export async function startDesktopApplication({
         } finally { maintenance = false; }
       }
     };
-    const backupKey = modules.deriveDesktopBackupKey(secrets.sessionSecret);
     const adminUrl = new URL(database.databaseUrl);
     adminUrl.username = "averidi_admin";
     adminUrl.password = secrets.databaseAdminPassword;
@@ -194,7 +195,7 @@ export async function startDesktopApplication({
       backendOrigin: publicOrigin,
       directories,
       ports: Object.freeze({ workerHealthPort, webPort }),
-      async createBackup(destination) {
+      async createBackup(destination, backupKey) {
         return duringMaintenance(() => modules.createDesktopBackup({
           destination,
           storageRoot: directories.storageRoot,
@@ -203,10 +204,10 @@ export async function startDesktopApplication({
           key: backupKey
         }));
       },
-      async inspectBackup(directory) {
+      async inspectBackup(directory, backupKey) {
         return modules.inspectDesktopBackup({ directory, key: backupKey });
       },
-      async restoreBackup(directory) {
+      async restoreBackup(directory, backupKey) {
         return duringMaintenance(() => modules.restoreDesktopBackup({
           directory,
           storageRoot: directories.storageRoot,
