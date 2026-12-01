@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { EventEmitter } from "node:events";
+import { spawnSync } from "node:child_process";
 import { createDesktopUpdateManager, hasSecureUpdateFeed } from "../update-manager.mjs";
 import { validateUpdateFeedUrl } from "../update-feed.cjs";
 
@@ -105,4 +106,27 @@ test("keeps the current installation unchanged when update verification or downl
   assert.equal(result.status, "error");
   assert.match(f.manager.getState().message, /left unchanged/);
   assert.equal(f.dialogs[0].title, "Update check failed");
+});
+
+test("release builder requires HTTPS feed and enforces code signing", () => {
+  const baseEnv = { ...process.env };
+  delete baseEnv.AVERIDI_DESKTOP_UPDATE_URL;
+  baseEnv.AVERIDI_DESKTOP_RELEASE_BUILD = "true";
+  const missingFeed = spawnSync(process.execPath, ["-e", "require('./electron-builder.config.cjs')"], {
+    cwd: process.cwd(), env: baseEnv, encoding: "utf8"
+  });
+  assert.notEqual(missingFeed.status, 0);
+  assert.match(missingFeed.stderr, /AVERIDI_DESKTOP_UPDATE_URL is required/);
+
+  const configured = spawnSync(process.execPath, ["-e", "const c=require('./electron-builder.config.cjs'); process.stdout.write(JSON.stringify({publish:c.publish,forceCodeSigning:c.forceCodeSigning,verify:c.win.verifyUpdateCodeSignature}))"], {
+    cwd: process.cwd(),
+    env: { ...baseEnv, AVERIDI_DESKTOP_UPDATE_URL: "https://updates.example.com/averidi" },
+    encoding: "utf8"
+  });
+  assert.equal(configured.status, 0, configured.stderr);
+  const result = JSON.parse(configured.stdout);
+  assert.equal(result.publish[0].provider, "generic");
+  assert.equal(result.publish[0].url, "https://updates.example.com/averidi");
+  assert.equal(result.forceCodeSigning, true);
+  assert.equal(result.verify, true);
 });
