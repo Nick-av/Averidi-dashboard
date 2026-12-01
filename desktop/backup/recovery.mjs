@@ -322,6 +322,8 @@ export async function createDesktopBackup({
 }) {
   const secret = keyBytes(key);
   const db = databaseUrl(sourceUrl);
+  const dbPassword = decodeURIComponent(db.password);
+  db.password = "";
   fail(typeof pgDump === "string" && path.isAbsolute(pgDump), "DESKTOP_BACKUP_POSTGRES_TOOL_MISSING");
   const storageDirectory = await privateDirectory(storageRoot);
   const secureTemporaryRoot = await privateDirectory(temporaryRoot);
@@ -338,7 +340,7 @@ export async function createDesktopBackup({
       "--format=custom", "--no-owner", "--no-privileges",
       "--file", temporaryDump, "--dbname", db.toString()
     ], {
-      env: { ...process.env, PGPASSWORD: decodeURIComponent(db.password) }
+      env: { ...process.env, PGPASSWORD: dbPassword }
     });
     const database = await encryptFile(
       temporaryDump, path.join(target, "database.dump.enc"), secret, aad("database")
@@ -461,6 +463,8 @@ export async function restoreDesktopBackup({
 }) {
   const secret = keyBytes(key);
   const targetUrl = databaseUrl(targetUrlValue);
+  const targetPassword = decodeURIComponent(targetUrl.password);
+  targetUrl.password = "";
   fail(typeof pgRestore === "string" && path.isAbsolute(pgRestore) &&
     typeof psql === "string" && path.isAbsolute(psql),
   "DESKTOP_BACKUP_POSTGRES_TOOL_MISSING");
@@ -476,7 +480,9 @@ export async function restoreDesktopBackup({
   let oldDatabaseRenamed;
   let newDatabaseRenamed;
   const admin = adminDatabaseUrl(databaseAdminUrl);
-  const adminEnv = { ...process.env, PGPASSWORD: decodeURIComponent(admin.password) };
+  const adminPassword = decodeURIComponent(admin.password);
+  admin.password = "";
+  const adminEnv = { ...process.env, PGPASSWORD: adminPassword };
   const databaseName = decodeURIComponent(targetUrl.pathname.slice(1));
   const previousName = (databaseName + "_previous_" + randomUUID().replaceAll("-", "").slice(0, 8)).slice(0, 63);
   const restoreName = "averidi_restore_" + randomUUID().replaceAll("-", "").slice(0, 20);
@@ -503,7 +509,7 @@ export async function restoreDesktopBackup({
       "--exit-on-error", "--no-owner", "--no-privileges",
       "--dbname", restoreUrl.toString(), result.dumpPath
     ], {
-      env: { ...process.env, PGPASSWORD: decodeURIComponent(targetUrl.password) }
+      env: { ...process.env, PGPASSWORD: targetPassword }
     });
     previousStorage = active + ".previous-" + new Date().toISOString().replace(/[:.]/g, "-") +
       "-" + randomUUID();
