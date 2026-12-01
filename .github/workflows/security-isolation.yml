@@ -1,0 +1,152 @@
+name: Cross-delivery security and isolation acceptance
+
+on:
+  push:
+    branches: [app-creation]
+    paths:
+      - "src/server/**"
+      - "src/features/storage/**"
+      - "src/app/api/auth/**"
+      - "src/app/api/workspaces/**"
+      - "desktop/app/**"
+      - "desktop/licensing/**"
+      - "desktop/storage/**"
+      - "public/dashboard/app/sw.js"
+      - "tests/**"
+      - "scripts/security/**"
+      - "package.json"
+      - "package-lock.json"
+      - ".github/workflows/security-isolation.yml"
+      - ".github/workflows/desktop-security.yml"
+  pull_request:
+    branches: [app-creation]
+    paths:
+      - "src/server/**"
+      - "src/features/storage/**"
+      - "src/app/api/auth/**"
+      - "src/app/api/workspaces/**"
+      - "desktop/app/**"
+      - "desktop/licensing/**"
+      - "desktop/storage/**"
+      - "public/dashboard/app/sw.js"
+      - "tests/**"
+      - "scripts/security/**"
+      - "package.json"
+      - "package-lock.json"
+      - ".github/workflows/security-isolation.yml"
+      - ".github/workflows/desktop-security.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: security-isolation-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  hosted-and-pwa:
+    name: Hosted web and PWA security (${{ matrix.label }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    services:
+      dashboard-postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: dashboard
+          POSTGRES_PASSWORD: ci-dashboard-migrations-only
+          POSTGRES_DB: dashboard_test
+        ports:
+          - 5434:5432
+        options: >-
+          --health-cmd "pg_isready -U dashboard -d dashboard_test"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    env:
+      DASHBOARD_DATABASE_URL: postgresql://dashboard_ci_runtime:ci-dashboard-runtime-only@127.0.0.1:5434/dashboard_test?schema=public
+      DASHBOARD_MIGRATION_DATABASE_URL: postgresql://dashboard:ci-dashboard-migrations-only@127.0.0.1:5434/dashboard_test?schema=public
+      DASHBOARD_STORAGE_ROOT: ${{ github.workspace }}/.local/security-isolation/storage
+      DASHBOARD_STORAGE_BACKEND: local
+      DASHBOARD_STORAGE_WRITE_CHECK: "true"
+      DASHBOARD_RELEASE_MODE: OFF
+      DASHBOARD_WORKER_ENABLED: "false"
+      DASHBOARD_EXTERNAL_INTEGRATIONS_ENABLED: "false"
+      DASHBOARD_DATA_CONNECTORS_ENABLED: "false"
+      DASHBOARD_BILLING_ENABLED: "false"
+      DASHBOARD_ADMIN_BRIDGE_ENABLED: "false"
+      DASHBOARD_TEST_REPORT_DIRECTORY: ${{ github.workspace }}/.local/security-isolation/reports
+      CHECKPOINT_DISABLE: "1"
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+      - name: Install locked Dashboard dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Install the browser used by real PWA authentication acceptance
+        run: npx playwright install --with-deps chromium webkit
+      - name: Prepare the isolated Dashboard database and restricted runtime role
+        run: |
+          npm run db:validate
+          npm run db:generate
+          npm run db:deploy
+          node --import tsx scripts/create-verification-role.mjs
+          node --import tsx scripts/grant-database-access.mjs
+          node --import tsx scripts/check-database.mjs
+          npm run storage:check
+      - name: Build the hosted application used by browser security tests
+        run: |
+          npm run typecheck
+          npm run build
+      - name: Verify hosted, PWA and local-desktop security boundaries
+        run: npm run verify:security-isolation
+      - name: Retain security verification reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: hosted-pwa-security-${{ github.sha }}-${{ github.run_attempt }}
+          path: |
+            .local/security-isolation/**
+          include-hidden-files: true
+          if-no-files-found: warn
+          retention-days: 14
+
+  desktop-native:
+    name: Offline desktop security (${{ matrix.label }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            label: Windows x64
+          - os: macos-15
+            label: macOS Apple Silicon
+          - os: macos-15-intel
+            label: macOS Intel
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+      - name: Install locked Dashboard dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Install desktop and platform-native dependencies
+        working-directory: desktop/app
+        run: npm install --no-package-lock --no-audit --no-fund
+      - name: Fetch checksum-pinned backup utilities
+        working-directory: desktop/app
+        run: node ../backup/fetch-tools.mjs
+      - name: Verify desktop renderer, protocol, credentials, licensing, updates and backup security
+        working-directory: desktop/app
+        run: npm test
+      - name: Verify native local storage permissions and tenant-private data directories
+        working-directory: desktop/app
+        run: node --import tsx --test ../storage/tests/*.test.mjs
+      - name: Verify cross-delivery security contract on this operating system
+        run: node --import tsx --test tests/security-isolation-delivery.test.ts
