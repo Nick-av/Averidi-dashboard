@@ -16,6 +16,7 @@ const MAX_OBJECTS = 200000;
 const fail = (ok, code) => { if (!ok) throw new Error(code); };
 const hash = bytes => createHash("sha256").update(bytes).digest("hex");
 const aad = value => Buffer.concat([AAD, Buffer.from(value)]);
+const overlaps = (left, right) => left === right || left.startsWith(right + path.sep) || right.startsWith(left + path.sep);
 export function createDesktopBackupKey() { return randomBytes(32); }
 function keyBytes(value) { fail(Buffer.isBuffer(value) && value.length === 32, "DESKTOP_BACKUP_KEY_INVALID"); return value; }
 async function privateDirectory(directory, create = false) {
@@ -171,6 +172,8 @@ export async function createDesktopBackup({ destination, storageRoot, databaseUr
   const secret = keyBytes(key), db = databaseUrl(sourceUrl);
   fail(typeof pgDump === "string" && path.isAbsolute(pgDump), "DESKTOP_BACKUP_POSTGRES_TOOL_MISSING");
   const target = await privateDirectory(destination, true);
+  const storageDirectory = await privateDirectory(storageRoot);
+  fail(!overlaps(target, storageDirectory), "DESKTOP_BACKUP_DESTINATION_OVERLAPS_STORAGE");
   fail((await readdir(target)).length === 0, "DESKTOP_BACKUP_DESTINATION_NOT_EMPTY");
   const temporaryDump = path.join(target, ".database-" + randomUUID() + ".dump");
   let complete = false;
@@ -180,7 +183,7 @@ export async function createDesktopBackup({ destination, storageRoot, databaseUr
     });
     const database = await encryptFile(temporaryDump, path.join(target, "database.dump.enc"), secret, aad("database"));
     await rm(temporaryDump, { force: true });
-    const root = await privateDirectory(storageRoot);
+    const root = storageDirectory;
     if (process.platform === "win32") verifyPrivateWindowsStorageDirectory(root);
     const files = await storageFiles(root);
     fail(files.length <= MAX_OBJECTS, "DESKTOP_BACKUP_STORAGE_LIMIT");
@@ -255,6 +258,7 @@ export async function restoreDesktopBackup({ directory, storageRoot, databaseUrl
     const result = await validateBackup(directory, secret, temp);
     fail(result.manifest.postgresMajor === "18", "DESKTOP_BACKUP_POSTGRES_VERSION_MISMATCH");
     const active = await privateDirectory(storageRoot);
+    fail(!overlaps(result.root, active), "DESKTOP_BACKUP_SOURCE_OVERLAPS_STORAGE");
     if (process.platform === "win32") verifyPrivateWindowsStorageDirectory(active);
     const stage = path.join(temp, "storage-stage");
     await mkdir(stage, { mode: 0o700 });
