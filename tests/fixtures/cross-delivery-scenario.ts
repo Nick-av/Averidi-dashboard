@@ -43,10 +43,13 @@ export const crossDeliveryScenario = {
     ["Marketing attribution (source-reported only)", "UNCONFIRMED"],
     ["Marketing spend occurs once per source row (no campaign spend repeated per conversion)", "false"]
   ] as const,
+  webFilter: { type: "CATEGORY" as const, field: "channel", value: "Web" },
+  widget: { id: "cross-delivery-revenue-channel", kind: "BAR" as const, metricKey: "REVENUE" as const, title: "Revenue by channel", dimensionField: "channel" },
   expected: {
     kpis: { REVENUE: 350, COST: 140, PROFIT: 210, GROSS_MARGIN: 0.6, ORDERS: 3 },
     channelRevenue: { Shop: 50, Web: 300 },
     webFilteredRevenue: 300,
-    reportRevenue: 350
+    reportRevenue: 350,
+    filteredReportRevenue: 300
   }
 } as const;
