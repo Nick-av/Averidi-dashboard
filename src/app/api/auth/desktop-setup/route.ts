@@ -34,9 +34,26 @@ export async function POST(request: Request) {
 
   let body: unknown;
   try {
-    const raw = await request.text();
-    if (Buffer.byteLength(raw, "utf8") > 4096) return NextResponse.json({ error: "INVALID_INPUT" }, { status: 413, headers });
-    body = JSON.parse(raw);
+    const declaredLength = Number(request.headers.get("content-length") ?? "0");
+    if (Number.isFinite(declaredLength) && declaredLength > 4096) {
+      return NextResponse.json({ error: "INVALID_INPUT" }, { status: 413, headers });
+    }
+    const reader = request.body?.getReader();
+    const chunks: Buffer[] = [];
+    let totalBytes = 0;
+    if (reader) {
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        totalBytes += value.byteLength;
+        if (totalBytes > 4096) {
+          await reader.cancel();
+          return NextResponse.json({ error: "INVALID_INPUT" }, { status: 413, headers });
+        }
+        chunks.push(Buffer.from(value));
+      }
+    }
+    body = JSON.parse(Buffer.concat(chunks).toString("utf8"));
   } catch {
     return NextResponse.json({ error: "INVALID_INPUT" }, { status: 400, headers });
   }
