@@ -64,6 +64,7 @@ export async function startDesktopApplication({
   safeStorage,
   runtimeModules,
   releaseMode = "GENERAL",
+  licensePublicKey = process.env.AVERIDI_DESKTOP_LICENSE_PUBLIC_KEY ?? "",
   startDatabase,
   loadSecrets = loadOrCreateDesktopSecrets,
   runMigrations = deployMigrations,
@@ -135,7 +136,7 @@ export async function startDesktopApplication({
       DASHBOARD_DESKTOP_MODE: "true",
       DASHBOARD_DESKTOP_INSTALLATION_ID: secrets.installationId,
       DASHBOARD_DESKTOP_LICENSE_PATH: licensePath,
-      AVERIDI_DESKTOP_LICENSE_PUBLIC_KEY: process.env.AVERIDI_DESKTOP_LICENSE_PUBLIC_KEY ?? "",
+      AVERIDI_DESKTOP_LICENSE_PUBLIC_KEY: licensePublicKey,
       DASHBOARD_PUBLIC_ORIGIN: publicOrigin,
       DASHBOARD_RELEASE_MODE: releaseMode
     };
