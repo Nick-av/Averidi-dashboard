@@ -11,8 +11,14 @@ const MAX_LICENSE_BYTES = 32 * 1024;
 
 function validDate(value, nullable = false) {
   if (nullable && value === null) return true;
-  return typeof value === "string" && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z$/.test(value) &&
-    Number.isFinite(Date.parse(value)) && new Date(value).toISOString() === new Date(Date.parse(value)).toISOString();
+  if (typeof value !== "string") return false;
+  const match = /^(\\d{4})-(\\d{2})-(\\d{2})T(\\d{2}):(\\d{2}):(\\d{2})(?:\\.(\\d{1,3}))?Z$/.exec(value);
+  if (!match) return false;
+  const [, y, mo, d, h, mi, s, fraction = ""] = match;
+  const date = new Date(Date.UTC(Number(y), Number(mo) - 1, Number(d), Number(h), Number(mi), Number(s), Number(fraction.padEnd(3, "0") || "0")));
+  return date.getUTCFullYear() === Number(y) && date.getUTCMonth() === Number(mo) - 1 &&
+    date.getUTCDate() === Number(d) && date.getUTCHours() === Number(h) &&
+    date.getUTCMinutes() === Number(mi) && date.getUTCSeconds() === Number(s);
 }
 
 function validPayload(payload) {
@@ -24,14 +30,21 @@ function validPayload(payload) {
       !validDate(payload.issuedAt) || !validDate(payload.notBefore) ||
       !validDate(payload.expiresAt, true) || !validDate(payload.offlineUntil, true)) return false;
   if (payload.expiresAt === null && payload.offlineUntil !== null) return false;
+  if (Date.parse(payload.notBefore) < Date.parse(payload.issuedAt)) return false;
+  if (payload.expiresAt !== null && Date.parse(payload.expiresAt) <= Date.parse(payload.notBefore)) return false;
   if (payload.expiresAt !== null && payload.offlineUntil !== null &&
       Date.parse(payload.offlineUntil) < Date.parse(payload.expiresAt)) return false;
   const entitlements = payload.entitlements;
   if (!entitlements || typeof entitlements !== "object" || Array.isArray(entitlements) ||
       entitlements.dashboardAccess !== true) return false;
   if (Object.keys(entitlements).some(key => !["dashboardAccess", "quotas"].includes(key))) return false;
-  if (entitlements.quotas !== undefined &&
-      (!entitlements.quotas || typeof entitlements.quotas !== "object" || Array.isArray(entitlements.quotas))) return false;
+  const quotaKeys = ["seats", "datasets", "dashboards", "connectors", "reports", "schedules", "customMetrics", "relationships", "alerts", "targets", "teams", "customRoles", "shares", "storedBytes"];
+  if (entitlements.quotas !== undefined) {
+    if (!entitlements.quotas || typeof entitlements.quotas !== "object" || Array.isArray(entitlements.quotas)) return false;
+    for (const [key, limit] of Object.entries(entitlements.quotas)) {
+      if (!quotaKeys.includes(key) || !(limit === null || (Number.isSafeInteger(limit) && limit >= 0))) return false;
+    }
+  }
   return true;
 }
 
@@ -104,7 +117,7 @@ export function evaluateDesktopLicense(token, {
     offlineUntil: p.offlineUntil,
     entitlements: p.entitlements
   };
-  if (p.expiresAt !== null && current > Date.parse(p.expiresAt)) {
+  if (p.expiresAt !== null && current >= Date.parse(p.expiresAt)) {
     if (p.offlineUntil !== null && current <= Date.parse(p.offlineUntil)) return { status: "OFFLINE_GRACE", license: summary };
     return { status: "EXPIRED", license: summary };
   }
