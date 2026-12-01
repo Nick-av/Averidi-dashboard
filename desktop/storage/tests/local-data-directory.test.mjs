@@ -4,6 +4,7 @@ import { mkdtemp, lstat, readFile, realpath, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { prepareDesktopDataDirectories } from "../local-data-directory.mjs";
+import { verifyPrivateWindowsStorageDirectory } from "../../../src/server/windows-storage-acl.mjs";
 
 test("creates private per-user database and Dashboard storage directories", async () => {
   const parent = await mkdtemp(path.join(tmpdir(), "averidi-desktop-storage-"));
@@ -26,9 +27,15 @@ test("creates private per-user database and Dashboard storage directories", asyn
     }
     if (process.platform === "win32") {
       const { execFileSync } = await import("node:child_process");
-      assert.doesNotThrow(() => execFileSync("icacls.exe", [result.dataRoot, "/verify"], {
+      assert.doesNotThrow(() => verifyPrivateWindowsStorageDirectory(result.dataRoot));
+      assert.doesNotThrow(() => verifyPrivateWindowsStorageDirectory(result.databaseRoot));
+      assert.doesNotThrow(() => verifyPrivateWindowsStorageDirectory(result.storageRoot));
+      execFileSync("icacls.exe", [result.dataRoot, "/grant", "*S-1-5-32-545:(OI)(CI)F"], {
         encoding: "utf8", windowsHide: true, shell: false
-      }));
+      });
+      assert.throws(() => verifyPrivateWindowsStorageDirectory(result.dataRoot));
+      await prepareDesktopDataDirectories(userData);
+      assert.doesNotThrow(() => verifyPrivateWindowsStorageDirectory(result.dataRoot));
     }
   } finally {
     await rm(parent, { recursive: true, force: true });
@@ -44,6 +51,7 @@ test("existing Dashboard storage implementation writes, reads and refuses replac
     process.env.DASHBOARD_STORAGE_ROOT = directories.storageRoot;
     process.env.DASHBOARD_STORAGE_BACKEND = "local";
     const storage = await import("../../../src/server/storage.ts");
+    if (process.platform === "win32") assert.doesNotThrow(() => verifyPrivateWindowsStorageDirectory(directories.storageRoot));
     const key = storage.dashboardStorageKey("desktop_workspace", "dataset_1", "version_1");
     const original = Buffer.from("id,amount\n001,125\n");
     await storage.writeDashboardObject(key, original);
