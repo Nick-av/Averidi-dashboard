@@ -92,9 +92,13 @@ try{
  const tlsPort=await listen(proxy),origin=`https://localhost:${tlsPort}`;
  const env={...process.env,CHECKPOINT_DISABLE:'1',NEXT_TELEMETRY_DISABLED:'1',DASHBOARD_PUBLIC_ORIGIN:origin,DASHBOARD_RELEASE_MODE:'BETA',DASHBOARD_BETA_WORKSPACE_IDS:workspace.id,DASHBOARD_EXTERNAL_INTEGRATIONS_ENABLED:'false',DASHBOARD_WORKER_ENABLED:'true'};
  env.DASHBOARD_MIGRATION_DATABASE_URL='';
+ const appStartupStartedAt=Date.now();
  const app=spawn(process.execPath,['node_modules/next/dist/bin/next','start','--hostname','127.0.0.1','--port',String(appPort)],{env,stdio:['ignore','pipe','pipe']});children.push(app);
  let appOutput='';app.stdout.on('data',d=>{appOutput+=d});app.stderr.on('data',d=>{appOutput+=d});
  await waitReady(appPort);
+ const appStartupMs=Date.now()-appStartupStartedAt;
+ assert.ok(appStartupMs<=45000,'Hosted application startup exceeded 45 seconds: '+appStartupMs);
+ console.log('PERFORMANCE_STARTUP '+JSON.stringify({startupMs:appStartupMs,readinessEndpoint:'/dashboard/app/api/health'}));
  const worker=spawn(process.execPath,['--import','tsx','src/worker/service.ts'],{env,stdio:['ignore','pipe','pipe']});children.push(worker);worker.stdout.resume();worker.stderr.resume();
  async function readiness(expected){for(let i=0;i<200;i++){const response=await fetch(`http://127.0.0.1:${appPort}/dashboard/app/api/health/ready`);const result=await response.json();if(response.status===(expected?200:503)&&result.ready===expected&&result.checks.worker===expected){assert.equal(result.checks.database,true);assert.equal(result.checks.storage,true);return result;}await new Promise(resolve=>setTimeout(resolve,200));}throw Error('Live worker readiness did not reach '+expected);}
  await readiness(true);
@@ -118,9 +122,13 @@ try{
  await page.getByRole('region',{name:'Getting started',exact:true}).getByText('1 of 6 steps complete.',{exact:true}).waitFor();
  await checkAccessibility(page,'empty-studio');
  await page.getByLabel('Dataset name',{exact:true}).fill('Browser orders');
+ const uploadStartedAt=Date.now();
  await page.getByLabel('CSV, JSON or Excel file').setInputFiles({name:'orders.csv',mimeType:'text/csv',buffer:Buffer.from(crossDeliveryScenario.csv)});
  await activate(page.getByRole('button',{name:'Upload and profile dataset',exact:true}));
  await page.getByText('Review suggested field meanings (not yet confirmed)',{exact:true}).waitFor();
+ const uploadMs=Date.now()-uploadStartedAt;
+ assert.ok(uploadMs<=60000,'Authenticated upload and profiling exceeded 60 seconds: '+uploadMs);
+ console.log('PERFORMANCE_UPLOAD '+JSON.stringify({uploadAndProfileMs:uploadMs,bytes:Buffer.byteLength(crossDeliveryScenario.csv)}));
  const uploadControl=page.getByLabel('CSV, JSON or Excel file');assert.ok(await uploadControl.evaluate(element=>element instanceof HTMLInputElement&&element.type==='file'&&element.labels?.length));
  await checkResponsiveAccessibility(page,'dataset-upload-preview');
  await page.getByText('Review suggested field meanings (not yet confirmed)',{exact:true}).focus();await page.keyboard.press('Enter');
@@ -132,9 +140,14 @@ try{
  await page.getByLabel('Three-letter currency code',{exact:true}).fill('USD');
  await page.getByLabel('Business timezone (required for dates)',{exact:true}).fill('America/New_York');
  await activate(page.getByRole('button',{name:'Save business rules',exact:true}));await page.getByText('Business rules saved.',{exact:false}).waitFor();
+ const analysisStartedAt=Date.now();
  await activate(page.getByRole('button',{name:'Calculate metrics',exact:true}));
+ await page.getByRole('button',{name:'Create sales performance',exact:true}).waitFor();
+ const analysisMs=Date.now()-analysisStartedAt;
+ assert.ok(analysisMs<=60000,'Dashboard analysis processing exceeded 60 seconds: '+analysisMs);
+ console.log('PERFORMANCE_ANALYSIS '+JSON.stringify({analysisMs}));
  const renderStarted=Date.now();
- await page.getByRole('button',{name:'Create sales performance',exact:true}).waitFor();await activate(page.getByRole('button',{name:'Create sales performance',exact:true}));
+ await activate(page.getByRole('button',{name:'Create sales performance',exact:true}));
  const canvas=page.getByRole('region',{name:'Dashboard results',exact:true});await canvas.getByText(`${crossDeliveryScenario.expected.kpis.REVENUE.toFixed(2)}`,{exact:false}).waitFor();assert.ok(Date.now()-renderStarted<15000,'Dashboard fixture rendering exceeded 15 seconds');
  await checkResponsiveAccessibility(page,'generated-dashboard');
  assert.ok(await canvas.getByRole('table').count()>0,'Charts must expose their exact values in an accessible data table');
