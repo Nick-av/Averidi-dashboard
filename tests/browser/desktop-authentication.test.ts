@@ -7,6 +7,8 @@ import http from "node:http";
 import https from "node:https";
 import { chromium, type Browser, type BrowserContext } from "playwright";
 import { dashboardDb as db } from "../../src/server/db";
+import { issueDashboardBrowserSession } from "../../src/server/browser-session";
+import { createActorWorkspace } from "../../src/features/workspaces/service";
 import { DASHBOARD_SESSION_COOKIE } from "../../src/server/session-cookie";
 
 const database = new URL(process.env.DASHBOARD_DATABASE_URL ?? "");
@@ -46,6 +48,8 @@ test("desktop first-run account setup, local sign-in, session security and works
   let proxy: https.Server | undefined;
   let app: ReturnType<typeof spawn> | undefined;
   let userId: string | undefined;
+  let outsiderId: string | undefined;
+  let workspaceId: string | undefined;
   const cert = await readFile(process.env.DASHBOARD_TEST_TLS_CERT!);
   const key = await readFile(process.env.DASHBOARD_TEST_TLS_KEY!);
   const appPort = await freePort();
@@ -140,6 +144,21 @@ test("desktop first-run account setup, local sign-in, session security and works
     assert.equal(workspaces.status(), 200, "local account must use the existing authenticated workspace boundary");
     assert.deepEqual((await workspaces.json()).workspaces, []);
 
+    const createdWorkspace = await createActorWorkspace({
+      userId: user.id, issuer: "dashboard-local", subject: user.id
+    }, { name: "Desktop local owner workspace" });
+    assert.equal(createdWorkspace.ok, true);
+    if (!createdWorkspace.ok) throw Error("Could not create the local owner workspace.");
+    workspaceId = createdWorkspace.workspace.id;
+    const ownerMembership = await db.dashboardMembership.findFirst({
+      where: { workspaceId, userId: user.id },
+      select: { role: true }
+    });
+    assert.equal(ownerMembership?.role, "OWNER");
+    const ownerWorkspaceList = await context.request.get(base + "/api/workspaces");
+    assert.equal(ownerWorkspaceList.status(), 200);
+    assert.ok((await ownerWorkspaceList.json()).workspaces.some((item: { workspace: { id: string } }) => item.workspace.id === workspaceId));
+
     const after = await context.request.get(base + "/api/auth/desktop-setup");
     assert.deepEqual(await after.json(), { setupRequired: false });
     await page.goto(base + "/login");
@@ -159,6 +178,36 @@ test("desktop first-run account setup, local sign-in, session security and works
     assert.equal((await isolated.request.get(base + "/api/auth/me", {
       headers: { authorization: "Bearer forged" }
     })).status(), 401, "bearer tokens must never authenticate local desktop users");
+
+    const outsider = await db.dashboardUser.create({
+      data: {
+        externalSubject: "dashboard-local|" + randomUUID(),
+        email: "outsider-" + id + "@example.test",
+        emailVerifiedAt: new Date()
+      },
+      select: { id: true }
+    });
+    outsiderId = outsider.id;
+    const outsiderToken = await issueDashboardBrowserSession({
+      userId: outsider.id, issuer: "dashboard-local", subject: outsider.id
+    });
+    await isolated.addCookies([{
+      name: DASHBOARD_SESSION_COOKIE,
+      value: outsiderToken,
+      domain: "localhost",
+      path: "/dashboard/app",
+      httpOnly: true,
+      secure: true,
+      sameSite: "Lax"
+    }]);
+    assert.equal((await isolated.request.get(base + "/api/auth/me")).status(), 200);
+    const outsiderWorkspaces = await isolated.request.get(base + "/api/workspaces");
+    assert.equal(outsiderWorkspaces.status(), 200);
+    assert.equal((await outsiderWorkspaces.json()).workspaces.some((item: { workspace: { id: string } }) => item.workspace.id === workspaceId), false);
+    assert.equal((await isolated.request.patch(base + "/api/workspaces/" + workspaceId, {
+      headers: { origin },
+      data: { name: "Unauthorized workspace rename" }
+    })).status(), 403, "a different local account must not mutate another user's workspace");
     assert.equal((await context.request.post(base + "/api/auth/desktop-setup", {
       headers: { origin: "https://untrusted.example" },
       data: { name: "Attacker", email: "attacker-" + id + "@example.test", password }
@@ -178,7 +227,7 @@ test("desktop first-run account setup, local sign-in, session security and works
     assert.equal((await context.request.post(base + "/api/auth/logout-all", { headers: { origin } })).status(), 200);
     assert.equal((await context.request.get(base + "/api/auth/me")).status(), 401);
 
-    console.log("PASS: offline first-account bootstrap, local password hashing, one-time setup, local session cookies, same-origin protection, workspace API boundary, bearer rejection, reload persistence and logout-all.");
+    console.log("PASS: offline first-account bootstrap, local password hashing, one-time setup, secure sessions, owner membership, cross-account workspace isolation, same-origin protection, bearer rejection, reload persistence and logout-all.");
   } finally {
     if (browser) await browser.close();
     for (const child of children.reverse()) if (child.exitCode === null) {
@@ -194,7 +243,8 @@ test("desktop first-run account setup, local sign-in, session security and works
       activeProxy.closeAllConnections();
       await new Promise<void>(resolve => activeProxy.close(() => resolve()));
     }
-    if (userId) await db.dashboardUser.deleteMany({ where: { id: userId } });
+    if (workspaceId) await db.dashboardWorkspace.deleteMany({ where: { id: workspaceId } });
+    if (userId || outsiderId) await db.dashboardUser.deleteMany({ where: { id: { in: [userId, outsiderId].filter((value): value is string => Boolean(value)) } } });
     await db.$disconnect();
   }
 });
