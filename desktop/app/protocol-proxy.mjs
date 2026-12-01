@@ -49,6 +49,8 @@ export function createDesktopProtocolHandler({ port, fetchImpl }) {
     headers.delete("host");
     headers.delete("origin");
     headers.delete("referer");
+    headers.delete("content-length");
+    headers.delete("transfer-encoding");
     headers.set("origin", publicOrigin);
     headers.set("referer", `${publicOrigin}${source.pathname}`);
     headers.set("sec-fetch-site", "same-origin");
@@ -63,6 +65,7 @@ export function createDesktopProtocolHandler({ port, fetchImpl }) {
         headers,
         ...(hasBody && request.body ? { body: request.body, duplex: "half" } : {}),
         cache: "no-store",
+        credentials: "omit",
         redirect: "manual"
       });
     } catch {
