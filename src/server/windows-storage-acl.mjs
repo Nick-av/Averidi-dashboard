@@ -19,7 +19,7 @@ export function assertPrivateWindowsStorageAclExport(exportBuffer, userSid) {
   const text = exportBuffer.toString("utf16le").replace(/^\uFEFF/, "");
   const daclRecords = text.split(/\r?\n/)
     .map(line => {
-      const index = line.indexOf("D:");
+      const index = line.search(/D:(?=[A-Z])/);
       return index < 0 ? "" : line.slice(index).trim();
     })
     .filter(Boolean);
