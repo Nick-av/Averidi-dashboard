@@ -18,6 +18,7 @@ on:
       - "package-lock.json"
       - "next.config.ts"
       - ".github/workflows/desktop-installer-smoke.yml"
+      - "tests/desktop-functionality.test.ts"
   pull_request:
     branches: [app-creation]
     paths:
@@ -35,6 +36,7 @@ on:
       - "package-lock.json"
       - "next.config.ts"
       - ".github/workflows/desktop-installer-smoke.yml"
+      - "tests/desktop-functionality.test.ts"
   workflow_dispatch:
 
 permissions:
