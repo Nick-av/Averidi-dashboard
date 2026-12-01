@@ -6,13 +6,14 @@ import { loadOrCreateDesktopSecrets } from "./local-secrets.mjs";
 async function loadDesktopRuntimeModules(runtimeResourceRoot) {
   const root = path.resolve(runtimeResourceRoot);
   const importModule = relative => import(pathToFileURL(path.join(root, relative)).href);
-  const [storage, database, server, worker] = await Promise.all([
+  const [storage, database, server, worker, backup] = await Promise.all([
     importModule("desktop/storage/local-data-directory.mjs"),
     importModule("desktop/database/local-postgres.mjs"),
     importModule("desktop/runtime/dashboard-server.mjs"),
-    importModule("desktop/runtime/dashboard-worker.mjs")
+    importModule("desktop/runtime/dashboard-worker.mjs"),
+    importModule("desktop/backup/recovery.mjs")
   ]);
-  return { ...storage, ...database, ...server, ...worker };
+  return { ...storage, ...database, ...server, ...worker, ...backup };
 }
 
 async function reservePort() {
@@ -80,6 +81,7 @@ export async function startDesktopApplication({
   const launchWorker = startWorker ?? modules.startDashboardWorker;
   const launchServer = startServer ?? modules.startDashboardServer;
   const runCommand = modules.runLocalDatabaseCommand;
+  const postgresBinaries = await modules.resolveLocalPostgresBinaries({ binaryDirectory });
 
   const directories = await prepareDirectories(userDataPath);
   const secrets = await loadSecrets({
@@ -143,32 +145,82 @@ export async function startDesktopApplication({
     };
 
     await runMigrations({ nodeExecutable, applicationRoot, env, runCommand });
-    worker = await launchWorker({
-      nodeExecutable,
-      applicationRoot,
-      env,
-      healthPort: workerHealthPort
-    });
-    server = await launchServer({
-      nodeExecutable,
-      applicationRoot,
-      env,
-      port: webPort
-    });
-
+    const startServices = async () => {
+      worker = await launchWorker({ nodeExecutable, applicationRoot, env, healthPort: workerHealthPort });
+      try {
+        server = await launchServer({ nodeExecutable, applicationRoot, env, port: webPort });
+      } catch (error) {
+        await worker?.stop().catch(() => {});
+        worker = undefined;
+        throw error;
+      }
+    };
+    const stopServices = async () => {
+      const errors = [];
+      for (const service of [server, worker]) {
+        try { await service?.stop(); } catch { errors.push("DESKTOP_SHELL_SERVICE_STOP_FAILED"); }
+      }
+      server = undefined; worker = undefined;
+      if (errors.length) throw new Error(errors[0]);
+    };
+    await startServices();
+    let maintenance = false;
+    const duringMaintenance = async operation => {
+      if (stopped || maintenance) throw new Error("DESKTOP_BACKUP_OPERATION_UNAVAILABLE");
+      maintenance = true;
+      let operationError;
+      try {
+        await stopServices();
+        return await operation();
+      } catch (error) {
+        operationError = error;
+        throw error;
+      } finally {
+        try { await startServices(); }
+        catch (restartError) {
+          stopped = true;
+          if (operationError) throw new AggregateError([operationError, restartError], "DESKTOP_RECOVERY_AND_RESTART_FAILED");
+          throw restartError;
+        } finally { maintenance = false; }
+      }
+    };
+    const backupKey = modules.deriveDesktopBackupKey(secrets.sessionSecret);
+    const adminUrl = new URL(database.databaseUrl);
+    adminUrl.username = "averidi_admin";
+    adminUrl.password = secrets.databaseAdminPassword;
+    adminUrl.pathname = "/postgres";
     return Object.freeze({
       applicationOrigin: "averidi://app/dashboard/app/",
       backendOrigin: publicOrigin,
       directories,
       ports: Object.freeze({ workerHealthPort, webPort }),
+      async createBackup(destination) {
+        return duringMaintenance(() => modules.createDesktopBackup({
+          destination,
+          storageRoot: directories.storageRoot,
+          databaseUrl: database.databaseUrl,
+          pgDump: postgresBinaries.pg_dump,
+          key: backupKey
+        }));
+      },
+      async inspectBackup(directory) {
+        return modules.inspectDesktopBackup({ directory, key: backupKey });
+      },
+      async restoreBackup(directory) {
+        return duringMaintenance(() => modules.restoreDesktopBackup({
+          directory,
+          storageRoot: directories.storageRoot,
+          databaseUrl: database.databaseUrl,
+          databaseAdminUrl: adminUrl.toString(),
+          pgRestore: postgresBinaries.pg_restore,
+          psql: postgresBinaries.psql,
+          key: backupKey
+        }));
+      },
       async stop() {
         if (stopped) return;
-        const errors = [];
-        for (const service of [server, worker, database]) {
-          try { await service?.stop(); }
-          catch { errors.push("DESKTOP_SHELL_SERVICE_STOP_FAILED"); }
-        }
-        if (errors.length) throw new Error(errors[0]);
+        await stopServices();
+        await database?.stop();
         stopped = true;
       }
     });
