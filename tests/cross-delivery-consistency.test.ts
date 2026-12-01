@@ -73,7 +73,7 @@ test("hosted browser/PWA and offline desktop acceptance use the same immutable s
   assert.match(hostedPwa, /crossDeliveryScenario/);
   assert.match(desktop, /crossDeliveryScenario/);
   assert.match(hostedWorkflow, /npm run verify:mobile-accessibility/);
-  assert.match(browserMatrix, /chromium.*desktop.*chromium.*tablet.*chromium.*mobile.*firefox.*webkit/s);
+  assert.match(browserMatrix, /chromium[\s\S]*desktop[\s\S]*chromium[\s\S]*tablet[\s\S]*chromium[\s\S]*mobile[\s\S]*firefox[\s\S]*webkit/);
   assert.equal(JSON.parse(packageJson).scripts["verify:mobile-accessibility"], "npm run test:browser-matrix");
   assert.match(desktopWorkflow, /test:desktop-functionality/);
 });
