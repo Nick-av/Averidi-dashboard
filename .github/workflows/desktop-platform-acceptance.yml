@@ -10,6 +10,8 @@ on:
       - "desktop/licensing/**"
       - "desktop/runtime/**"
       - "desktop/storage/**"
+      - "tests/**"
+      - "tests/**"
       - "src/**"
       - "prisma/**"
       - "scripts/desktop-platform-acceptance.mjs"
@@ -106,6 +108,8 @@ jobs:
       - name: Run desktop shell, packaging, local storage and recovery tests
         working-directory: desktop/app
         run: npm test
+      - name: Run the same governed business scenario against the offline desktop runtime
+        run: npm run test:desktop-functionality && node --import tsx --test tests/cross-delivery-consistency.test.ts
       - name: Verify Windows x64 package, upgrade, launch, local data retention and uninstall
         if: runner.os == 'Windows'
         shell: pwsh
