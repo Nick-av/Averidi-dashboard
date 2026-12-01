@@ -37,7 +37,8 @@ export function assertPrivateWindowsStorageAclExport(exportBuffer, userSid) {
   const seen = [];
   for (const ace of aces) {
     const [, type, flags, rights, objectType, inheritedObjectType, rawSid] = ace;
-    const sid = rawSid === "SY" ? SYSTEM_SID : rawSid === "BA" ? ADMINISTRATORS_SID : rawSid;
+    const sid = rawSid === "SY" ? SYSTEM_SID : rawSid === "BA" ? ADMINISTRATORS_SID :
+      rawSid === "LA" && userSid.endsWith("-500") ? userSid : rawSid;
     if (type !== "A" || flags !== "OICI" || rights !== "FA" ||
         objectType !== "" || inheritedObjectType !== "" || !expected.includes(sid) || seen.includes(sid)) {
       throw new Error("DASHBOARD_STORAGE_WINDOWS_ACL_NOT_PRIVATE: " + sddl);
