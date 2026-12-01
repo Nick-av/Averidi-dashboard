@@ -1,5 +1,6 @@
 import {dashboardDb} from "../../server/db";
 import {requireWorkspaceRole,type VerifiedDashboardActor} from "../../server/workspace-access";
+import { desktopLicenseStatus } from "../../server/desktop-license";
 
 export type DashboardEntitlement={active:boolean;planCode:string|null;checkedAt:string};
 export function evaluateDashboardSubscription(row:{planCode:string;status:string;currentPeriodEnd:Date|null;accessSuspended?:boolean;billingPlan?:{active:boolean;entitlements:unknown}|null}|null,now=new Date()):DashboardEntitlement{
@@ -29,6 +30,11 @@ export async function workspaceDashboardTrial(actor:VerifiedDashboardActor,works
 }
 export async function workspaceDashboardEntitlement(actor:VerifiedDashboardActor,workspaceId:string):Promise<DashboardEntitlement|null>{
  if(!await requireWorkspaceRole(actor,workspaceId,"VIEWER"))return null;
+ if(process.env.DASHBOARD_DESKTOP_MODE==="true") {
+  const licence=desktopLicenseStatus();
+  const active=licence.status==="ACTIVE"||licence.status==="OFFLINE_GRACE";
+  return {active,planCode:active?licence.license?.planCode??null:null,checkedAt:new Date().toISOString()};
+ }
  const row=await dashboardDb.dashboardSubscription.findUnique({where:{workspaceId},select:{planCode:true,status:true,currentPeriodEnd:true,accessSuspended:true,billingPlan:{select:{active:true,entitlements:true}}}});
  const paid=evaluateDashboardSubscription(row);
  if(paid.active||row?.accessSuspended)return paid;
