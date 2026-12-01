@@ -89,7 +89,10 @@ async function main() {
   try {
     await (await import("node:fs/promises")).writeFile(archivePath, archive, { mode: 0o600 });
     await mkdir(extraction);
-    const extracted = spawnSync("tar", ["-xzf", archivePath, "-C", extraction], {
+    const tarExecutable = process.platform === "win32"
+    ? path.join(process.env.SystemRoot || "C:\\Windows", "System32", "tar.exe")
+    : "tar";
+  const extracted = spawnSync(tarExecutable, ["-xzf", archivePath, "-C", extraction], {
       encoding: "utf8", windowsHide: true, shell: false, timeout: 120000
     });
     if (extracted.error || extracted.status !== 0) throw new Error("DESKTOP_BACKUP_TOOLS_EXTRACTION_FAILED");
