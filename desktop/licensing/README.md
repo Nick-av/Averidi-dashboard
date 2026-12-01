@@ -10,7 +10,7 @@ The licence is a compact token with the prefix `AVDL1`. Its signed payload conta
 - Unique licence ID and stable per-installation UUID.
 - Plan code and the signed dashboard-access entitlement.
 - Issue time, activation start time, licence expiry and optional offline-valid-until time.
-- The existing plan quota claim, when the issuer includes it.
+- The existing plan quota claim, copied from the selected DashboardBillingPlan entitlements. The issuer must include the quota object; an empty object means the plan is explicitly unlimited under the existing quota contract.
 
 The token is bound to the stable installation UUID stored in the OS-encrypted desktop secrets file. It is not bound to a mutable MAC address, IP address, hostname or hardware serial number. Reinstalling the app while preserving its user-data directory preserves the activation. Moving the licence to a different installation requires an issuer-generated licence for that installation.
 
@@ -27,6 +27,15 @@ The token is bound to the stable installation UUID stored in the OS-encrypted de
 There is no hard-coded device count, arbitrary check-in interval, forced online heartbeat or fixed offline-grace duration. Those commercial terms are represented only by signed issuer claims. The licence does not alter the existing dashboard KPI, workflow, role, subscription or quota implementation.
 
 ## Key management
+
+Generate an Ed25519 key pair in the controlled licence-issuing environment. For example, using OpenSSL:
+
+```sh
+openssl genpkey -algorithm Ed25519 -out /secure/path/averidi-desktop-license-private.pem
+openssl pkey -in /secure/path/averidi-desktop-license-private.pem -pubout -out /secure/path/averidi-desktop-license-public.pem
+```
+
+The private key remains outside the repository. Set the public PEM contents as `AVERIDI_DESKTOP_LICENSE_PUBLIC_KEY` in the release environment and run the public-key preparation script before packaging.
 
 - Generate an Ed25519 key pair in the controlled licence-issuing environment.
 - Keep the private key in an access-controlled secret manager or offline signing workstation. Never commit it, include it in installers, or send it to desktop clients.
@@ -67,7 +76,7 @@ node desktop/licensing/issue-license.mjs \
   --output ./customer-license.lic
 ```
 
-The resulting `.lic` file contains no private signing material. Deliver it to the intended customer through the approved customer-support or account-delivery channel.
+The sample uses an empty quota object only to illustrate the token structure; an empty object means unlimited quotas. For customer licences, copy the exact quota object from the selected active `DashboardBillingPlan.entitlements.quotas` record. The resulting `.lic` file contains no private signing material. Deliver it to the intended customer through the approved customer-support or account-delivery channel.
 
 ## Operational integration
 
