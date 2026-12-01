@@ -45,6 +45,7 @@ export function createDesktopUpdateManager({
   let interactiveCheck = false;
   let promptInProgress = false;
   let lastReportedError = null;
+  let lastReportedError = null;
 
   function publish(next) {
     state = { ...state, ...next };
@@ -104,6 +105,8 @@ export function createDesktopUpdateManager({
   }
 
   function onError(error) {
+    if (lastReportedError === error) return;
+    lastReportedError = error;
     logger.error?.("DESKTOP_UPDATE_ERROR", error);
     publish({ status: "error", message: "Update check or verification failed. The current installation was left unchanged.", error: safeErrorMessage(error) });
     if (interactiveCheck && !stopped) {
