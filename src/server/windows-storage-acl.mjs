@@ -36,7 +36,8 @@ export function assertPrivateWindowsStorageAclExport(exportBuffer, userSid) {
   if (aces.length !== 3) throw new Error("DASHBOARD_STORAGE_WINDOWS_ACL_ENTRY_COUNT_INVALID");
   const seen = [];
   for (const ace of aces) {
-    const [, type, flags, rights, objectType, inheritedObjectType, sid] = ace;
+    const [, type, flags, rights, objectType, inheritedObjectType, rawSid] = ace;
+    const sid = rawSid === "SY" ? SYSTEM_SID : rawSid === "BA" ? ADMINISTRATORS_SID : rawSid;
     if (type !== "A" || flags !== "OICI" || rights !== "FA" ||
         objectType !== "" || inheritedObjectType !== "" || !expected.includes(sid) || seen.includes(sid)) {
       throw new Error("DASHBOARD_STORAGE_WINDOWS_ACL_NOT_PRIVATE");
