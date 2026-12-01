@@ -1,10 +1,21 @@
-import { createServer } from "node:net";
 import path from "node:path";
-import { prepareDesktopDataDirectories } from "../storage/local-data-directory.mjs";
-import { startDashboardServer, validateDesktopServerEnvironment } from "../runtime/dashboard-server.mjs";
-import { startDashboardWorker } from "../runtime/dashboard-worker.mjs";
+import { pathToFileURL } from "node:url";
+import { loadOrCreateDesktopSecrets } from "./local-secrets.mjs";
+
+async function loadDesktopRuntimeModules(runtimeResourceRoot) {
+  const root = path.resolve(runtimeResourceRoot);
+  const importModule = relative => import(pathToFileURL(path.join(root, relative)).href);
+  const [storage, database, server, worker] = await Promise.all([
+    importModule("storage/local-data-directory.mjs"),
+    importModule("database/local-postgres.mjs"),
+    importModule("runtime/dashboard-server.mjs"),
+    importModule("runtime/dashboard-worker.mjs")
+  ]);
+  return { ...storage, ...database, ...server, ...worker };
+}
 
 async function reservePort() {
+  const { createServer } = await import("node:net");
   const server = createServer();
   await new Promise((resolve, reject) => {
     server.once("error", reject);
@@ -17,96 +28,144 @@ async function reservePort() {
   return port;
 }
 
-function validateConfiguration({ userDataPath, applicationRoot, nodeExecutable, databaseUrl, sessionSecret, releaseMode }) {
+function validateConfiguration({ userDataPath, runtimeResourceRoot, applicationRoot, nodeExecutable, releaseMode }) {
   for (const [value, code] of [
     [userDataPath, "DESKTOP_SHELL_USER_DATA_PATH_REQUIRED"],
+    [runtimeResourceRoot, "DESKTOP_SHELL_RUNTIME_RESOURCE_ROOT_REQUIRED"],
     [applicationRoot, "DESKTOP_SHELL_APPLICATION_ROOT_REQUIRED"],
     [nodeExecutable, "DESKTOP_SHELL_NODE_EXECUTABLE_REQUIRED"]
   ]) {
     if (typeof value !== "string" || !path.isAbsolute(value)) throw new Error(code);
   }
-  if (typeof databaseUrl !== "string" || typeof sessionSecret !== "string" || sessionSecret.length < 32) {
-    throw new Error("DESKTOP_SHELL_LOCAL_CREDENTIALS_REQUIRED");
-  }
   if (!["OFF", "BETA", "GENERAL"].includes(releaseMode)) throw new Error("DESKTOP_SHELL_RELEASE_MODE_REQUIRED");
-  validateDesktopServerEnvironment({
-    DASHBOARD_DATABASE_URL: databaseUrl,
-    DASHBOARD_STORAGE_BACKEND: "local",
-    DASHBOARD_STORAGE_ROOT: path.join(path.resolve(userDataPath), "data", "storage")
+}
+
+async function deployMigrations({ nodeExecutable, applicationRoot, env, runCommand }) {
+  await runCommand(nodeExecutable, ["--import", "tsx", "scripts/migrate-database.mjs"], {
+    cwd: applicationRoot,
+    env,
+    timeoutMs: 300_000
   });
 }
 
 /**
- * Starts the existing Dashboard worker and Next.js server for the Electron shell.
- * Database lifecycle and persistent local key provisioning are intentionally injected
- * by later desktop infrastructure; no hosted credentials are inferred or reused.
+ * Starts the customer's local PostgreSQL cluster, applies the existing
+ * migrations, then starts the unchanged worker and Next.js application.
+ * Database credentials and the session secret are generated once and kept
+ * encrypted by Electron safeStorage; no hosted database is accepted.
  */
 export async function startDesktopApplication({
   userDataPath,
+  runtimeResourceRoot,
   applicationRoot,
   nodeExecutable,
-  databaseUrl,
-  sessionSecret,
-  releaseMode,
-  startWorker = startDashboardWorker,
-  startServer = startDashboardServer,
-  prepareDataDirectories = prepareDesktopDataDirectories,
+  binaryDirectory,
+  safeStorage,
+  releaseMode = "GENERAL",
+  startDatabase,
+  loadSecrets = loadOrCreateDesktopSecrets,
+  runMigrations = deployMigrations,
+  startWorker,
+  startServer,
+  prepareDataDirectories,
   allocatePort = reservePort
 }) {
-  validateConfiguration({ userDataPath, applicationRoot, nodeExecutable, databaseUrl, sessionSecret, releaseMode });
-  const directories = await prepareDataDirectories(userDataPath);
-  const [workerHealthPort, webPort] = await Promise.all([allocatePort(), allocatePort()]);
-  if (workerHealthPort === webPort) throw new Error("DESKTOP_SHELL_PORT_COLLISION");
+  validateConfiguration({ userDataPath, runtimeResourceRoot, applicationRoot, nodeExecutable, releaseMode });
+  const modules = await loadDesktopRuntimeModules(runtimeResourceRoot);
+  const prepareDirectories = prepareDataDirectories ?? modules.prepareDesktopDataDirectories;
+  const startLocalDatabase = startDatabase ?? modules.startLocalPostgres;
+  const launchWorker = startWorker ?? modules.startDashboardWorker;
+  const launchServer = startServer ?? modules.startDashboardServer;
+  const runCommand = modules.runLocalDatabaseCommand;
 
-  const publicOrigin = `https://127.0.0.1:${webPort}`;
-  const env = {
-    PATH: process.env.PATH ?? "",
-    ...(process.env.SYSTEMROOT ? { SYSTEMROOT: process.env.SYSTEMROOT } : {}),
-    ...(process.env.WINDIR ? { WINDIR: process.env.WINDIR } : {}),
-    NODE_ENV: "production",
-    DASHBOARD_DATABASE_URL: databaseUrl,
-    DASHBOARD_SESSION_SECRET: sessionSecret,
-    DASHBOARD_STORAGE_BACKEND: "local",
-    DASHBOARD_STORAGE_ROOT: directories.storageRoot,
-    DASHBOARD_WORKER_ENABLED: "true",
-    DASHBOARD_PUBLIC_ORIGIN: publicOrigin,
-    DASHBOARD_RELEASE_MODE: releaseMode
-  };
+  const directories = await prepareDirectories(userDataPath);
+  const secrets = await loadSecrets({
+    dataRoot: directories.dataRoot,
+    databaseDirectory: directories.databaseRoot,
+    safeStorage
+  });
+  if (!secrets || typeof secrets.databasePassword !== "string" ||
+      typeof secrets.sessionSecret !== "string" || secrets.sessionSecret.length < 48) {
+    throw new Error("DESKTOP_SHELL_LOCAL_SECRETS_INVALID");
+  }
 
+  let database;
   let worker;
   let server;
   let stopped = false;
+  const workerHealthPort = await allocatePort();
+  const webPort = await allocatePort();
+  if (workerHealthPort === webPort) throw new Error("DESKTOP_SHELL_PORT_COLLISION");
+  const publicOrigin = "https://127.0.0.1:" + webPort;
+
   try {
-    worker = await startWorker({
+    database = await startLocalDatabase({
+      databaseDirectory: directories.databaseRoot,
+      logDirectory: path.join(directories.dataRoot, "logs"),
+      databasePassword: secrets.databasePassword,
+      binaryDirectory
+    });
+    modules.validateDesktopServerEnvironment({
+      DASHBOARD_DATABASE_URL: database.databaseUrl,
+      DASHBOARD_STORAGE_BACKEND: "local",
+      DASHBOARD_STORAGE_ROOT: directories.storageRoot
+    });
+
+    const env = {
+      PATH: process.env.PATH ?? "",
+      ...(process.env.SYSTEMROOT ? { SYSTEMROOT: process.env.SYSTEMROOT } : {}),
+      ...(process.env.WINDIR ? { WINDIR: process.env.WINDIR } : {}),
+      NODE_ENV: "production",
+      DASHBOARD_DATABASE_URL: database.databaseUrl,
+      DASHBOARD_MIGRATION_DATABASE_URL: database.databaseUrl,
+      DASHBOARD_SESSION_SECRET: secrets.sessionSecret,
+      DASHBOARD_STORAGE_BACKEND: "local",
+      DASHBOARD_STORAGE_ROOT: directories.storageRoot,
+      DASHBOARD_WORKER_ENABLED: "true",
+      DASHBOARD_PUBLIC_ORIGIN: publicOrigin,
+      DASHBOARD_RELEASE_MODE: releaseMode
+    };
+
+    await runMigrations({ nodeExecutable, applicationRoot, env, runCommand });
+    worker = await launchWorker({
       nodeExecutable,
       applicationRoot,
       env,
       healthPort: workerHealthPort
     });
-    server = await startServer({
+    server = await launchServer({
       nodeExecutable,
       applicationRoot,
       env,
       port: webPort
     });
+
+    return Object.freeze({
+      applicationOrigin: "averidi://app/dashboard/app/",
+      backendOrigin: publicOrigin,
+      directories,
+      ports: Object.freeze({ workerHealthPort, webPort }),
+      async stop() {
+        if (stopped) return;
+        stopped = true;
+        const errors = [];
+        for (const service of [server, worker, database]) {
+          try { await service?.stop(); }
+          catch { errors.push("DESKTOP_SHELL_SERVICE_STOP_FAILED"); }
+        }
+        if (errors.length) throw new Error(errors[0]);
+      }
+    });
   } catch (error) {
-    try { await worker?.stop(); } catch {}
+    const cleanupErrors = [];
+    for (const service of [server, worker, database]) {
+      try { await service?.stop(); }
+      catch { cleanupErrors.push("DESKTOP_SHELL_SERVICE_STOP_FAILED"); }
+    }
+    if (cleanupErrors.length) {
+      throw new AggregateError([error, ...cleanupErrors.map(message => new Error(message))],
+        "DESKTOP_SHELL_STARTUP_AND_CLEANUP_FAILED");
+    }
     throw error;
   }
-
-  return Object.freeze({
-    applicationOrigin: "averidi://app/dashboard/app/",
-    backendOrigin: publicOrigin,
-    directories,
-    ports: Object.freeze({ workerHealthPort, webPort }),
-    async stop() {
-      if (stopped) return;
-      stopped = true;
-      const errors = [];
-      for (const service of [server, worker]) {
-        try { await service?.stop(); } catch { errors.push("DESKTOP_SHELL_SERVICE_STOP_FAILED"); }
-      }
-      if (errors.length) throw new Error(errors[0]);
-    }
-  });
 }
