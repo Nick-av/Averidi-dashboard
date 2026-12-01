@@ -7,7 +7,7 @@ try {
   $payload = ConvertFrom-Json -InputObject ([Console]::In.ReadToEnd())
   if (-not [System.IO.Path]::IsPathRooted([string]$payload.path)) { throw 'Update path must be absolute.' }
   $signature = Get-AuthenticodeSignature -LiteralPath ([string]$payload.path)
-  if ($signature.Status -ne [System.Management.Automation.SignatureStatus]::Valid) {
+  if ([string]$signature.Status -ne 'Valid') {
     throw ('Authenticode verification status: ' + [string]$signature.Status)
   }
   if ($null -eq $signature.SignerCertificate) { throw 'The update has no embedded signing certificate.' }
