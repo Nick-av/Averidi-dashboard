@@ -4,9 +4,11 @@ import {DASHBOARD_SESSION_COOKIE} from "./server/session-cookie";
 import {dashboardSameOrigin} from "./server/request-origin";
 import { dashboardReleaseConfig, isDashboardWorkspaceReleased } from "./server/release-gate";
 import { desktopLicenseStatus } from "./server/desktop-license";
+import { getAuthenticatedDashboardActor } from "./server/auth-boundary";
+import { dashboardTrialForActor } from "./features/subscriptions/entitlements";
 
 /** Gate at the HTTP boundary, not merely by hiding UI controls. */
-function releaseResponse(request:NextRequest) {
+async function releaseResponse(request:NextRequest) {
   let config;
   try {config=dashboardReleaseConfig();}
   catch {return NextResponse.json({error:"RELEASE_CONFIGURATION_INVALID"},{status:503});}
@@ -48,7 +50,15 @@ function releaseResponse(request:NextRequest) {
     ]);
     if(!localAccessPaths.has(pathname)) {
       const licence = desktopLicenseStatus();
-      if(licence.status!=="ACTIVE"&&licence.status!=="OFFLINE_GRACE") {
+      let trialActive = false;
+      if(licence.status==="NOT_ACTIVATED") {
+        try {
+          const actor = await getAuthenticatedDashboardActor(request);
+          const trial = actor ? await dashboardTrialForActor(actor) : null;
+          trialActive = trial?.active === true;
+        } catch { trialActive = false; }
+      }
+      if(licence.status!=="ACTIVE"&&licence.status!=="OFFLINE_GRACE"&&!trialActive) {
         if(["GET","HEAD"].includes(request.method)&&!pathname.startsWith("/api/")) {
           return NextResponse.redirect(new URL("/dashboard/app/desktop-license",request.url));
         }
@@ -81,7 +91,7 @@ function releaseResponse(request:NextRequest) {
 }
 /** Release denial stays authoritative; allowed APIs then share a cross-process request budget. */
 export async function proxy(request:NextRequest) {
- const response=releaseResponse(request);
+ const response=await releaseResponse(request);
  if(response.headers.get('x-middleware-next')!=='1')return response;
  // SameSite=Lax is defence in depth; enforce Origin on every unsafe request carrying
  // the host-only browser session, including workspace and account mutations.
