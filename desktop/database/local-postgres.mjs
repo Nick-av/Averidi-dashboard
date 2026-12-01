@@ -68,6 +68,7 @@ export function runLocalDatabaseCommand(executable, args, {
   return new Promise((resolve, reject) => {
     const child = spawn(executable, args, {
       env: commandEnvironment(env),
+      ...(cwd ? { cwd } : {}),
       shell: false,
       windowsHide: true,
       stdio: ["ignore", "pipe", "pipe"]
