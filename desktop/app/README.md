@@ -1,4 +1,4 @@
-# Averidi Dashboard desktop application shell and local authentication — Items 29–30
+# Averidi Dashboard desktop application shell, authentication and updates — Items 29–32
 
 ## What this implements
 
@@ -75,6 +75,31 @@ For release preparation, generate and protect an Ed25519 private key outside sou
 
 The repository deliberately contains no production signing key. Until the release operator provisions the matching key pair and issues customer licences, the packaged product cannot activate a customer installation. No production keys or activation data are committed.
 
+## Online desktop updates — Item 32
+
+The installed desktop application uses the pinned `electron-updater` runtime and electron-builder's generic HTTPS update provider.
+
+- Packaged Windows NSIS and macOS DMG/ZIP builds read their update feed from the generated `resources/app-update.yml`. The feed is configured at build time; no update host is hard-coded in the application.
+- Set `AVERIDI_DESKTOP_UPDATE_URL` to the HTTPS base URL for the official update feed. The configuration rejects plain HTTP, loopback hosts, embedded credentials, query strings and fragments.
+- A packaged release build must set `AVERIDI_DESKTOP_RELEASE_BUILD=true`. The builder then requires the update feed and `forceCodeSigning`; Windows update signature verification is explicitly enabled. macOS automatic updates require a signed application.
+- The updater checks 30 seconds after startup and every six hours while the application is running. Users can also select **Check for Updates** from the native application menu.
+- Updates are not downloaded without user approval. Download progress is reflected in the application menu. Once the updater has verified the downloaded package, the user can restart immediately or install later.
+- Updates are never installed silently while the customer is working. The updater installs only after an explicit restart; the desktop runtime then starts the new application version and applies its normal guarded database migrations. The updater does not delete or reset the customer's database or local storage.
+- `electron-updater` validates the downloaded artifact's SHA-512 checksum against the platform update metadata. Windows installers are checked against the Authenticode publisher identity, and macOS update packages require the application's code signature. The feed is HTTPS-only.
+- The selected stable updater release uses HTTPS-protected update metadata plus package checksum and OS code-signature verification; it does not provide a separate Ed25519 signature over the metadata manifest. The release security review must preserve HTTPS, the Windows publisher identity and macOS code signing. No claim of separately signed update manifests is made.
+- Generic-provider artifacts and platform metadata (`latest.yml` and `latest-mac.yml`) are release outputs for the controlled release pipeline to publish to the configured feed. No update server, public URL, signing certificate or production release is provisioned by this implementation.
+
+For a release build, configure these environment variables before invoking electron-builder:
+
+```sh
+AVERIDI_DESKTOP_RELEASE_BUILD=true
+AVERIDI_DESKTOP_UPDATE_URL=https://your-approved-update-host/desktop
+```
+
+The URL above is an example only. The actual host must be selected and provisioned during release preparation. Do not put access tokens or credentials in the URL. The local development `pack` command does not require an update feed and does not create a customer release.
+
+The update manager is in `desktop/app/update-manager.mjs`; HTTPS feed validation is in `desktop/app/update-feed.cjs`; release build policy is in `desktop/app/electron-builder.config.cjs`. Its automated tests cover HTTPS validation, feed configuration, scheduled and manual checks, explicit download approval, progress, verified restart, and fail-closed errors.
+
 ## Runtime configuration
 
 The database URL and session secret are no longer required as manually supplied environment variables.
@@ -101,7 +126,7 @@ The first three infrastructure modules and PostgreSQL binary resource mappings a
 
 ## Tests and acceptance boundary
 
-- desktop/app/tests/shell.test.mjs covers protocol security, local-only database enforcement, desktop-mode environment, startup order, migration gating and reverse shutdown.
+- desktop/app/tests/shell.test.mjs covers protocol security, local-only database enforcement, desktop-mode environment, startup order, migration gating and reverse shutdown.\n- desktop/app/tests/update-manager.test.mjs covers HTTPS feed validation, release signing policy, scheduled/manual checks, explicit download approval, progress, restart and failure handling.
 - desktop/app/tests/local-secrets.test.mjs covers encrypted credential persistence, missing-key recovery protection and failure when OS encryption is unavailable.
 - desktop/licensing/tests/license.test.mjs covers Ed25519 signatures, installation binding, tamper rejection, validity dates, expiry, issuer-defined offline grace, perpetual offline use and atomic activation. desktop/licensing/tests/clock.test.mjs covers authenticated clock state and rollback detection.
 - tests/browser/desktop-authentication.test.ts covers first-owner bootstrap, invited multi-user registration, workspace role assignment, one-time recovery-code consumption and rotation, password reset, session cookies, workspace isolation, bearer rejection, same-origin protection, sign-in and logout.
