@@ -24,10 +24,7 @@
       "main.cjs",
       "orchestrator.mjs",
       "protocol-proxy.mjs",
-      "package.json",
-      "../runtime/**/*",
-      "../storage/**/*",
-      "../../src/server/windows-storage-acl.*"
+      "package.json"
     ],
     "win": {
       "target": [
@@ -45,6 +42,30 @@
         "zip"
       ],
       "category": "public.app-category.business"
-    }
+    },
+    "extraResources": [
+      {
+        "from": "../runtime",
+        "to": "runtime",
+        "filter": [
+          "**/*"
+        ]
+      },
+      {
+        "from": "../storage",
+        "to": "storage",
+        "filter": [
+          "**/*"
+        ]
+      },
+      {
+        "from": "../../src/server/windows-storage-acl.mjs",
+        "to": "src/server/windows-storage-acl.mjs"
+      },
+      {
+        "from": "../../src/server/windows-storage-acl.d.mts",
+        "to": "src/server/windows-storage-acl.d.mts"
+      }
+    ]
   }
 }
