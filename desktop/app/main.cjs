@@ -4,7 +4,7 @@ const { app, BrowserWindow, protocol, session, net, dialog, safeStorage, Menu } 
 const path = require('node:path');
 const { randomBytes } = require('node:crypto');
 const { readFileSync } = require('node:fs');
-const { open, readFile } = require('node:fs/promises');
+const { open, readFile, lstat } = require('node:fs/promises');
 
 protocol.registerSchemesAsPrivileged([{
   scheme: 'averidi',
@@ -117,6 +117,8 @@ async function restoreDesktopData() {
       properties: ['openFile']
     });
     if (keyChoice.canceled || !keyChoice.filePaths[0]) return;
+    const keyInfo = await lstat(keyChoice.filePaths[0]);
+    if (!keyInfo.isFile() || keyInfo.isSymbolicLink() || keyInfo.size > 128) throw new Error('The recovery-key file is invalid.');
     const keyText = (await readFile(keyChoice.filePaths[0], 'utf8')).trim();
     const key = Buffer.from(keyText, 'base64url');
     if (key.length !== 32 || key.toString('base64url') !== keyText) throw new Error('The recovery-key file is invalid.');
