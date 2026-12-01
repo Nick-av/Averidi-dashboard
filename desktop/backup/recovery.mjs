@@ -178,8 +178,11 @@ async function readManifest(directory, secret) {
 export async function createDesktopBackup({ destination, storageRoot, databaseUrl: sourceUrl, pgDump, key, now = new Date(), runCommand = run }) {
   const secret = keyBytes(key), db = databaseUrl(sourceUrl);
   fail(typeof pgDump === "string" && path.isAbsolute(pgDump), "DESKTOP_BACKUP_POSTGRES_TOOL_MISSING");
-  const target = await privateDirectory(destination, true);
   const storageDirectory = await privateDirectory(storageRoot);
+  const destinationParent = await realpath(path.dirname(path.resolve(destination)));
+  const canonicalDestination = path.join(destinationParent, path.basename(path.resolve(destination)));
+  fail(!overlaps(canonicalDestination, storageDirectory), "DESKTOP_BACKUP_DESTINATION_OVERLAPS_STORAGE");
+  const target = await privateDirectory(destination, true);
   fail(!overlaps(target, storageDirectory), "DESKTOP_BACKUP_DESTINATION_OVERLAPS_STORAGE");
   fail((await readdir(target)).length === 0, "DESKTOP_BACKUP_DESTINATION_NOT_EMPTY");
   const temporaryDump = path.join(target, ".database-" + randomUUID() + ".dump");
