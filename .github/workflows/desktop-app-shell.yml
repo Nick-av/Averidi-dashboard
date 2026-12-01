@@ -42,7 +42,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
-      - name: Install isolated Electron shell dependencies
-        run: npm install --no-audit --no-fund
+      - name: Check desktop shell module syntax
+        run: node --check main.cjs && node --check orchestrator.mjs && node --check protocol-proxy.mjs
       - name: Test desktop startup orchestration and secure protocol bridge
         run: npm test
