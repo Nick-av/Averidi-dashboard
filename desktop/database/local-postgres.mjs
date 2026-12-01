@@ -175,7 +175,7 @@ function createDashboardPrismaClient(applicationRoot, url) {
   return new PrismaClient({ datasources: { db: { url } } });
 }
 
-function adminConnectionUrl(port, password) {
+function adminConnectionUrl(port, adminPassword) {
   const url = new URL("postgresql://");
   url.username = ADMIN_USER;
   url.password = password;
@@ -186,20 +186,24 @@ function adminConnectionUrl(port, password) {
   return url.toString();
 }
 
-async function ensureLocalDatabase({ applicationRoot, port, password }) {
+async function ensureLocalDatabase({ applicationRoot, port, adminPassword, applicationPassword }) {
   const admin = createDashboardPrismaClient(applicationRoot, adminConnectionUrl(port, password));
   try {
     const listener = await admin.$queryRawUnsafe("SELECT current_setting('listen_addresses') AS value");
     if (listener[0]?.value !== LOOPBACK) throw new Error("DESKTOP_DATABASE_LISTENER_NOT_LOOPBACK");
     const roles = await admin.$queryRawUnsafe("SELECT 1 AS found FROM pg_roles WHERE rolname = $1", APPLICATION_USER);
     if (roles.length === 0) {
-      await admin.$executeRawUnsafe("CREATE ROLE " + APPLICATION_USER + " LOGIN PASSWORD " + sqlLiteral(password) +
+      await admin.$executeRawUnsafe("CREATE ROLE " + APPLICATION_USER + " LOGIN PASSWORD " + sqlLiteral(applicationPassword) +
         " NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION");
     }
     const databases = await admin.$queryRawUnsafe(
       "SELECT r.rolname AS owner FROM pg_database d JOIN pg_roles r ON r.oid = d.datdba WHERE d.datname = $1",
       DATABASE_NAME
     );
+    if (roles.length > 0) {
+      await admin.$executeRawUnsafe("ALTER ROLE " + APPLICATION_USER + " WITH LOGIN PASSWORD " +
+        sqlLiteral(applicationPassword) + " NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION");
+    }
     if (databases.length === 0) {
       await admin.$executeRawUnsafe("CREATE DATABASE " + DATABASE_NAME + " OWNER " + APPLICATION_USER);
     } else if (databases[0].owner !== APPLICATION_USER) {
@@ -208,7 +212,7 @@ async function ensureLocalDatabase({ applicationRoot, port, password }) {
   } finally {
     await admin.$disconnect();
   }
-  const application = createDashboardPrismaClient(applicationRoot, connectionUrl(port, password));
+  const application = createDashboardPrismaClient(applicationRoot, connectionUrl(port, applicationPassword));
   try {
     const identity = await application.$queryRawUnsafe("SELECT current_user AS username, current_database() AS database");
     if (identity[0]?.username !== APPLICATION_USER || identity[0]?.database !== DATABASE_NAME) {
@@ -237,6 +241,7 @@ function connectionUrl(port, password) {
 export async function startLocalPostgres({
   databaseDirectory,
   logDirectory,
+  databaseAdminPassword,
   databasePassword,
   applicationRoot,
   binaryDirectory,
@@ -247,7 +252,9 @@ export async function startLocalPostgres({
   if (typeof databaseDirectory !== "string" || !path.isAbsolute(databaseDirectory) ||
       typeof logDirectory !== "string" || !path.isAbsolute(logDirectory) ||
       typeof applicationRoot !== "string" || !path.isAbsolute(applicationRoot) ||
-      typeof databasePassword !== "string" || !/^[A-Za-z0-9_-]{48,}$/.test(databasePassword)) {
+      typeof databaseAdminPassword !== "string" || !/^[A-Za-z0-9_-]{48,}$/.test(databaseAdminPassword) ||
+      typeof databasePassword !== "string" || !/^[A-Za-z0-9_-]{48,}$/.test(databasePassword) ||
+      databaseAdminPassword === databasePassword) {
     throw new Error("DESKTOP_DATABASE_INVALID_CONFIGURATION");
   }
   const requestedDatabaseRoot = path.resolve(databaseDirectory);
@@ -335,7 +342,7 @@ export async function startLocalPostgres({
 
     if (!initialized) {
       const handle = await open(passwordFile, "wx", 0o600);
-      try { await handle.writeFile(databasePassword + "\n", "utf8"); await handle.sync(); }
+      try { await handle.writeFile(databaseAdminPassword + "\n", "utf8"); await handle.sync(); }
       finally { await handle.close(); }
       try {
         await run(binaries.initdb, [
@@ -373,7 +380,7 @@ export async function startLocalPostgres({
       ownsCluster = true;
     }
 
-    await ensureLocalDatabase({ applicationRoot, port, password: databasePassword });
+    await ensureLocalDatabase({ applicationRoot, port, adminPassword: databaseAdminPassword, applicationPassword: databasePassword });
 
     return Object.freeze({
       port,
