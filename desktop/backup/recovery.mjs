@@ -527,29 +527,38 @@ export async function restoreDesktopBackup({
       previousStorage
     };
   } catch (error) {
+    const rollbackErrors = [];
+    const attemptRollback = async operation => {
+      try { await operation(); } catch (rollbackError) { rollbackErrors.push(rollbackError); }
+    };
     if (newDatabaseRenamed) {
-      await runCommand(psql, [
+      await attemptRollback(() => runCommand(psql, [
         "--no-psqlrc", "--set", "ON_ERROR_STOP=1", "--dbname", admin.toString(),
         "--command", 'ALTER DATABASE "' + databaseName + '" RENAME TO "' + restoreName + '"'
-      ], { env: adminEnv }).catch(() => {});
+      ], { env: adminEnv }));
     }
     if (oldDatabaseRenamed) {
-      await runCommand(psql, [
+      await attemptRollback(() => runCommand(psql, [
         "--no-psqlrc", "--set", "ON_ERROR_STOP=1", "--dbname", admin.toString(),
         "--command", 'ALTER DATABASE "' + previousName + '" RENAME TO "' + databaseName + '"'
-      ], { env: adminEnv }).catch(() => {});
+      ], { env: adminEnv }));
     }
     if (stagedStorage) {
-      await rm(stagedStorage, { recursive: true, force: true }).catch(() => {});
+      await attemptRollback(() => rm(stagedStorage, { recursive: true, force: true }));
     }
     if (previousStorage) {
-      await rename(previousStorage, active).catch(() => {});
+      await attemptRollback(() => rename(previousStorage, active));
     }
     if (createdDatabase || newDatabaseRenamed) {
-      await runCommand(psql, [
+      await attemptRollback(() => runCommand(psql, [
         "--no-psqlrc", "--set", "ON_ERROR_STOP=1", "--dbname", admin.toString(),
         "--command", 'DROP DATABASE IF EXISTS "' + restoreName + '" WITH (FORCE)'
-      ], { env: adminEnv }).catch(() => {});
+      ], { env: adminEnv }));
+    }
+    if (rollbackErrors.length) {
+      const failure = new AggregateError([error, ...rollbackErrors], "DESKTOP_BACKUP_ROLLBACK_FAILED");
+      failure.code = "DESKTOP_BACKUP_ROLLBACK_FAILED";
+      throw failure;
     }
     throw error;
   } finally {
