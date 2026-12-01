@@ -4,7 +4,7 @@ const { app, BrowserWindow, protocol, session, net, dialog, safeStorage, Menu } 
 const path = require('node:path');
 const { randomBytes } = require('node:crypto');
 const { readFileSync } = require('node:fs');
-const { open, readFile, lstat } = require('node:fs/promises');
+const { open, readFile, lstat, realpath } = require('node:fs/promises');
 
 protocol.registerSchemesAsPrivileged([{
   scheme: 'averidi',
@@ -85,7 +85,9 @@ async function backupDesktopData() {
     if (keyChoice.canceled || !keyChoice.filePath) return;
     keyFile = path.resolve(keyChoice.filePath);
     const destination = path.join(root, 'Averidi-Backup-' + timestamp);
-    const keyRelativePath = path.relative(root, keyFile);
+    const canonicalRoot = await realpath(root);
+    const canonicalKeyFile = path.join(await realpath(path.dirname(keyFile)), path.basename(keyFile));
+    const keyRelativePath = path.relative(canonicalRoot, canonicalKeyFile);
     if (!keyRelativePath || (keyRelativePath !== '..' && !keyRelativePath.startsWith('..' + path.sep) && !path.isAbsolute(keyRelativePath))) {
       throw new Error('Save the recovery key outside the selected backup location.');
     }
