@@ -28,7 +28,7 @@ function platformPostgresDirectory() {
 
 async function startRuntime() {
   const { startDesktopApplication } = await import('./orchestrator.mjs');
-  const runtimeResourceRoot = app.isPackaged ? process.resourcesPath : path.resolve(__dirname, '..');
+  const runtimeResourceRoot = applicationRoot;
   const applicationRoot = app.isPackaged
     ? path.join(process.resourcesPath, 'dashboard')
     : path.resolve(__dirname, '../..');
