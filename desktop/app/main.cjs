@@ -143,6 +143,20 @@ async function restoreDesktopData() {
   }
 }
 
+function installDesktopDataMenu() {
+  Menu.setApplicationMenu(Menu.buildFromTemplate([{
+    label: app.name || 'Averidi Dashboard',
+    submenu: [
+      { role: 'about' },
+      { type: 'separator' },
+      { label: 'Back Up Dashboard Data…', click: () => { void backupDesktopData(); } },
+      { label: 'Restore Dashboard Data…', click: () => { void restoreDesktopData(); } },
+      { type: 'separator' },
+      { role: 'quit' }
+    ]
+  }]));
+}
+
 async function initializeDesktopUpdates() {
   if (!app.isPackaged) return;
   const { autoUpdater } = require('electron-updater');
@@ -251,6 +265,7 @@ if (!app.requestSingleInstanceLock()) {
       session.defaultSession.setPermissionRequestHandler((_contents, _permission, callback) => callback(false));
       session.defaultSession.setPermissionCheckHandler(() => false);
       createMainWindow();
+      installDesktopDataMenu();
       try { await initializeDesktopUpdates(); }
       catch (error) { console.error('DESKTOP_UPDATE_INITIALIZATION_FAILED', error?.message ?? error); }
       app.on('activate', () => {
