@@ -13,6 +13,9 @@ const iconDirectory = path.join(__dirname, "build", "icons");
 if (!/^\\d+\\.\\d+\\.\\d+(?:-[0-9A-Za-z.-]+)?(?:\\+[0-9A-Za-z.-]+)?$/.test(version)) {
   throw new Error("AVERIDI_DESKTOP_VERSION must be a valid semantic version.");
 }
+if (releaseBuild && !process.env.AVERIDI_DESKTOP_VERSION) {
+  throw new Error("AVERIDI_DESKTOP_VERSION is required for a signed desktop release.");
+}
 if (releaseBuild && !configuredUrl) {
   throw new Error("AVERIDI_DESKTOP_UPDATE_URL is required for a signed desktop release.");
 }
