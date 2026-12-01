@@ -104,6 +104,13 @@
         "filter": [
           "**/*"
         ]
+      },
+      {
+        "from": "../backup/tools",
+        "to": "postgres-backup-tools",
+        "filter": [
+          "**/*"
+        ]
       }
     ]
   },
