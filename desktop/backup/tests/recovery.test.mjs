@@ -9,6 +9,7 @@ import {
   inspectDesktopBackup,
   restoreDesktopBackup
 } from "../recovery.mjs";
+import { prepareDesktopDataDirectories } from "../../storage/local-data-directory.mjs";
 
 const appUrl = "postgresql://averidi_dashboard:app-password@127.0.0.1:54321/averidi_dashboard_local?schema=public";
 const adminUrl = "postgresql://averidi_admin:admin-password@127.0.0.1:54321/postgres?schema=public";
@@ -16,9 +17,9 @@ const adminUrl = "postgresql://averidi_admin:admin-password@127.0.0.1:54321/post
 async function fixture(t) {
   const root = await mkdtemp(path.join(tmpdir(), "averidi-desktop-backup-"));
   t.after(() => rm(root, { recursive: true, force: true }));
-  const storageRoot = path.join(root, "storage");
+  const directories = await prepareDesktopDataDirectories(path.join(root, "user-data"));
+  const storageRoot = directories.storageRoot;
   const backupRoot = path.join(root, "backups");
-  await mkdir(storageRoot, { mode: 0o700 });
   await mkdir(backupRoot, { mode: 0o700 });
   await mkdir(path.join(storageRoot, "uploads", "workspace-1"), { recursive: true, mode: 0o700 });
   await writeFile(path.join(storageRoot, "uploads", "workspace-1", "source.bin"), Buffer.from("customer-upload"), { mode: 0o600 });
