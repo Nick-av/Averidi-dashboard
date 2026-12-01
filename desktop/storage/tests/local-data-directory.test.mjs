@@ -4,7 +4,21 @@ import { mkdtemp, lstat, readFile, realpath, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { prepareDesktopDataDirectories } from "../local-data-directory.mjs";
-import { verifyPrivateWindowsStorageDirectory } from "../../../src/server/windows-storage-acl.mjs";
+import { assertPrivateWindowsStorageAclExport, verifyPrivateWindowsStorageDirectory } from "../../../src/server/windows-storage-acl.mjs";
+
+
+test("parses UTF-16LE icacls exports and rejects broad or inherited access", () => {
+  const userSid = "S-1-5-21-111111111-222222222-333333333-1001";
+  const allowed = `D:PAI(A;OICI;FA;;;${userSid})(A;OICI;FA;;;S-1-5-18)(A;OICI;FA;;;S-1-5-32-544)`;
+  const exportBuffer = Buffer.from(`AveridiData\\r\\n${allowed}\\r\\n`, "utf16le");
+  assert.doesNotThrow(() => assertPrivateWindowsStorageAclExport(exportBuffer, userSid));
+  const broadGrant = Buffer.from(`AveridiData ${allowed.replace(")", ")(A;OICI;FA;;;S-1-5-32-545)")}`, "utf16le");
+  assert.throws(() => assertPrivateWindowsStorageAclExport(broadGrant, userSid),
+    /DASHBOARD_STORAGE_WINDOWS_ACL_ENTRY_COUNT_INVALID/);
+  const inherited = Buffer.from(allowed.replace("D:PAI", "D:AI"), "utf16le");
+  assert.throws(() => assertPrivateWindowsStorageAclExport(inherited, userSid),
+    /DASHBOARD_STORAGE_WINDOWS_DACL_INHERITANCE_ENABLED/);
+});
 
 test("creates private per-user database and Dashboard storage directories", async () => {
   const parent = await mkdtemp(path.join(tmpdir(), "averidi-desktop-storage-"));
