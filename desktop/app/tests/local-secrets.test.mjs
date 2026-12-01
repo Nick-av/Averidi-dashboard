@@ -26,7 +26,8 @@ test("creates and reloads OS-encrypted database and session credentials", async 
     assert.notEqual(first.databaseAdminPassword, first.databasePassword);
     assert.ok(first.sessionSecret.length >= 48);
     const stored = await readFile(path.join(dataRoot, "desktop-secrets.bin"));
-    assert.equal(stored.subarray(0, 4).toString("ascii"), "AVD2");
+    assert.equal(stored.subarray(0, 4).toString("ascii"), "AVD3");
+    assert.match(first.installationId, /^[0-9a-f-]{36}$/i);
     assert.equal(stored.includes(Buffer.from(first.databaseAdminPassword)), false);
     assert.equal(stored.includes(Buffer.from(first.databasePassword)), false);
     assert.equal(stored.includes(Buffer.from(first.sessionSecret)), false);
@@ -52,11 +53,36 @@ test("migrates the previous encrypted credential format to separate database rol
     assert.notEqual(migrated.databasePassword, previous.databasePassword);
     assert.equal(migrated.sessionSecret, previous.sessionSecret);
     const saved = await readFile(path.join(dataRoot, "desktop-secrets.bin"));
-    assert.equal(saved.subarray(0, 4).toString("ascii"), "AVD2");
+    assert.equal(saved.subarray(0, 4).toString("ascii"), "AVD3");
+    assert.match(migrated.installationId, /^[0-9a-f-]{36}$/i);
   } finally {
     await rm(root, { recursive: true, force: true });
   }
 });
+test("migrates the current encrypted credential format while preserving the database and session secrets", async () => {
+  const root = await mkdtemp(path.join(tmpdir(), "averidi-desktop-secrets-"));
+  const dataRoot = path.join(root, "data");
+  const databaseDirectory = path.join(dataRoot, "database");
+  await mkdir(databaseDirectory, { recursive: true });
+  const safeStorage = fakeSafeStorage();
+  const previous = {
+    databaseAdminPassword: "a".repeat(48),
+    databasePassword: "p".repeat(48),
+    sessionSecret: "s".repeat(48)
+  };
+  await writeFile(path.join(dataRoot, "desktop-secrets.bin"),
+    Buffer.concat([Buffer.from("AVD2"), safeStorage.encryptString(JSON.stringify(previous))]), { mode: 0o600 });
+  try {
+    const migrated = await loadOrCreateDesktopSecrets({ dataRoot, databaseDirectory, safeStorage });
+    assert.equal(migrated.databaseAdminPassword, previous.databaseAdminPassword);
+    assert.equal(migrated.databasePassword, previous.databasePassword);
+    assert.equal(migrated.sessionSecret, previous.sessionSecret);
+    assert.match(migrated.installationId, /^[0-9a-f-]{36}$/i);
+    const saved = await readFile(path.join(dataRoot, "desktop-secrets.bin"));
+    assert.equal(saved.subarray(0, 4).toString("ascii"), "AVD3");
+  } finally { await rm(root, { recursive: true, force: true }); }
+});
+
 test("does not silently replace missing credentials for an existing PostgreSQL cluster", async () => {
   const root = await mkdtemp(path.join(tmpdir(), "averidi-desktop-secrets-"));
   const dataRoot = path.join(root, "data");
