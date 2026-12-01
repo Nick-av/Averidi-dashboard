@@ -2,7 +2,9 @@
 
 const { app, BrowserWindow, protocol, session, net, dialog, safeStorage, Menu } = require('electron');
 const path = require('node:path');
+const { randomBytes } = require('node:crypto');
 const { readFileSync } = require('node:fs');
+const { open, readFile, rm, mkdir } = require('node:fs/promises');
 
 protocol.registerSchemesAsPrivileged([{
   scheme: 'averidi',
@@ -61,6 +63,88 @@ async function startRuntime() {
   });
 }
 
+async function backupDesktopData() {
+  let keyFile;
+  try {
+    const selected = await dialog.showOpenDialog(mainWindow, {
+      title: 'Choose a location for the Averidi backup',
+      properties: ['openDirectory', 'createDirectory']
+    });
+    if (selected.canceled || !selected.filePaths[0]) return;
+    const root = selected.filePaths[0];
+    const keyChoice = await dialog.showSaveDialog(mainWindow, {
+      title: 'Save the separate backup recovery key',
+      defaultPath: path.join(app.getPath('documents'), 'Averidi-backup-recovery-key.txt'),
+      buttonLabel: 'Save Recovery Key'
+    });
+    if (keyChoice.canceled || !keyChoice.filePath) return;
+    keyFile = path.resolve(keyChoice.filePath);
+    const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
+    const destination = path.join(root, 'Averidi-Backup-' + timestamp);
+    if (keyFile === destination || keyFile.startsWith(destination + path.sep)) {
+      throw new Error('Save the recovery key outside the backup folder.');
+    }
+    const key = randomBytes(32);
+    const handle = await open(keyFile, 'wx', 0o600);
+    try { await handle.writeFile(key.toString('base64url') + '\n', 'utf8'); await handle.sync(); }
+    finally { await handle.close(); }
+    await mkdir(destination, { recursive: false, mode: 0o700 });
+    await rm(destination, { recursive: true, force: true });
+    const result = await runtime.createBackup(destination, key);
+    await dialog.showMessageBox(mainWindow, {
+      type: 'info',
+      title: 'Backup completed',
+      message: 'Your Averidi Dashboard backup is complete.',
+      detail: 'Database: ' + result.databaseBytes + ' bytes\nStorage files: ' + result.storageObjects +
+        '\nStorage size: ' + result.storageBytes + ' bytes\n\nKeep the separate recovery-key file in a secure place. It is required to restore this backup on this or another computer.'
+    });
+  } catch (error) {
+    if (keyFile) await rm(keyFile, { force: true }).catch(() => {});
+    dialog.showErrorBox('Backup failed', error?.message || 'Averidi could not complete the backup. Your existing Dashboard data has not been intentionally removed.');
+  }
+}
+
+async function restoreDesktopData() {
+  try {
+    const backupChoice = await dialog.showOpenDialog(mainWindow, {
+      title: 'Select an Averidi backup folder',
+      properties: ['openDirectory']
+    });
+    if (backupChoice.canceled || !backupChoice.filePaths[0]) return;
+    const keyChoice = await dialog.showOpenDialog(mainWindow, {
+      title: 'Select the separate backup recovery-key file',
+      properties: ['openFile']
+    });
+    if (keyChoice.canceled || !keyChoice.filePaths[0]) return;
+    const keyText = (await readFile(keyChoice.filePaths[0], 'utf8')).trim();
+    const key = Buffer.from(keyText, 'base64url');
+    if (key.length !== 32 || key.toString('base64url') !== keyText) throw new Error('The recovery-key file is invalid.');
+    const details = await runtime.inspectBackup(backupChoice.filePaths[0], key);
+    const confirmation = await dialog.showMessageBox(mainWindow, {
+      type: 'warning',
+      buttons: ['Cancel', 'Restore Backup'],
+      defaultId: 0,
+      cancelId: 0,
+      title: 'Restore Averidi Dashboard data',
+      message: 'Restoring this backup will replace the current local Dashboard database and storage.',
+      detail: 'Backup date: ' + details.createdAt + '\nDatabase: ' + details.databaseBytes + ' bytes\nStorage files: ' +
+        details.storageObjects + '\n\nThe current database and storage are retained as rollback data. The application will restart after restoration.'
+    });
+    if (confirmation.response !== 1) return;
+    const result = await runtime.restoreBackup(backupChoice.filePaths[0], key);
+    mainWindow?.webContents.reload();
+    await dialog.showMessageBox(mainWindow, {
+      type: 'info',
+      title: 'Restore completed',
+      message: 'Averidi Dashboard data has been restored.',
+      detail: 'The previous database (' + result.previousDatabase + ') and previous storage folder (' +
+        result.previousStorage + ') have been retained. Do not delete them until you have verified the restored data.'
+    });
+  } catch (error) {
+    dialog.showErrorBox('Restore failed', error?.message || 'Averidi could not restore the selected backup.');
+  }
+}
+
 async function initializeDesktopUpdates() {
   if (!app.isPackaged) return;
   const { autoUpdater } = require('electron-updater');
@@ -79,6 +163,8 @@ async function initializeDesktopUpdates() {
     enabled: false,
     click: () => { void updateManager?.installDownloadedUpdate(); }
   };
+  const backupItem = { label: 'Back Up Dashboard Data…', click: () => { void backupDesktopData(); } };
+  const restoreItem = { label: 'Restore Dashboard Data…', click: () => { void restoreDesktopData(); } };
   updateManager = createDesktopUpdateManager({
     app,
     autoUpdater,
@@ -99,6 +185,9 @@ async function initializeDesktopUpdates() {
       { type: 'separator' },
       checkItem,
       installItem,
+      { type: 'separator' },
+      backupItem,
+      restoreItem,
       { type: 'separator' },
       { role: 'quit' }
     ]
