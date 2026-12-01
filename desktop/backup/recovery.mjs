@@ -153,6 +153,7 @@ function validateManifest(value) {
       !item.path.split("/").some(part => !part || part === "." || part === "..") &&
       item.file === hash(Buffer.from(item.path)) + ".enc" && /^\d+$/.test(item.size) &&
       /^[a-f0-9]{64}$/.test(item.sha256) && /^[a-f0-9]{64}$/.test(item.encryptedSha256) &&
+      Number(item.size) <= 50 * 1024 * 1024 && /^\\d+$/.test(item.encryptedBytes) && Number(item.encryptedBytes) <= 50 * 1024 * 1024 &&
       !seen.has(item.path), "DESKTOP_BACKUP_MANIFEST_INVALID");
     seen.add(item.path);
   }
@@ -199,7 +200,7 @@ export async function createDesktopBackup({ destination, storageRoot, databaseUr
       await writePrivate(path.join(target, name), output);
       total += BigInt(source.length);
       fail(total <= 50n * 1024n * 1024n * 1024n, "DESKTOP_BACKUP_STORAGE_LIMIT");
-      storage.push({ path: file.relative, file: name, size: String(source.length), sha256: hash(source), encryptedSha256: hash(output) });
+      storage.push({ path: file.relative, file: name, size: String(source.length), sha256: hash(source), encryptedSha256: hash(encrypted), encryptedBytes: String(encrypted.length) });
     }
     const manifest = { version: 1, product: "Averidi Dashboard Desktop", createdAt: now.toISOString(), postgresMajor: "18",
       database: { file: "database.dump.enc", ...database }, storage, storageBytes: String(total) };
@@ -218,19 +219,21 @@ async function validateBackup(directory, secret, temporaryDirectory) {
   const root = await privateDirectory(directory), manifest = await readManifest(root, secret);
   const dumpPath = path.join(temporaryDirectory, "verified-" + randomUUID() + ".dump");
   await decryptFile(path.join(root, manifest.database.file), dumpPath, secret, aad("database"), manifest.database);
-  const storage = [];
+  const storageDirectory = path.join(temporaryDirectory, "storage-validated");
+  await mkdir(storageDirectory, { recursive: false, mode: 0o700 });
+  let total = 0n;
   for (const item of manifest.storage) {
-    const encrypted = await readPrivate(path.join(root, item.file), 50 * 1024 * 1024 + 64);
-    fail(hash(encrypted) === item.encryptedSha256 && encrypted.subarray(0, 5).equals(MAGIC), "DESKTOP_BACKUP_CORRUPT");
-    const decipher = createDecipheriv("aes-256-gcm", secret, encrypted.subarray(5, 17));
-    decipher.setAAD(aad(item.path)); decipher.setAuthTag(encrypted.subarray(17, 33));
-    let bytes;
-    try { bytes = Buffer.concat([decipher.update(encrypted.subarray(33)), decipher.final()]); }
-    catch { throw new Error("DESKTOP_BACKUP_CORRUPT"); }
-    fail(String(bytes.length) === item.size && hash(bytes) === item.sha256, "DESKTOP_BACKUP_CORRUPT");
-    storage.push({ path: item.path, bytes });
+    total += BigInt(item.size);
+    fail(total <= 50n * 1024n * 1024n * 1024n, "DESKTOP_BACKUP_STORAGE_LIMIT");
+    const target = path.join(storageDirectory, ...item.path.split("/"));
+    fail(target.startsWith(storageDirectory + path.sep), "DESKTOP_BACKUP_STORAGE_PATH_INVALID");
+    await mkdir(path.dirname(target), { recursive: true, mode: 0o700 });
+    await decryptFile(path.join(root, item.file), target, secret, aad(item.path), {
+      size: item.size, sha256: item.sha256, encryptedSha256: item.encryptedSha256, encryptedBytes: item.encryptedBytes
+    });
   }
-  return { root, manifest, dumpPath, storage };
+  fail(String(total) === manifest.storageBytes, "DESKTOP_BACKUP_MANIFEST_INVALID");
+  return { root, manifest, dumpPath, storageDirectory };
 }
 export async function inspectDesktopBackup({ directory, key }) {
   const secret = keyBytes(key), temp = path.join(path.dirname(path.resolve(directory)), ".averidi-inspect-" + randomUUID());
@@ -238,7 +241,7 @@ export async function inspectDesktopBackup({ directory, key }) {
   try {
     const result = await validateBackup(directory, secret, temp);
     return { createdAt: result.manifest.createdAt, databaseBytes: result.manifest.database.size,
-      storageObjects: result.storage.length, storageBytes: result.manifest.storageBytes, postgresMajor: result.manifest.postgresMajor };
+      storageObjects: result.manifest.storage.length, storageBytes: result.manifest.storageBytes, postgresMajor: result.manifest.postgresMajor };
   } finally { await rm(temp, { recursive: true, force: true }); }
 }
 export async function restoreDesktopBackup({ directory, storageRoot, databaseUrl: targetUrlValue, databaseAdminUrl, pgRestore, psql, key, runCommand = run }) {
