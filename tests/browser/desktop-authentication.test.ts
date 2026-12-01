@@ -180,17 +180,17 @@ test("desktop first-run account setup, local sign-in, session security and works
     await page.getByRole("link", { name: "Join a workspace" }).waitFor();
 
     const invitedEmail = "invited-" + id + "@example.test";
-    const invitationResponse = await context.request.post(base + "/api/workspaces/" + workspaceId + "/invitations", {
-      headers: { origin },
-      data: { email: invitedEmail, role: "EDITOR" }
-    });
-    assert.equal(invitationResponse.status(), 201);
-    const invitation = await invitationResponse.json() as { invitationUrl?: string };
-    assert.ok(invitation.invitationUrl?.startsWith("/dashboard/app/desktop-register?"));
+    await page.goto(base + "/workspaces/" + workspaceId + "/members");
+    await page.getByRole("heading", { name: "Workspace members and invitations" }).waitFor();
+    await page.getByLabel("Email address").fill(invitedEmail);
+    await page.getByRole("button", { name: "Send invitation" }).click();
+    await page.getByText("Local invitation created.", { exact: false }).waitFor();
+    const invitationHref = await page.getByRole("link").filter({ hasText: "/desktop-register?" }).getAttribute("href");
+    assert.ok(invitationHref?.startsWith("/dashboard/app/desktop-register?"));
     const invitedContext = await browser.newContext({ ignoreHTTPSErrors: false });
     contexts.push(invitedContext);
     const invitedPage = await invitedContext.newPage();
-    await invitedPage.goto(origin + invitation.invitationUrl);
+    await invitedPage.goto(origin + invitationHref);
     await invitedPage.getByRole("heading", { name: "Create your local Averidi account" }).waitFor();
     await invitedPage.getByLabel("Name").fill("Invited Desktop Editor");
     await invitedPage.getByLabel("Invitation email").fill(invitedEmail);
