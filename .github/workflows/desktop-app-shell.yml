@@ -7,7 +7,6 @@ on:
       - "desktop/app/**"
       - "desktop/runtime/**"
       - "desktop/database/**"
-      - "desktop/database/**"
       - "desktop/storage/**"
       - "src/server/windows-storage-acl.*"
       - ".github/workflows/desktop-app-shell.yml"
@@ -16,6 +15,7 @@ on:
     paths:
       - "desktop/app/**"
       - "desktop/runtime/**"
+      - "desktop/database/**"
       - "desktop/storage/**"
       - "src/server/windows-storage-acl.*"
       - ".github/workflows/desktop-app-shell.yml"
