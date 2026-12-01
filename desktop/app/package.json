@@ -25,7 +25,9 @@
       "orchestrator.mjs",
       "protocol-proxy.mjs",
       "local-secrets.mjs",
-      "package.json"
+      "package.json",
+      "update-manager.mjs",
+      "update-feed.cjs"
     ],
     "win": {
       "target": [
