@@ -27,7 +27,8 @@
       "local-secrets.mjs",
       "package.json",
       "update-manager.mjs",
-      "update-feed.cjs"
+      "update-feed.cjs",
+      "windows-update-signature.mjs"
     ],
     "win": {
       "target": [
