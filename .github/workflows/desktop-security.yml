@@ -1,0 +1,65 @@
+name: Desktop security acceptance
+
+on:
+  push:
+    branches: [app-creation]
+    paths:
+      - "desktop/app/**"
+      - "desktop/backup/**"
+      - "desktop/licensing/**"
+      - "desktop/storage/**"
+      - "src/server/windows-storage-acl.*"
+      - ".github/workflows/desktop-security.yml"
+  pull_request:
+    branches: [app-creation]
+    paths:
+      - "desktop/app/**"
+      - "desktop/backup/**"
+      - "desktop/licensing/**"
+      - "desktop/storage/**"
+      - "src/server/windows-storage-acl.*"
+      - ".github/workflows/desktop-security.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: desktop-security-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  security:
+    name: Desktop security checks (${{ matrix.label }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            label: Windows x64
+          - os: macos-15
+            label: macOS Apple Silicon
+          - os: macos-15-intel
+            label: macOS Intel
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+      - name: Install existing Dashboard dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Install desktop and platform-native dependencies
+        working-directory: desktop/app
+        run: npm install --no-package-lock --no-audit --no-fund
+      - name: Fetch checksum-pinned backup utilities
+        working-directory: desktop/app
+        run: node ../backup/fetch-tools.mjs
+      - name: Run desktop credential, licensing, update, protocol and backup security tests
+        working-directory: desktop/app
+        run: npm test
+      - name: Run local storage permission and isolation tests on the native operating system
+        working-directory: desktop/app
+        run: node --import tsx --test ../storage/tests/*.test.mjs
