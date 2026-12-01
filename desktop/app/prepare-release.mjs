@@ -111,7 +111,7 @@ export async function prepareDesktopReleaseResources({
     encoding: "utf8", windowsHide: true, shell: false, timeout: 10000
   });
   if (nodeVersionCheck.error || nodeVersionCheck.status !== 0 ||
-      !/^v22\\./.test(nodeVersionCheck.stdout.trim())) {
+      !/^v22\./.test(nodeVersionCheck.stdout.trim())) {
     throw new Error("DESKTOP_PACKAGE_NODE_RUNTIME_NOT_SELF_CONTAINED");
   }
   const manifest = {
