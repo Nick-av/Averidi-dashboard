@@ -2,14 +2,24 @@ import { mkdir } from 'node:fs/promises';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 
-const engines = ['chromium', 'firefox', 'webkit'];
-for (const engine of engines) {
-  console.log('\n=== Averidi customer-journey acceptance: ' + engine + ' ===');
-  const env = { ...process.env, DASHBOARD_BROWSER_ENGINE: engine };
+const scenarios = [
+  { engine: 'chromium', viewport: 'desktop' },
+  { engine: 'chromium', viewport: 'tablet' },
+  { engine: 'chromium', viewport: 'mobile' },
+  { engine: 'firefox', viewport: 'desktop' },
+  { engine: 'webkit', viewport: 'desktop' }
+];
+for (const scenario of scenarios) {
+  console.log('\n=== Averidi customer-journey acceptance: ' + scenario.engine + ' / ' + scenario.viewport + ' ===');
+  const env = {
+    ...process.env,
+    DASHBOARD_BROWSER_ENGINE: scenario.engine,
+    DASHBOARD_BROWSER_JOURNEY_VIEWPORT: scenario.viewport
+  };
   if (process.env.DASHBOARD_BROWSER_A11Y_REPORT_DIRECTORY) {
     const directory = process.env.DASHBOARD_BROWSER_A11Y_REPORT_DIRECTORY;
     await mkdir(directory, { recursive: true });
-    env.DASHBOARD_BROWSER_A11Y_REPORT = path.join(directory, engine + '-accessibility.json');
+    env.DASHBOARD_BROWSER_A11Y_REPORT = path.join(directory, scenario.engine + '-' + scenario.viewport + '-accessibility.json');
   }
   const child = spawn(process.execPath, ['--import', 'tsx', 'scripts/test-bi-browser.mjs'], {
     cwd: process.cwd(),
@@ -21,10 +31,10 @@ for (const engine of engines) {
     child.once('exit', (status, signal) => resolve(status ?? (signal ? 1 : 0)));
   });
   if (code !== 0) {
-    console.error('FAIL: ' + engine + ' customer-journey acceptance exited with ' + code);
+    console.error('FAIL: ' + scenario.engine + ' / ' + scenario.viewport + ' customer-journey acceptance exited with ' + code);
     process.exitCode = Number(code) || 1;
     break;
   }
-  console.log('PASS: ' + engine + ' complete customer-journey acceptance');
+  console.log('PASS: ' + scenario.engine + ' / ' + scenario.viewport + ' complete customer-journey acceptance');
 }
-if (!process.exitCode) console.log('\nPASS: Chromium, Firefox and WebKit customer-journey acceptance.');
+if (!process.exitCode) console.log('\nPASS: full customer journey on Chromium desktop/tablet/mobile and Firefox/WebKit desktop.');
