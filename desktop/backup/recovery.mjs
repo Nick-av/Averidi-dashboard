@@ -466,6 +466,7 @@ export async function restoreDesktopBackup({
   const temp = path.join(parent, ".averidi-recovery-" + randomUUID());
   const temporaryDirectories = await prepareDesktopDataDirectories(temp);
   const temporaryRoot = temporaryDirectories.dataRoot;
+  let active;
   let previousStorage;
   let stagedStorage;
   let createdDatabase;
@@ -481,7 +482,7 @@ export async function restoreDesktopBackup({
       directory, secret, temporaryRoot, temporaryDirectories.storageRoot
     );
     fail(result.manifest.postgresMajor === "18", "DESKTOP_BACKUP_POSTGRES_VERSION_MISMATCH");
-    const active = await privateDirectory(storageRoot);
+    active = await privateDirectory(storageRoot);
     fail(!overlaps(result.root, active), "DESKTOP_BACKUP_SOURCE_OVERLAPS_STORAGE");
     if (process.platform === "win32") {
       verifyPrivateWindowsStorageDirectory(active);
