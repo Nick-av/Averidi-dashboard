@@ -8,8 +8,8 @@ import {desktopLicenseStatus} from '../../server/desktop-license';
 export async function workspaceQuotaUsage(workspaceId:string,tx:Prisma.TransactionClient=db){
  const subscription=await tx.dashboardSubscription.findUnique({where:{workspaceId},select:{planCode:true,billingPlan:{select:{code:true,entitlements:true}}}});
  const desktop=process.env.DASHBOARD_DESKTOP_MODE==='true'?desktopLicenseStatus():null;
- if(desktop&&desktop.status!=='ACTIVE'&&desktop.status!=='OFFLINE_GRACE')throw Error('DESKTOP_LICENSE_REQUIRED');
- const entitlements=desktop?.license?.entitlements??subscription?.billingPlan?.entitlements;
+ if(desktop&&desktop.status!=='ACTIVE'&&desktop.status!=='OFFLINE_GRACE'&&desktop.status!=='NOT_ACTIVATED')throw Error('DESKTOP_LICENSE_REQUIRED');
+ const entitlements=desktop?.status==='ACTIVE'||desktop?.status==='OFFLINE_GRACE'?desktop.license?.entitlements:subscription?.billingPlan?.entitlements;
  const raw=entitlements&&typeof entitlements==='object'&&!Array.isArray(entitlements)?entitlements.quotas:undefined;
  const parsed=quotaSchema.safeParse(raw??{});if(!parsed.success)throw Error('QUOTA_POLICY_INVALID');
  const [record]=await tx.$queryRaw<{usage:Record<QuotaKey,string>}[]>`SELECT dashboard_quota_usage(${workspaceId}) AS usage`;
