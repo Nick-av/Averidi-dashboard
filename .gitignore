@@ -10,3 +10,5 @@ build/
 !.env.example
 .local/
 coverage/
+
+desktop/backup/tools/
