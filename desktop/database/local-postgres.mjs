@@ -160,17 +160,59 @@ async function waitForPortClosed(port, timeoutMs = 15_000) {
   throw new Error("DESKTOP_DATABASE_PORT_REMAINS_OPEN_AFTER_SHUTDOWN");
 }
 
-async function runPsql(binaries, port, password, database, sql) {
-  return runLocalDatabaseCommand(binaries.psql, [
-    "-X", "-A", "-t", "-v", "ON_ERROR_STOP=1",
-    "-h", LOOPBACK, "-p", String(port), "-U", ADMIN_USER, "-d", database,
-    "-c", sql
-  ], {
-    env: { PGPASSWORD: password, PGCONNECT_TIMEOUT: "5", PGSSLMODE: "disable" },
-    timeoutMs: 15_000
-  });
+function sqlLiteral(value) {
+  return "'" + value.replaceAll("'", "''") + "'";
 }
 
+function createDashboardPrismaClient(applicationRoot, url) {
+  const require = createRequire(path.join(applicationRoot, "package.json"));
+  const { PrismaClient } = require("@prisma/client");
+  return new PrismaClient({ datasources: { db: { url } } });
+}
+
+function adminConnectionUrl(port, password) {
+  const url = new URL("postgresql://");
+  url.username = ADMIN_USER;
+  url.password = password;
+  url.hostname = LOOPBACK;
+  url.port = String(port);
+  url.pathname = "/postgres";
+  url.searchParams.set("schema", "public");
+  return url.toString();
+}
+
+async function ensureLocalDatabase({ applicationRoot, port, password }) {
+  const admin = createDashboardPrismaClient(applicationRoot, adminConnectionUrl(port, password));
+  try {
+    const listener = await admin.$queryRawUnsafe("SELECT current_setting('listen_addresses') AS value");
+    if (listener[0]?.value !== LOOPBACK) throw new Error("DESKTOP_DATABASE_LISTENER_NOT_LOOPBACK");
+    const roles = await admin.$queryRawUnsafe("SELECT 1 AS found FROM pg_roles WHERE rolname = $1", APPLICATION_USER);
+    if (roles.length === 0) {
+      await admin.$executeRawUnsafe("CREATE ROLE " + APPLICATION_USER + " LOGIN PASSWORD " + sqlLiteral(password) +
+        " NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION");
+    }
+    const databases = await admin.$queryRawUnsafe(
+      "SELECT r.rolname AS owner FROM pg_database d JOIN pg_roles r ON r.oid = d.datdba WHERE d.datname = $1",
+      DATABASE_NAME
+    );
+    if (databases.length === 0) {
+      await admin.$executeRawUnsafe("CREATE DATABASE " + DATABASE_NAME + " OWNER " + APPLICATION_USER);
+    } else if (databases[0].owner !== APPLICATION_USER) {
+      throw new Error("DESKTOP_DATABASE_APPLICATION_DATABASE_OWNER_MISMATCH");
+    }
+  } finally {
+    await admin.$disconnect();
+  }
+  const application = createDashboardPrismaClient(applicationRoot, connectionUrl(port, password));
+  try {
+    const identity = await application.$queryRawUnsafe("SELECT current_user AS username, current_database() AS database");
+    if (identity[0]?.username !== APPLICATION_USER || identity[0]?.database !== DATABASE_NAME) {
+      throw new Error("DESKTOP_DATABASE_APPLICATION_ROLE_VERIFICATION_FAILED");
+    }
+  } finally {
+    await application.$disconnect();
+  }
+}
 function connectionUrl(port, password) {
   const url = new URL("postgresql://");
   url.username = APPLICATION_USER;
