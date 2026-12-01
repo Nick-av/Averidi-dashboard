@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, rm, stat } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { startDesktopApplication } from "../desktop/app/orchestrator.mjs";
@@ -305,6 +305,13 @@ test("desktop runs the complete Dashboard workflow against persistent local Post
     const persistedView = await db.dashboardView.findUniqueOrThrow({ where: { id: viewId } });
     assert.equal(persistedView.name, view.name);
     assert.equal(persistedView.datasetId, datasetId);
+    const uploadedVersion = await db.dashboardDatasetVersion.findUniqueOrThrow({
+      where: { id: versionId },
+      select: { storageKey: true }
+    });
+    const expectedStorageRoot = path.resolve(runtime.directories.storageRoot);
+    const uploadedObjectPath = path.resolve(expectedStorageRoot, uploadedVersion.storageKey);
+    assert.ok(uploadedObjectPath.startsWith(expectedStorageRoot + path.sep), "uploaded object must remain inside the local storage root");
     await db.$disconnect();
     db = undefined;
     await runtime.stop();
@@ -330,6 +337,8 @@ test("desktop runs the complete Dashboard workflow against persistent local Post
       assert.ok(restoredAnalysis, "calculated analysis must persist after restart");
       assert.ok(restoredView, "edited dashboard must persist after restart");
       assert.equal(restoredView.datasetId, datasetId);
+      const uploadedObject = await stat(path.join(runtime.directories.storageRoot, uploadedVersion.storageKey));
+      assert.ok(uploadedObject.isFile(), "uploaded source bytes must remain in customer-local storage after restart");
     } finally {
       await reopened.$disconnect();
     }
