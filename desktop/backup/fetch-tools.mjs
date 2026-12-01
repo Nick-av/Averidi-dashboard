@@ -61,6 +61,21 @@ function versionOf(executable) {
 async function main() {
   const key = platformKey(), asset = assets[key];
   const name = "postgresql-" + VERSION + "-" + asset.target + ".tar.gz";
+  const target = path.join(root, "tools", key);
+  const existingBin = path.join(target, "bin");
+  const extension = process.platform === "win32" ? ".exe" : "";
+  try {
+    for (const executable of ["pg_dump", "pg_restore", "psql"]) {
+      const file = path.join(existingBin, executable + extension);
+      const info = await lstat(file);
+      if (!info.isFile() || info.isSymbolicLink()) throw new Error("DESKTOP_BACKUP_TOOLS_INCOMPLETE");
+      versionOf(file);
+    }
+    console.log(JSON.stringify({ platform: key, version: VERSION, directory: target, reused: true }));
+    return;
+  } catch {
+    await rm(target, { recursive: true, force: true });
+  }
   const url = "https://github.com/theseus-rs/postgresql-binaries/releases/download/" + VERSION + "/" + name;
   const response = await fetch(url);
   if (!response.ok) throw new Error("DESKTOP_BACKUP_TOOLS_DOWNLOAD_FAILED");
@@ -71,7 +86,6 @@ async function main() {
   const temporary = await mkdtemp(path.join(tmpdir(), "averidi-pg-tools-"));
   const archivePath = path.join(temporary, name);
   const extraction = path.join(temporary, "extracted");
-  const target = path.join(root, "tools", key);
   try {
     await (await import("node:fs/promises")).writeFile(archivePath, archive, { mode: 0o600 });
     await mkdir(extraction);
