@@ -104,6 +104,7 @@ export async function startDesktopApplication({
       databaseDirectory: directories.databaseRoot,
       logDirectory: path.join(directories.dataRoot, "logs"),
       databasePassword: secrets.databasePassword,
+      applicationRoot,
       binaryDirectory
     });
     modules.validateDesktopServerEnvironment({
