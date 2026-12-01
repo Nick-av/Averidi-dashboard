@@ -37,7 +37,7 @@ function validPayload(payload) {
   const entitlements = payload.entitlements;
   if (!entitlements || typeof entitlements !== "object" || Array.isArray(entitlements) ||
       entitlements.dashboardAccess !== true) return false;
-  if (Object.keys(entitlements).some(key => !["dashboardAccess", "quotas"].includes(key))) return false;
+  if (Object.keys(entitlements).some(key => !["dashboardAccess", "quotas"].includes(key)) || !Object.hasOwn(entitlements, "quotas")) return false;
   const quotaKeys = ["seats", "datasets", "dashboards", "connectors", "reports", "schedules", "customMetrics", "relationships", "alerts", "targets", "teams", "customRoles", "shares", "storedBytes"];
   if (entitlements.quotas !== undefined) {
     if (!entitlements.quotas || typeof entitlements.quotas !== "object" || Array.isArray(entitlements.quotas)) return false;
@@ -76,7 +76,7 @@ export function signDesktopLicensePayload(payload, privateKey) {
 
 export function createDesktopLicensePayload({
   installationId, planCode, issuedAt = new Date(), notBefore = issuedAt,
-  expiresAt = null, offlineUntil = expiresAt, entitlements = { dashboardAccess: true },
+  expiresAt = null, offlineUntil = expiresAt, entitlements,
   licenseId = randomUUID()
 }) {
   const iso = value => value === null ? null : (value instanceof Date ? value : new Date(value)).toISOString();
