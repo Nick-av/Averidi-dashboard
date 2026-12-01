@@ -67,6 +67,7 @@ The desktop app uses the signed licence implementation in `desktop/licensing/lic
 - Existing subscription entitlement and quota services use the signed desktop plan and quota claims when running in desktop mode. Hosted Stripe/PayPal billing and subscription rules are unchanged.
 - The verifier uses Ed25519. The private signing key is never present in the desktop app or repository; only the public verification key is bundled with the installer.
 - A signed `offlineUntil` claim controls any grace period after the licence expiry. No fixed online check-in interval, device count or grace duration is hard-coded. A perpetual licence has null expiry and no check-in deadline.
+- An HMAC-authenticated local clock ledger detects material system-clock rollback and ledger tampering while preserving the existing local session secret. It is tamper evidence, not a claim that customer-controlled hardware can be made tamper-proof.
 - A valid licence works without internet access. Invalid, mismatched, not-yet-valid and expired licences are rejected at the application HTTP boundary.
 - Before a paid licence is activated, the existing one-calendar-month account trial is honoured using the same account-created timestamp and trial evaluator as the hosted application. Trial expiry is not reset by creating another local workspace.
 
@@ -102,7 +103,7 @@ The first three infrastructure modules and PostgreSQL binary resource mappings a
 
 - desktop/app/tests/shell.test.mjs covers protocol security, local-only database enforcement, desktop-mode environment, startup order, migration gating and reverse shutdown.
 - desktop/app/tests/local-secrets.test.mjs covers encrypted credential persistence, missing-key recovery protection and failure when OS encryption is unavailable.
-- desktop/licensing/tests/license.test.mjs covers Ed25519 signatures, installation binding, tamper rejection, validity dates, expiry, issuer-defined offline grace, perpetual offline use and atomic activation.
+- desktop/licensing/tests/license.test.mjs covers Ed25519 signatures, installation binding, tamper rejection, validity dates, expiry, issuer-defined offline grace, perpetual offline use and atomic activation. desktop/licensing/tests/clock.test.mjs covers authenticated clock state and rollback detection.
 - tests/browser/desktop-authentication.test.ts covers first-owner bootstrap, invited multi-user registration, workspace role assignment, one-time recovery-code consumption and rotation, password reset, session cookies, workspace isolation, bearer rejection, same-origin protection, sign-in and logout.
 - desktop/poc/local-database/verify.mjs applies the complete existing migration history to a disposable PostgreSQL 18.7 cluster, checks the existing Prisma/schema/SQL features, then verifies graceful shutdown, port release and persistent restart.
 - .github/workflows/local-postgres-poc.yml tests Windows x64, macOS Intel and macOS Apple silicon. .github/workflows/desktop-app-shell.yml tests the shell and secret lifecycle on the same platforms.
