@@ -12,3 +12,7 @@ build/
 coverage/
 
 desktop/backup/tools/
+
+desktop/app/release-resources/
+desktop/app/artifacts/
+desktop/app/build/icons/
