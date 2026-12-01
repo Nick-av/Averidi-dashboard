@@ -12,8 +12,10 @@ for (let index = 2; index < process.argv.length; index += 2) {
   args.set(key.slice(2), process.argv[index + 1]);
 }
 
-const executable = path.resolve(args.get("executable") || "");
-const userDataParent = path.resolve(args.get("user-data-parent") || "");
+const executableArgument = args.get("executable");
+const userDataParentArgument = args.get("user-data-parent");
+const executable = executableArgument ? path.resolve(executableArgument) : "";
+const userDataParent = userDataParentArgument ? path.resolve(userDataParentArgument) : "";
 const mode = args.get("mode");
 const markerName = "number-38-acceptance-marker.txt";
 const markerContents = "Averidi Dashboard customer-local data survives application upgrades and uninstall.\n";
