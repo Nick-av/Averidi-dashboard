@@ -70,9 +70,7 @@ export async function startDesktopApplication({
     DASHBOARD_STORAGE_ROOT: directories.storageRoot,
     DASHBOARD_WORKER_ENABLED: "true",
     DASHBOARD_PUBLIC_ORIGIN: publicOrigin,
-    DASHBOARD_RELEASE_MODE: releaseMode,
-    DASHBOARD_BILLING_ENABLED: "false",
-    DASHBOARD_BILLING_SELF_SERVICE_ENABLED: "false"
+    DASHBOARD_RELEASE_MODE: releaseMode
   };
 
   let worker;
