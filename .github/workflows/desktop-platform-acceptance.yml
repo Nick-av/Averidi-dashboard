@@ -81,7 +81,7 @@ jobs:
       - name: Create an ephemeral licence verification key for packaging tests
         shell: bash
         run: |
-          node --input-type=module -e 'import {generateKeyPairSync} from "node:crypto";import {appendFileSync} from "node:fs";const {publicKey}=generateKeyPairSync("ed25519");const pem=publicKey.export({type:"spki",format:"pem"});appendFileSync(process.env.GITHUB_ENV,"AVERIDI_DESKTOP_LICENSE_PUBLIC_KEY<<AVRKEY\\n"+pem+"AVRKEY\\n");'
+          node --input-type=module -e 'import {generateKeyPairSync} from "node:crypto";import {appendFileSync} from "node:fs";const {publicKey}=generateKeyPairSync("ed25519");const pem=publicKey.export({type:"spki",format:"pem"});appendFileSync(process.env.GITHUB_ENV,"AVERIDI_DESKTOP_LICENSE_PUBLIC_KEY<<AVRKEY\n"+pem+"AVRKEY\n");'
       - name: Install desktop packager and platform PostgreSQL dependencies
         working-directory: desktop/app
         run: npm install --no-package-lock --no-audit --no-fund
