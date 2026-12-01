@@ -6,6 +6,7 @@ import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
 const VERSION = "18.7.0";
+const POSTGRES_VERSION = "18.7";
 const root = fileURLToPath(new URL("./", import.meta.url));
 const assets = {
   "darwin-arm64": {
