@@ -9,7 +9,7 @@ import { assertPrivateWindowsStorageAclExport, verifyPrivateWindowsStorageDirect
 
 test("parses UTF-16LE icacls exports and rejects broad or inherited access", () => {
   const userSid = "S-1-5-21-111111111-222222222-333333333-1001";
-  const allowed = `D:PAI(A;OICI;FA;;;${userSid})(A;OICI;FA;;;S-1-5-18)(A;OICI;FA;;;S-1-5-32-544)`;
+  const allowed = `D:PAI(A;OICI;FA;;;${userSid})(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)`;
   const exportBuffer = Buffer.from(`AveridiData\r\n${allowed}\r\n`, "utf16le");
   assert.doesNotThrow(() => assertPrivateWindowsStorageAclExport(exportBuffer, userSid));
   const broadGrant = Buffer.from(`AveridiData ${allowed.replace(")", ")(A;OICI;FA;;;S-1-5-32-545)")}`, "utf16le");
