@@ -110,13 +110,13 @@ test("desktop first-run account setup, local sign-in, session security and works
     await page.getByRole("link", { name: "Set up this computer for offline use" }).waitFor();
     const before = await context.request.get(base + "/api/auth/desktop-setup");
     assert.equal(before.status(), 200);
-    assert.deepEqual(await before.json(), { setupRequired: true });
+    assert.deepEqual(await before.json(), { desktopMode: true, setupRequired: true });
     const oversized = await context.request.post(base + "/api/auth/desktop-setup", {
       headers: { origin },
       data: { name: "x".repeat(5000), email: "oversized-" + id + "@example.test", password }
     });
     assert.equal(oversized.status(), 413, "first-run setup must reject oversized request bodies");
-    assert.deepEqual(await (await context.request.get(base + "/api/auth/desktop-setup")).json(), { setupRequired: true });
+    assert.deepEqual(await (await context.request.get(base + "/api/auth/desktop-setup")).json(), { desktopMode: true, setupRequired: true });
 
     await page.getByRole("link", { name: "Set up this computer for offline use" }).click();
     await page.getByRole("heading", { name: "Set up Averidi Dashboard on this computer" }).waitFor();
@@ -166,10 +166,13 @@ test("desktop first-run account setup, local sign-in, session security and works
     assert.ok((await ownerWorkspaceList.json()).workspaces.some((item: { workspace: { id: string } }) => item.workspace.id === workspaceId));
 
     const after = await context.request.get(base + "/api/auth/desktop-setup");
-    assert.deepEqual(await after.json(), { setupRequired: false });
+    assert.deepEqual(await after.json(), { desktopMode: true, setupRequired: false });
     await page.goto(base + "/login");
     await page.getByRole("heading", { name: "Sign in to Averidi Dashboard" }).waitFor();
     await page.getByRole("link", { name: "Set up this computer for offline use" }).waitFor({ state: "detached" });
+    await page.getByRole("link", { name: "Forgot password?" }).waitFor({ state: "detached" });
+    await page.getByRole("link", { name: "Create account" }).waitFor({ state: "detached" });
+    await page.getByText("Local password recovery and additional account registration are not available in this desktop build.").waitFor();
 
     const secondSetup = await context.request.post(base + "/api/auth/desktop-setup", {
       headers: { origin },
