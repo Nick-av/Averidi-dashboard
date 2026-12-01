@@ -3,6 +3,7 @@ import { createServer, createConnection } from "node:net";
 import { open, lstat, mkdir, readFile, readdir, realpath, rm } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
 import path from "node:path";
+import { createRequire } from "node:module";
 
 const DATABASE_NAME = "averidi_dashboard_local";
 const ADMIN_USER = "averidi_admin";
@@ -32,8 +33,7 @@ export async function resolveLocalPostgresBinaries({ binaryDirectory } = {}) {
   const extension = process.platform === "win32" ? ".exe" : "";
   const result = Object.freeze({
     initdb: path.join(directory, "initdb" + extension),
-    pg_ctl: path.join(directory, "pg_ctl" + extension),
-    psql: path.join(directory, "psql" + extension)
+    pg_ctl: path.join(directory, "pg_ctl" + extension)
   });
   for (const [name, executable] of Object.entries(result)) {
     const info = await lstat(executable).catch(() => null);
