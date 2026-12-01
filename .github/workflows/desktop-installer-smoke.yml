@@ -20,6 +20,7 @@ on:
       - ".github/workflows/desktop-installer-smoke.yml"
       - "tests/desktop-functionality.test.ts"
       - "tests/desktop-offline-network.test.mjs"
+      - "tests/desktop-offline-network.test.mjs"
   pull_request:
     branches: [app-creation]
     paths:
@@ -38,6 +39,7 @@ on:
       - "next.config.ts"
       - ".github/workflows/desktop-installer-smoke.yml"
       - "tests/desktop-functionality.test.ts"
+      - "tests/desktop-offline-network.test.mjs"
   workflow_dispatch:
 
 permissions:
