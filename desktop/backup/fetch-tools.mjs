@@ -28,6 +28,13 @@ function platformKey() {
   throw new Error("DESKTOP_BACKUP_TOOLS_UNSUPPORTED_PLATFORM");
 }
 async function findBin(directory) {
+  const ownBin = path.join(directory, "bin");
+  const executableNames = process.platform === "win32"
+    ? ["pg_dump.exe", "pg_restore.exe", "psql.exe"]
+    : ["pg_dump", "pg_restore", "psql"];
+  if (await Promise.all(executableNames.map(name =>
+    lstat(path.join(ownBin, name)).then(info => info.isFile()).catch(() => false)
+  )).then(values => values.every(Boolean))) return directory;
   for (const entry of await readdir(directory, { withFileTypes: true })) {
     const candidate = path.join(directory, entry.name);
     if (entry.isDirectory()) {
