@@ -15,6 +15,11 @@ const confirmation=analysisConfirmationSchema.parse({
  metricRules:crossDeliveryScenario.metricRules(performanceVersionId)
 });
 const sizes=[1_000,10_000,50_000] as const;
+const budgets={
+ 1000:{ingestionMs:150,analysisMs:150,dashboardGenerationMs:250,totalMs:600,maxRssBytes:512*1024*1024},
+ 10000:{ingestionMs:600,analysisMs:500,dashboardGenerationMs:1500,totalMs:3000,maxRssBytes:768*1024*1024},
+ 50000:{ingestionMs:3000,analysisMs:2500,dashboardGenerationMs:8000,totalMs:13000,maxRssBytes:1024*1024*1024}
+} as const;
 async function retain(name:string,payload:unknown){
  const folder=process.env.DASHBOARD_PERFORMANCE_REPORT_DIR||path.join(process.cwd(),'.local','performance','reports');
  await mkdir(folder,{recursive:true,mode:0o700});
@@ -51,7 +56,11 @@ async function execute(rows:number){
 test('actual ingestion, analysis and dashboard generation at every supported performance size',async()=>{
  const results=[];
  for(const rows of sizes)results.push(await execute(rows));
- for(let i=1;i<results.length;i++)assert.ok(results[i].totalMs>=0);
+ for(const result of results){
+  const budget=budgets[result.rows as keyof typeof budgets];
+  for(const key of ['ingestionMs','analysisMs','dashboardGenerationMs','totalMs'] as const)assert.ok(result[key]<=budget[key],`performance budget exceeded: ${result.rows} rows ${key}=${result[key]}ms (budget ${budget[key]}ms)`);
+  assert.ok(result.rssBytes<=budget.maxRssBytes,`memory budget exceeded: ${result.rows} rows RSS=${result.rssBytes} bytes (budget ${budget.maxRssBytes})`);
+ }
  const report={version:1,measuredAt:new Date().toISOString(),node:process.version,cases:results};
  await retain('engine-runtime.json',report);
  console.log('PERFORMANCE_RUNTIME '+JSON.stringify(report));
@@ -62,6 +71,8 @@ test('concurrent independent dashboard processing preserves complete results',as
  const results=await Promise.all([execute(10_000),execute(10_000),execute(10_000)]);
  assert.deepEqual(results.map(result=>result.rows),[10_000,10_000,10_000]);
  assert.ok(results.every(result=>result.totalMs>0&&result.widgets>0));
+ assert.ok(performance.now()-start<=8000,'Concurrent 10,000-row processing exceeded the 8-second wall-clock budget');
+ assert.ok(Math.max(...results.map(result=>result.rssBytes))<=1024*1024*1024,'Concurrent processing exceeded the 1 GiB RSS budget');
  const report={version:1,measuredAt:new Date().toISOString(),workers:results.length,elapsedMs:Math.round(performance.now()-start),cases:results};
  await retain('engine-concurrency.json',report);
  console.log('PERFORMANCE_CONCURRENCY '+JSON.stringify(report));
