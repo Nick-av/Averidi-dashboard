@@ -87,7 +87,7 @@ export async function prepareDesktopReleaseResources({
   }
   const nodeTarget = path.join(output, "node", platform === "win32" ? "node.exe" : "bin/node");
   await cp(resolvedExecutable, nodeTarget);
-  const nodeHome = path.dirname(path.dirname(resolvedExecutable));
+  const nodeHome = platform === "win32" ? path.dirname(resolvedExecutable) : path.dirname(path.dirname(resolvedExecutable));
   if (platform === "darwin") {
     const nodeLibraries = path.join(nodeHome, "lib");
     const libraryInfo = await lstat(nodeLibraries).catch(() => null);
