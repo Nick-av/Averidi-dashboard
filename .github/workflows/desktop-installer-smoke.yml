@@ -22,7 +22,6 @@ on:
       - "tests/desktop-offline-network.test.mjs"
       - "tests/approved-sales-design.test.ts"
       - "tests/fixtures/approved-sales-data.ts"
-      - "tests/desktop-offline-network.test.mjs"
   pull_request:
     branches: [app-creation]
     paths:
@@ -42,6 +41,8 @@ on:
       - ".github/workflows/desktop-installer-smoke.yml"
       - "tests/desktop-functionality.test.ts"
       - "tests/desktop-offline-network.test.mjs"
+      - "tests/approved-sales-design.test.ts"
+      - "tests/fixtures/approved-sales-data.ts"
   workflow_dispatch:
 
 permissions:
