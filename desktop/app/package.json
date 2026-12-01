@@ -28,8 +28,7 @@
       "package.json",
       "update-manager.mjs",
       "update-feed.cjs",
-      "windows-update-signature.mjs",
-      "backup-passphrase-preload.cjs"
+      "windows-update-signature.mjs"
     ],
     "win": {
       "target": [
