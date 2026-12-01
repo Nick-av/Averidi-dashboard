@@ -1,0 +1,44 @@
+name: Desktop local storage proof of concept
+
+on:
+  push:
+    branches: [app-creation]
+    paths:
+      - "desktop/storage/**"
+      - "src/server/storage.ts"
+      - "src/server/data-boundary.ts"
+      - ".github/workflows/desktop-local-storage-poc.yml"
+  pull_request:
+    paths:
+      - "desktop/storage/**"
+      - "src/server/storage.ts"
+      - "src/server/data-boundary.ts"
+      - ".github/workflows/desktop-local-storage-poc.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: desktop-local-storage-poc-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  local-storage:
+    name: Local storage (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-15-intel, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install repository dependencies
+        run: npm ci
+      - name: Verify local directory permissions and existing Dashboard storage
+        run: node --import tsx --test desktop/storage/tests/*.test.mjs
