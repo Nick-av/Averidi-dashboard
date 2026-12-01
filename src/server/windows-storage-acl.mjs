@@ -13,11 +13,11 @@ const ADMINISTRATORS_SID = "S-1-5-32-544";
  */
 export function assertPrivateWindowsStorageAclExport(exportBuffer, userSid) {
   if (!Buffer.isBuffer(exportBuffer) || typeof userSid !== "string" ||
-      !/^S-1-(?:\\d+-){1,14}\\d+$/.test(userSid)) {
+      !/^S-1-(?:\d+-){1,14}\d+$/.test(userSid)) {
     throw new Error("DASHBOARD_STORAGE_WINDOWS_ACL_EXPORT_INVALID");
   }
-  const text = exportBuffer.toString("utf16le").replace(/^\\uFEFF/, "");
-  const daclRecords = text.split(/\\r?\\n/)
+  const text = exportBuffer.toString("utf16le").replace(/^\uFEFF/, "");
+  const daclRecords = text.split(/\r?\n/)
     .map(line => {
       const index = line.indexOf("D:");
       return index < 0 ? "" : line.slice(index).trim();
@@ -32,7 +32,7 @@ export function assertPrivateWindowsStorageAclExport(exportBuffer, userSid) {
   }
 
   const expected = [userSid, SYSTEM_SID, ADMINISTRATORS_SID];
-  const aces = [...sddl.matchAll(/\\(([^;]+);([^;]*);([^;]*);([^;]*);([^;]*);([^)]+)\\)/g)];
+  const aces = [...sddl.matchAll(/\(([^;]+);([^;]*);([^;]*);([^;]*);([^;]*);([^)]+)\)/g)];
   if (aces.length !== 3) throw new Error("DASHBOARD_STORAGE_WINDOWS_ACL_ENTRY_COUNT_INVALID");
   const seen = [];
   for (const ace of aces) {
@@ -60,9 +60,9 @@ export function verifyPrivateWindowsStorageDirectory(directory, userSid) {
     const output = execFileSync("whoami.exe", ["/user", "/fo", "csv", "/nh"], {
       encoding: "utf8", windowsHide: true, shell: false, timeout: 5000
     });
-    sid = output.match(/S-1-(?:\\d+-){1,14}\\d+/)?.[0];
+    sid = output.match(/S-1-(?:\d+-){1,14}\d+/)?.[0];
   }
-  if (!sid || !/^S-1-(?:\\d+-){1,14}\\d+$/.test(sid)) {
+  if (!sid || !/^S-1-(?:\d+-){1,14}\d+$/.test(sid)) {
     throw new Error("DASHBOARD_STORAGE_WINDOWS_USER_SID_UNAVAILABLE");
   }
   const temporaryRoot = mkdtempSync(path.join(tmpdir(), "averidi-storage-acl-"));
