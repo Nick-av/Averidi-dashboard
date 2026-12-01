@@ -5,6 +5,8 @@ on:
     branches: [app-creation]
     paths:
       - "desktop/app/**"
+      - "desktop/backup/**"
+      - "desktop/database/**"
       - "desktop/licensing/**"
       - "desktop/runtime/**"
       - "desktop/database/**"
@@ -63,6 +65,6 @@ jobs:
       - name: Install pinned platform PostgreSQL binaries
         run: npm install --omit=dev --no-package-lock --no-audit --no-fund
       - name: Check desktop shell, database and licence module syntax
-        run: node --check main.cjs && node --check orchestrator.mjs && node --check protocol-proxy.mjs && node --check update-manager.mjs && node --check update-feed.cjs && node --check windows-update-signature.mjs && node --check electron-builder.config.cjs && node --check ../database/local-postgres.mjs && node --check ../licensing/license.mjs && node --check ../licensing/clock.mjs && node --check ../licensing/issue-license.mjs && node --check ../licensing/prepare-public-key.mjs
-      - name: Test desktop startup, secure protocol, offline licensing and online updates
+        run: node --check main.cjs && node --check orchestrator.mjs && node --check protocol-proxy.mjs && node --check update-manager.mjs && node --check update-feed.cjs && node --check windows-update-signature.mjs && node --check electron-builder.config.cjs && node --check ../database/local-postgres.mjs && node --check ../backup/recovery.mjs && node --check ../licensing/license.mjs && node --check ../licensing/clock.mjs && node --check ../licensing/issue-license.mjs && node --check ../licensing/prepare-public-key.mjs
+      - name: Test desktop startup, secure protocol, offline licensing, online updates and backup recovery
         run: npm test
