@@ -50,7 +50,16 @@ async function readPrivate(file, limit) {
 }
 function run(executable, args, options = {}) {
   return new Promise((resolve, reject) => {
-    const child = spawn(executable, args, { shell: false, windowsHide: true, stdio: ["ignore", "ignore", "pipe"], ...options });
+    const env = { ...process.env, ...(options.env ?? {}) };
+    const executableDirectory = path.dirname(executable);
+    const libraryDirectory = path.resolve(executableDirectory, "..", "lib");
+    env.PATH = [executableDirectory, libraryDirectory, env.PATH].filter(Boolean).join(path.delimiter);
+    if (process.platform === "darwin") {
+      env.DYLD_LIBRARY_PATH = [libraryDirectory, env.DYLD_LIBRARY_PATH].filter(Boolean).join(path.delimiter);
+    } else if (process.platform === "linux") {
+      env.LD_LIBRARY_PATH = [libraryDirectory, env.LD_LIBRARY_PATH].filter(Boolean).join(path.delimiter);
+    }
+    const child = spawn(executable, args, { shell: false, windowsHide: true, stdio: ["ignore", "ignore", "pipe"], ...options, env });
     let stderr = "";
     child.stderr.on("data", chunk => { stderr = (stderr + chunk.toString("utf8")).slice(-4000); });
     child.once("error", () => reject(new Error("DESKTOP_BACKUP_PROCESS_START_FAILED")));
