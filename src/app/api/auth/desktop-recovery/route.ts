@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { dashboardDb } from "../../../../server/db";
 import { dashboardSameOrigin } from "../../../../server/request-origin";
 import { hashPassword, newToken, rateLimit, tokenHash, validPassword } from "../../../../server/local-credentials";
+import { setAuditActor } from "../../../../features/audit/context";
 
 const headers = { "Cache-Control": "private, no-store" };
 const RECOVERY_EXPIRY = new Date("9999-12-31T23:59:59.999Z");
@@ -20,7 +21,22 @@ export async function POST(request: Request) {
     if (Number.isFinite(declaredLength) && declaredLength > 4096) {
       return NextResponse.json({ error: "INVALID_INPUT" }, { status: 413, headers });
     }
-    body = await request.json();
+    const reader = request.body?.getReader();
+    const chunks: Buffer[] = [];
+    let totalBytes = 0;
+    if (reader) {
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        totalBytes += value.byteLength;
+        if (totalBytes > 4096) {
+          await reader.cancel();
+          return NextResponse.json({ error: "INVALID_INPUT" }, { status: 413, headers });
+        }
+        chunks.push(Buffer.from(value));
+      }
+    }
+    body = JSON.parse(Buffer.concat(chunks).toString("utf8"));
   } catch {
     return NextResponse.json({ error: "INVALID_INPUT" }, { status: 400, headers });
   }
@@ -49,6 +65,7 @@ export async function POST(request: Request) {
         select: { id: true }
       });
       if (!user) return false;
+      await setAuditActor(tx, { userId: user.id, issuer: "dashboard-local", subject: user.id }, "APPLICATION");
       const claimed = await tx.dashboardCredentialToken.updateMany({
         where: { id: record.id, kind: "RESET", consumedAt: null, expiresAt: { gt: now } },
         data: { consumedAt: now }
