@@ -12,6 +12,8 @@ test("parses UTF-16LE icacls exports and rejects broad or inherited access", () 
   const allowed = `D:PAI(A;OICI;FA;;;${userSid})(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)`;
   const exportBuffer = Buffer.from(`AveridiData\r\n${allowed}\r\n`, "utf16le");
   assert.doesNotThrow(() => assertPrivateWindowsStorageAclExport(exportBuffer, userSid));
+  const drivePathExport = Buffer.from(`D:\\runner\\data\\r\\nD:PAI(A;OICI;FA;;;${userSid})(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)\\r\\n`, "utf16le");
+  assert.doesNotThrow(() => assertPrivateWindowsStorageAclExport(drivePathExport, userSid));
   const localAdministratorSid = "S-1-5-21-111111111-222222222-333333333-500";
   const administratorExport = Buffer.from(`D:PAI(A;OICI;FA;;;LA)(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)`, "utf16le");
   assert.doesNotThrow(() => assertPrivateWindowsStorageAclExport(administratorExport, localAdministratorSid));
