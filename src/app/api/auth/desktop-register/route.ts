@@ -62,6 +62,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "RATE_LIMITED" }, { status: 429, headers });
     }
     const passwordHash = await hashPassword(password);
+    const recoveryCode = newToken();
     const id = randomUUID();
     const now = new Date();
     const user = await dashboardDb.$transaction(async tx => {
