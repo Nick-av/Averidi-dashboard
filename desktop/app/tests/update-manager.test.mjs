@@ -39,7 +39,9 @@ test("accepts only HTTPS update feeds without embedded credentials or query toke
     "https://user:pass@updates.example.com/feed",
     "https://updates.example.com/feed?token=secret",
     "https://updates.example.com/feed#latest",
-    "https://127.0.0.1/feed",\n    "https://[::1]/feed",\n    "not-a-url"
+    "https://127.0.0.1/feed",
+    "https://[::1]/feed",
+    "not-a-url"
   ]) assert.throws(() => validateUpdateFeedUrl(url));
 });
 
