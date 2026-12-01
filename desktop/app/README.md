@@ -1,4 +1,4 @@
-# Averidi Dashboard desktop application shell, authentication and updates — Items 29–32
+# Averidi Dashboard desktop application — Items 29–34
 
 ## What this implements
 
@@ -154,4 +154,35 @@ The desktop backup-tool fetcher downloads the PostgreSQL 18.7 client archive fro
 - desktop/poc/local-database/verify.mjs applies the complete existing migration history to a disposable PostgreSQL 18.7 cluster, checks the existing Prisma/schema/SQL features, then verifies graceful shutdown, port release and persistent restart.
 - .github/workflows/local-postgres-poc.yml tests Windows x64, macOS Intel and macOS Apple silicon. .github/workflows/desktop-app-shell.yml tests the shell, secret lifecycle, update manager and signature-verification module on the same platforms.
 
-The shell and service orchestration are not yet a finished customer installer. A real packaged launch still depends on the complete Dashboard/Node runtime bundle. Installer/signing and full offline acceptance remain later plan items. The production licence key pair and customer-specific licence issuance must be provisioned by the release operator before distribution. No production server, staging environment, hosted database, customer data or production credentials are used.
+## Windows and macOS installers — Item 34
+
+The installer build now packages the actual existing Dashboard runtime rather than an empty Electron window:
+
+- The existing Next.js production build, application source required by the worker and migrations, Prisma schema/migrations, public assets, contracts and the installed Node.js 22 runtime are staged into `resources/dashboard` and `resources/node`.
+- The package includes the local runtime, database, storage, backup and licensing modules, plus the platform-matched PostgreSQL server and checksum-verified backup utilities.
+- The staging allowlist deliberately excludes repository metadata, local environment files, `.local` data and the Next.js build cache. The packaged runtime manifest records version, platform and architecture.
+- The app icon is generated from the existing `public/brand/averidi-pwa-icon.svg` asset. The icon builder creates a multi-resolution Windows ICO, macOS ICNS and PNG and verifies their container structure in tests.
+- Windows x64 uses an assisted, per-user NSIS installer with an editable install directory, Start Menu and desktop shortcuts, application registration and a matching uninstaller.
+- macOS Intel and Apple Silicon are built separately as a DMG installer and ZIP update archive. The DMG provides the normal drag-to-Applications installation layout.
+- Installer metadata uses the explicit semantic version supplied through `AVERIDI_DESKTOP_VERSION`. The release workflow rejects malformed or missing release versions.
+- Uninstalling removes the application installation only. NSIS explicitly sets `deleteAppDataOnUninstall: false`; local PostgreSQL data, uploaded files, credentials, activation state and customer backups are kept in the per-user data directory. macOS drag-to-Applications installation/removal likewise leaves that data directory untouched.
+
+### Build and verification workflows
+
+- `.github/workflows/desktop-installer-smoke.yml` builds the Dashboard and native installer on Windows x64, macOS Intel and macOS Apple Silicon. It installs and uninstalls the Windows NSIS package and mounts, copies and removes the macOS app bundle.
+- `.github/workflows/desktop-release-build.yml` is a manual, versioned, signed release build. It produces Authenticode-signed Windows installers and Developer ID-signed, hardened-runtime, Apple-notarized macOS installers. It verifies signatures/notarization and uploads the artifacts to the workflow run; it does not publish them to customers or deploy anything.
+- The signed workflow requires these GitHub Actions secrets: `AVERIDI_DESKTOP_UPDATE_URL`, `AVERIDI_DESKTOP_LICENSE_PUBLIC_KEY`, `WIN_CSC_LINK`, `WIN_CSC_KEY_PASSWORD`, `CSC_LINK`, `CSC_KEY_PASSWORD`, `APPLE_API_KEY_CONTENT`, `APPLE_API_KEY_ID` and `APPLE_API_ISSUER`. Windows uses the certificate in `WIN_CSC_LINK`; macOS requires a Developer ID Application certificate and App Store Connect API credentials for notarization.
+- Release signing fails closed if the required update feed, licence verification key, signing certificate or notarization credentials are missing. No signing key, Apple credential, Windows certificate or update-host URL is stored in source control.
+- The smoke-build workflow uses a temporary, throwaway Ed25519 public key only to package test installers. Those test installers are unsigned and are not customer releases.
+
+To prepare a local unsigned packaging build, build the Dashboard first with the repository's normal production build, install the desktop packager dependencies in `desktop/app`, set `AVERIDI_DESKTOP_VERSION` and a temporary/test Ed25519 public key, then run `npm run pack` from `desktop/app`. A signed customer build must use the protected release workflow and the real release secrets; do not substitute the temporary CI key.
+
+### Customer installation and removal
+
+**Windows:** Run the downloaded `Averidi-Dashboard-<version>-x64.exe`, follow the installer, and choose the per-user installation directory. Launch Averidi Dashboard from the Start Menu or desktop shortcut. To remove the application, use Windows Settings → Apps → Installed apps (or the Start Menu uninstall entry). The uninstall process does not delete local business data.
+
+**macOS:** Open the downloaded DMG and drag `Averidi Dashboard.app` to Applications. Launch it from Applications. To remove the application, quit it and move the app bundle from Applications to Trash. This does not delete local business data.
+
+Back up business data before reinstalling or moving to another computer, and retain the separate backup recovery key.
+
+The build and install/uninstall smoke tests are the Item 34 acceptance checks. Launching the installed app and verifying dashboard workflows, KPI results, local processing, upgrades and full offline behaviour are covered by Items 35–38. The actual signed customer installers have not yet been produced because the release signing certificates, Apple notarization credentials, licence public key and approved update-feed URL have not been provisioned. No production server, staging environment, hosted database, customer data or production credentials are used.
