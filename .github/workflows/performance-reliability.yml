@@ -29,7 +29,7 @@ on:
       - "tests/bi-workflow.test.ts"
       - "scripts/performance/**"
       - "scripts/verify-performance.mjs"
-      - "scripts/test-bi-browser.mjs"
+      - "scripts/test-performance-startup.mjs"
       - "package.json"
       - "package-lock.json"
       - ".github/workflows/performance-reliability.yml"
@@ -83,8 +83,6 @@ jobs:
           cache: npm
       - name: Install locked Dashboard dependencies
         run: npm ci --no-audit --no-fund
-      - name: Install browser used for real application startup acceptance
-        run: npx playwright install --with-deps chromium webkit
       - name: Prepare isolated database, restricted runtime role and private storage
         run: |
           npm run db:validate
