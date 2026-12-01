@@ -97,7 +97,7 @@ test("desktop startup starts worker before web server and stops services in reve
   assert.equal(runtime.applicationOrigin, "averidi://app/dashboard/app/");
   await runtime.stop();
   await runtime.stop();
-  assert.deepEqual(events.slice(-2), ["stop-worker", "stop-server"]);
+  assert.deepEqual(events.slice(-2), ["stop-server", "stop-worker"]);
 });
 
 test("desktop startup stops an already-started worker if web server readiness fails", async () => {
