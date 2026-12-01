@@ -19,6 +19,7 @@ on:
       - "next.config.ts"
       - ".github/workflows/desktop-installer-smoke.yml"
       - "tests/desktop-functionality.test.ts"
+      - "tests/desktop-offline-network.test.mjs"
   pull_request:
     branches: [app-creation]
     paths:
@@ -106,8 +107,29 @@ jobs:
           npm run test:views
           npm run test:data-boundary
           npm run test:view-export
-      - name: Run full offline desktop functionality acceptance
-        run: node --import tsx --test tests/desktop-functionality.test.ts
+      - name: Run desktop acceptance with internet egress blocked (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $ruleName = "Averidi-Desktop-Offline-$env:GITHUB_RUN_ID"
+          $nodePath = (Get-Command node).Source
+          New-NetFirewallRule -DisplayName $ruleName -Direction Outbound -Action Block -Program $nodePath -RemoteAddress Internet -Profile Any | Out-Null
+          try {
+            $rule = Get-NetFirewallRule -DisplayName $ruleName -ErrorAction Stop
+            if (-not $rule.Enabled) { throw 'Windows outbound network isolation rule is not enabled.' }
+            node --import tsx --test tests/desktop-offline-network.test.mjs tests/desktop-functionality.test.ts
+            if ($LASTEXITCODE -ne 0) { throw "Offline desktop acceptance failed: $LASTEXITCODE" }
+          } finally {
+            Remove-NetFirewallRule -DisplayName $ruleName -ErrorAction SilentlyContinue
+          }
+      - name: Run desktop acceptance in offline network sandbox (macOS)
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          set -euo pipefail
+          command -v sandbox-exec >/dev/null
+          profile='(version 1)(allow default)(deny network-outbound)(allow network-outbound (remote ip "127.0.0.1"))(allow network-outbound (remote ip "::1"))'
+          sandbox-exec -p "$profile" node --import tsx --test tests/desktop-offline-network.test.mjs tests/desktop-functionality.test.ts
       - name: Install and uninstall Windows NSIS package
         if: runner.os == 'Windows'
         shell: pwsh
