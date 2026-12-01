@@ -4,13 +4,58 @@ import path from "node:path";
 import { tmpdir } from "node:os";
 import { createDesktopProtocolHandler } from "../protocol-proxy.mjs";
 import { startDesktopApplication } from "../orchestrator.mjs";
+import { validateDesktopServerEnvironment } from "../../runtime/dashboard-server.mjs";
 
-const databaseUrl = "postgresql://desktop_user:local-password@127.0.0.1:5432/averidi_dashboard_local";
 const userDataPath = path.join(tmpdir(), "averidi-desktop-user-data");
 const applicationRoot = path.join(tmpdir(), "averidi-dashboard-runtime");
+const runtimeResourceRoot = path.join(tmpdir(), "averidi-desktop-resources");
 const nodeExecutable = path.join(tmpdir(), process.platform === "win32" ? "node.exe" : "node");
+const databaseUrl = "postgresql://averidi_dashboard:local-password-123456789012345678901234567890123456@127.0.0.1:5432/averidi_dashboard_local?schema=public";
+const directories = {
+  dataRoot: path.join(userDataPath, "data"),
+  databaseRoot: path.join(userDataPath, "data", "database"),
+  storageRoot: path.join(userDataPath, "data", "storage")
+};
 
-test("desktop protocol only forwards the fixed application host to loopback", async () => {
+function createRuntimeModules(events = []) {
+  return {
+    prepareDesktopDataDirectories: async () => directories,
+    startLocalPostgres: async () => ({
+      databaseUrl,
+      port: 54321,
+      stop: async () => events.push("stop-database")
+    }),
+    runLocalDatabaseCommand: async () => ({ code: 0, stdout: "", stderr: "" }),
+    validateDesktopServerEnvironment,
+    startDashboardWorker: async () => ({
+      stop: async () => events.push("stop-worker")
+    }),
+    startDashboardServer: async () => ({
+      stop: async () => events.push("stop-server")
+    })
+  };
+}
+
+function commonOptions(overrides = {}) {
+  let port = 39000;
+  return {
+    userDataPath,
+    runtimeResourceRoot,
+    applicationRoot,
+    nodeExecutable,
+    releaseMode: "GENERAL",
+    runtimeModules: createRuntimeModules(),
+    loadSecrets: async () => ({
+      databasePassword: "d".repeat(48),
+      sessionSecret: "s".repeat(48)
+    }),
+    runMigrations: async () => {},
+    allocatePort: async () => ++port,
+    ...overrides
+  };
+}
+
+test("desktop protocol forwards only the fixed application host to loopback", async () => {
   let captured;
   const handler = createDesktopProtocolHandler({
     port: 38123,
@@ -30,7 +75,7 @@ test("desktop protocol only forwards the fixed application host to loopback", as
   assert.equal(captured.options.headers.get("x-forwarded-proto"), "https");
 });
 
-test("desktop protocol rejects foreign hosts, credentials and unsupported methods", async () => {
+test("desktop protocol rejects foreign hosts credentials and unsupported methods", async () => {
   const handler = createDesktopProtocolHandler({ port: 38123, fetchImpl: async () => new Response("unexpected") });
   const request = url => ({ url, method: "GET", headers: new Headers(), body: null });
   assert.equal((await handler(request("averidi://evil/dashboard/app"))).status, 404);
@@ -38,7 +83,7 @@ test("desktop protocol rejects foreign hosts, credentials and unsupported method
   assert.equal((await handler({ ...request("averidi://app/dashboard/app"), method: "TRACE" })).status, 405);
 });
 
-test("desktop protocol rewrites only same-backend redirects and preserves Set-Cookie", async () => {
+test("desktop protocol rewrites same-backend redirects and preserves session cookies", async () => {
   const handler = createDesktopProtocolHandler({
     port: 38123,
     fetchImpl: async () => new Response(null, {
@@ -64,61 +109,87 @@ test("desktop protocol refuses redirects to external hosts", async () => {
   assert.match(await response.text(), /External navigation is not available/);
 });
 
-test("desktop startup requires loopback PostgreSQL, local credentials and explicit release policy", async () => {
-  const common = {
-    userDataPath,
-    applicationRoot,
-    nodeExecutable,
-    databaseUrl,
-    sessionSecret: "x".repeat(48),
-    releaseMode: "GENERAL",
-    prepareDataDirectories: async () => ({ storageRoot: path.join(userDataPath, "data", "storage") }),
-    allocatePort: (() => { let n = 39000; return async () => ++n; })(),
-    startWorker: async () => ({ stop: async () => {} }),
-    startServer: async () => ({ stop: async () => {} })
-  };
-  await assert.doesNotReject(() => startDesktopApplication(common));
-  await assert.rejects(() => startDesktopApplication({ ...common, databaseUrl: "postgresql://u:p@database.example:5432/app" }),
+test("desktop startup rejects non-loopback databases and invalid release policies", async () => {
+  const remoteModules = createRuntimeModules();
+  remoteModules.startLocalPostgres = async () => ({
+    databaseUrl: "postgresql://user:password@database.example:5432/averidi_dashboard_local",
+    stop: async () => {}
+  });
+  await assert.rejects(() => startDesktopApplication(commonOptions({ runtimeModules: remoteModules })),
     /DESKTOP_RUNTIME_LOCAL_DATABASE_REQUIRED/);
-  await assert.rejects(() => startDesktopApplication({ ...common, releaseMode: undefined }),
+  await assert.rejects(() => startDesktopApplication(commonOptions({ releaseMode: "UNKNOWN" })),
     /DESKTOP_SHELL_RELEASE_MODE_REQUIRED/);
 });
 
-test("desktop startup starts worker before web server and stops services in reverse startup order", async () => {
+test("desktop startup initializes local data and database, migrates, then starts worker and server", async () => {
   const events = [];
-  const common = {
-    userDataPath,
-    applicationRoot,
-    nodeExecutable,
-    databaseUrl,
-    sessionSecret: "x".repeat(48),
-    releaseMode: "GENERAL",
-    prepareDataDirectories: async () => ({ storageRoot: path.join(userDataPath, "data", "storage") }),
-    allocatePort: (() => { let n = 39100; return async () => ++n; })(),
-    startWorker: async options => { events.push(["worker", options.env.DASHBOARD_WORKER_ENABLED]); return { stop: async () => events.push("stop-worker") }; },
-    startServer: async options => { events.push(["server", options.env.DASHBOARD_PUBLIC_ORIGIN]); return { stop: async () => events.push("stop-server") }; }
+  const modules = createRuntimeModules(events);
+  modules.prepareDesktopDataDirectories = async () => { events.push("directories"); return directories; };
+  modules.startLocalPostgres = async options => {
+    assert.equal(options.databaseDirectory, directories.databaseRoot);
+    assert.equal(options.logDirectory, path.join(directories.dataRoot, "logs"));
+    assert.equal(options.databasePassword, "d".repeat(48));
+    events.push("database");
+    return { databaseUrl, port: 54321, stop: async () => events.push("stop-database") };
   };
-  const runtime = await startDesktopApplication(common);
-  assert.deepEqual(events.map(x => Array.isArray(x) ? x[0] : x), ["worker", "server"]);
+  modules.startDashboardWorker = async ({ env }) => {
+    assert.equal(env.DASHBOARD_WORKER_ENABLED, "true");
+    assert.equal(env.DASHBOARD_STORAGE_BACKEND, "local");
+    assert.equal(env.DASHBOARD_DATABASE_URL, databaseUrl);
+    events.push("worker");
+    return { stop: async () => events.push("stop-worker") };
+  };
+  modules.startDashboardServer = async ({ env }) => {
+    assert.equal(env.DASHBOARD_PUBLIC_ORIGIN.startsWith("https://127.0.0.1:"), true);
+    events.push("server");
+    return { stop: async () => events.push("stop-server") };
+  };
+  const runtime = await startDesktopApplication(commonOptions({
+    runtimeModules: modules,
+    runMigrations: async ({ env }) => {
+      assert.equal(env.DASHBOARD_MIGRATION_DATABASE_URL, databaseUrl);
+      events.push("migrations");
+    }
+  }));
+  assert.deepEqual(events, ["directories", "database", "migrations", "worker", "server"]);
   assert.equal(runtime.applicationOrigin, "averidi://app/dashboard/app/");
   await runtime.stop();
   await runtime.stop();
-  assert.deepEqual(events.slice(-2), ["stop-server", "stop-worker"]);
+  assert.deepEqual(events.slice(-3), ["stop-server", "stop-worker", "stop-database"]);
 });
 
-test("desktop startup stops an already-started worker if web server readiness fails", async () => {
-  let workerStopped = false;
-  await assert.rejects(() => startDesktopApplication({
-    userDataPath,
-    applicationRoot,
-    nodeExecutable,
+test("desktop startup stops the local database if migrations fail", async () => {
+  const events = [];
+  const modules = createRuntimeModules(events);
+  modules.startLocalPostgres = async () => ({
     databaseUrl,
-    sessionSecret: "x".repeat(48),
-    releaseMode: "GENERAL",
-    prepareDataDirectories: async () => ({ storageRoot: path.join(userDataPath, "data", "storage") }),
-    allocatePort: (() => { let n = 39200; return async () => ++n; })(),
-    startWorker: async () => ({ stop: async () => { workerStopped = true; } }),
-    startServer: async () => { throw new Error("server not ready"); }
-  }));
-  assert.equal(workerStopped, true);
+    port: 54321,
+    stop: async () => events.push("stop-database")
+  });
+  modules.startDashboardWorker = async () => {
+    events.push("worker-started");
+    return { stop: async () => events.push("stop-worker") };
+  };
+  await assert.rejects(() => startDesktopApplication(commonOptions({
+    runtimeModules: modules,
+    runMigrations: async () => { throw new Error("migration failure"); }
+  })), /migration failure/);
+  assert.deepEqual(events, ["stop-database"]);
+});
+
+test("desktop startup stops worker and database if web server readiness fails", async () => {
+  const events = [];
+  const modules = createRuntimeModules(events);
+  modules.startLocalPostgres = async () => ({
+    databaseUrl,
+    port: 54321,
+    stop: async () => events.push("stop-database")
+  });
+  modules.startDashboardWorker = async () => ({
+    stop: async () => events.push("stop-worker")
+  });
+  modules.startDashboardServer = async () => { throw new Error("server not ready"); };
+  await assert.rejects(() => startDesktopApplication(commonOptions({ runtimeModules: modules })),
+    /server not ready/);
+  assert.deepEqual(events, ["stop-worker", "stop-database"]);
 });
