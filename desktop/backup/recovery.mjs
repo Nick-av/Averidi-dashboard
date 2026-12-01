@@ -38,7 +38,7 @@ async function readPrivate(file, limit) {
   const info = await lstat(file);
   fail(info.isFile() && !info.isSymbolicLink() && info.size <= limit && await realpath(file) === file, "DESKTOP_BACKUP_FILE_INVALID");
   if (process.platform !== "win32") fail((info.mode & 0o077) === 0, "DESKTOP_BACKUP_PERMISSIONS_INVALID");
-  const handle = await open(file, constants.O_RDONLY | constants.O_NOFOLLOW);
+  const handle = await open(file, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0));
   try {
     const current = await handle.stat();
     fail(current.dev === info.dev && current.ino === info.ino, "DESKTOP_BACKUP_FILE_INVALID");
@@ -262,9 +262,10 @@ export async function restoreDesktopBackup({ directory, storageRoot, databaseUrl
     await runCommand(psql, ["--no-psqlrc", "--set", "ON_ERROR_STOP=1", "--dbname", admin.toString(),
       "--command", 'CREATE DATABASE "' + restoreName + '" OWNER "' + APPLICATION_USER + '" TEMPLATE template0 ENCODING \'UTF8\''], { env: adminEnv });
     createdDatabase = true;
-    const restoreUrl = new URL(targetUrl); restoreUrl.username = "averidi_admin"; restoreUrl.password = decodeURIComponent(admin.password);
-    restoreUrl.pathname = "/" + restoreName;
-    await runCommand(pgRestore, ["--exit-on-error", "--no-owner", "--no-privileges", "--dbname", restoreUrl.toString(), result.dumpPath], { env: adminEnv });
+    const restoreUrl = new URL(targetUrl); restoreUrl.pathname = "/" + restoreName;
+    await runCommand(pgRestore, ["--exit-on-error", "--no-owner", "--no-privileges", "--dbname", restoreUrl.toString(), result.dumpPath], {
+      env: { ...process.env, PGPASSWORD: decodeURIComponent(targetUrl.password) }
+    });
     previousStorage = storageRoot + ".previous-" + new Date().toISOString().replace(/[:.]/g, "-");
     await rename(active, previousStorage);
     await rename(stage, active); stagedStorage = active;
