@@ -9,7 +9,7 @@ for (const engine of engines) {
   if (process.env.DASHBOARD_BROWSER_A11Y_REPORT_DIRECTORY) {
     const directory = process.env.DASHBOARD_BROWSER_A11Y_REPORT_DIRECTORY;
     await mkdir(directory, { recursive: true });
-    env.DASHBOARD_BROWSER_A11Y_REPORT = path.join(directory, 'accessibility-' + engine + '.json');
+    env.DASHBOARD_BROWSER_A11Y_REPORT = path.join(directory, engine + '-accessibility.json');
   }
   const child = spawn(process.execPath, ['--import', 'tsx', 'scripts/test-bi-browser.mjs'], {
     cwd: process.cwd(),
