@@ -1,0 +1,104 @@
+import { cp, lstat, mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const appDirectory = path.dirname(fileURLToPath(import.meta.url));
+const repositoryRoot = path.resolve(appDirectory, "../..");
+const resourcesDirectory = path.join(appDirectory, "release-resources");
+const dashboardDirectory = path.join(resourcesDirectory, "dashboard");
+const nodeDirectory = path.join(resourcesDirectory, "node");
+
+const runtimePaths = [
+  "src",
+  "scripts",
+  "prisma",
+  "contracts",
+  "public",
+  "node_modules",
+  ".next",
+  "package.json",
+  "next.config.ts",
+  "tsconfig.json",
+  "next-env.d.ts"
+];
+
+function requireNode22() {
+  if (!/^22\./.test(process.versions.node)) throw new Error("DESKTOP_PACKAGE_REQUIRES_NODE_22");
+  if (process.platform !== "win32" && process.platform !== "darwin") throw new Error("DESKTOP_PACKAGE_UNSUPPORTED_PLATFORM");
+  if ((process.platform === "win32" && process.arch !== "x64") ||
+      (process.platform === "darwin" && !["x64", "arm64"].includes(process.arch))) {
+    throw new Error("DESKTOP_PACKAGE_UNSUPPORTED_ARCHITECTURE");
+  }
+}
+
+async function requireFile(file, code) {
+  const info = await lstat(file).catch(() => null);
+  if (!info?.isFile() || info.isSymbolicLink()) throw new Error(code);
+}
+
+export async function prepareDesktopReleaseResources({
+  root = repositoryRoot,
+  output = resourcesDirectory,
+  executable = process.execPath,
+  platform = process.platform,
+  arch = process.arch,
+  nodeVersion = process.versions.node
+} = {}) {
+  if (!/^22\./.test(nodeVersion)) throw new Error("DESKTOP_PACKAGE_REQUIRES_NODE_22");
+  if (!((platform === "win32" && arch === "x64") ||
+      (platform === "darwin" && ["x64", "arm64"].includes(arch)))) {
+    throw new Error("DESKTOP_PACKAGE_UNSUPPORTED_PLATFORM");
+  }
+  const buildDirectory = path.join(root, ".next");
+  await requireFile(path.join(buildDirectory, "BUILD_ID"), "DESKTOP_PACKAGE_NEXT_BUILD_MISSING");
+  await requireFile(path.join(root, "node_modules", "next", "dist", "bin", "next"), "DESKTOP_PACKAGE_NEXT_RUNTIME_MISSING");
+  await requireFile(path.join(root, "node_modules", "tsx", "dist", "cli.mjs"), "DESKTOP_PACKAGE_TSX_RUNTIME_MISSING");
+  await requireFile(path.join(root, "prisma", "schema.prisma"), "DESKTOP_PACKAGE_PRISMA_SCHEMA_MISSING");
+  await requireFile(path.join(root, "desktop", "runtime", "worker-entry.mjs"), "DESKTOP_PACKAGE_WORKER_ENTRY_MISSING");
+  await requireFile(executable, "DESKTOP_PACKAGE_NODE_EXECUTABLE_MISSING");
+
+  await rm(output, { recursive: true, force: true });
+  await mkdir(path.join(output, "dashboard"), { recursive: true });
+  await mkdir(path.join(output, "node", platform === "win32" ? "" : "bin"), { recursive: true });
+  for (const relative of runtimePaths) {
+    const source = path.join(root, relative);
+    const info = await lstat(source).catch(() => null);
+    if (!info) throw new Error("DESKTOP_PACKAGE_RUNTIME_INPUT_MISSING");
+    await cp(source, path.join(output, "dashboard", relative), {
+      recursive: true,
+      dereference: true,
+      filter: (sourcePath) => {
+        const name = path.basename(sourcePath);
+        return !/^\.env(?:\.|$)/.test(name) && name !== ".git" && name !== ".local";
+      }
+    });
+  }
+  const nodeTarget = path.join(output, "node", platform === "win32" ? "node.exe" : "bin/node");
+  await cp(executable, nodeTarget);
+  if (platform === "darwin") {
+    const { chmod } = await import("node:fs/promises");
+    await chmod(nodeTarget, 0o755);
+  }
+  const packageJson = JSON.parse(await readFile(path.join(root, "package.json"), "utf8"));
+  const manifest = {
+    product: "Averidi Dashboard",
+    runtime: "Node.js 22",
+    platform,
+    architecture: arch,
+    applicationVersion: packageJson.version,
+    packagedPaths: runtimePaths,
+    environmentFilesExcluded: true
+  };
+  await writeFile(path.join(output, "desktop-runtime-manifest.json"), JSON.stringify(manifest, null, 2) + "\n", { mode: 0o600 });
+  await requireFile(path.join(output, "dashboard", ".next", "BUILD_ID"), "DESKTOP_PACKAGE_NEXT_BUILD_COPY_FAILED");
+  await requireFile(nodeTarget, "DESKTOP_PACKAGE_NODE_COPY_FAILED");
+  return { output, nodeTarget, applicationVersion: packageJson.version, platform, architecture: arch };
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  requireNode22();
+  prepareDesktopReleaseResources().then(result => console.log(JSON.stringify(result))).catch(error => {
+    console.error(error?.message || "DESKTOP_PACKAGE_PREPARATION_FAILED");
+    process.exitCode = 1;
+  });
+}
