@@ -23,13 +23,14 @@ async function privateDirectory(directory, create = false) {
     directory !== path.parse(directory).root, "DESKTOP_BACKUP_PATH_INVALID");
   if (create) await mkdir(directory, { recursive: true, mode: 0o700 });
   const info = await lstat(directory);
-  fail(info.isDirectory() && !info.isSymbolicLink() && await realpath(directory) === directory, "DESKTOP_BACKUP_PATH_INVALID");
+  fail(info.isDirectory() && !info.isSymbolicLink(), "DESKTOP_BACKUP_PATH_INVALID");
+  const canonical = await realpath(directory);
   if (process.platform !== "win32") {
     await chmod(directory, 0o700);
     const secured = await lstat(directory);
     fail((secured.mode & 0o077) === 0 && (typeof process.getuid !== "function" || secured.uid === process.getuid()), "DESKTOP_BACKUP_PERMISSIONS_INVALID");
   }
-  return directory;
+  return canonical;
 }
 async function writePrivate(file, bytes) {
   const handle = await open(file, "wx", 0o600);
@@ -147,6 +148,7 @@ function validateManifest(value) {
   const seen = new Set();
   for (const item of value.storage) {
     fail(typeof item.path === "string" && item.path.length <= 1024 && !path.posix.isAbsolute(item.path) &&
+      !item.path.includes("\\\\") && !item.path.includes(":") &&
       !item.path.split("/").some(part => !part || part === "." || part === "..") &&
       item.file === hash(Buffer.from(item.path)) + ".enc" && /^\d+$/.test(item.size) &&
       /^[a-f0-9]{64}$/.test(item.sha256) && /^[a-f0-9]{64}$/.test(item.encryptedSha256) &&
