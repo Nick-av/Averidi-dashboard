@@ -1,0 +1,82 @@
+# Offline desktop licensing — implementation-plan item 31
+
+## Design
+
+Averidi Desktop uses a signed, installation-bound licence document. The desktop runtime verifies it locally with an Ed25519 public key. The corresponding private signing key is kept outside the repository and outside customer installations.
+
+The licence is a compact token with the prefix `AVDL1`. Its signed payload contains:
+
+- Product identifier and schema version.
+- Unique licence ID and stable per-installation UUID.
+- Plan code and the signed dashboard-access entitlement.
+- Issue time, activation start time, licence expiry and optional offline-valid-until time.
+- The existing plan quota claim, when the issuer includes it.
+
+The token is bound to the stable installation UUID stored in the OS-encrypted desktop secrets file. It is not bound to a mutable MAC address, IP address, hostname or hardware serial number. Reinstalling the app while preserving its user-data directory preserves the activation. Moving the licence to a different installation requires an issuer-generated licence for that installation.
+
+## Activation and offline behaviour
+
+1. The customer supplies the signed licence token in the desktop Licence screen.
+2. The local application validates its signature, product, installation ID, issue/start times and entitlement claims.
+3. A valid token is atomically stored in the per-user application-data directory. On POSIX, the file is mode 0600; on Windows it inherits the protected per-user application-data ACL.
+4. The application checks the signed token locally. No network request is needed to launch, authenticate or use an already licensed installation.
+5. If the token has an expiry and an issuer-defined `offlineUntil` later than that expiry, the installation enters `OFFLINE_GRACE` after expiry and remains usable until that signed date. If the issuer does not grant grace, access expires at `expiresAt`.
+6. A perpetual licence uses null `expiresAt` and null `offlineUntil`; it has no recurring online check-in deadline.
+7. Invalid signatures, mismatched installation IDs, not-yet-valid licences and expired licences are rejected. No silent downgrade or fabricated entitlement is applied.
+
+There is no hard-coded device count, arbitrary check-in interval, forced online heartbeat or fixed offline-grace duration. Those commercial terms are represented only by signed issuer claims. The licence does not alter the existing dashboard KPI, workflow, role, subscription or quota implementation.
+
+## Key management
+
+- Generate an Ed25519 key pair in the controlled licence-issuing environment.
+- Keep the private key in an access-controlled secret manager or offline signing workstation. Never commit it, include it in installers, or send it to desktop clients.
+- Configure the matching PEM public key as `AVERIDI_DESKTOP_LICENSE_PUBLIC_KEY` in the desktop runtime environment.
+- Keep a controlled backup and rotation procedure for the private key. A future key rotation should introduce a key ID and a verifier key ring before retiring the current key.
+- CI uses ephemeral test key pairs and never needs a production signing key.
+
+The repository contains the issuer utility but no private signing key. This is intentional: a production private key must be generated and protected by the licence operator, not generated during source-control development.
+
+## Issuing a licence
+
+Create a JSON payload with the exact signed claims. Example (replace the installation UUID and dates with the approved customer entitlement):
+
+```json
+{
+  "version": 1,
+  "licenseId": "e8f7c2e0-17c2-4f70-9b40-1c7d6d59a101",
+  "product": "averidi-dashboard-desktop",
+  "installationId": "d10d7a6e-8baf-4c4e-9c7f-6a4b9a5d0a21",
+  "planCode": "BASIC",
+  "issuedAt": "2026-12-01T00:00:00.000Z",
+  "notBefore": "2026-12-01T00:00:00.000Z",
+  "expiresAt": "2027-01-01T00:00:00.000Z",
+  "offlineUntil": "2027-01-31T00:00:00.000Z",
+  "entitlements": {
+    "dashboardAccess": true,
+    "quotas": {}
+  }
+}
+```
+
+Sign it with the private key on the controlled issuer machine:
+
+```sh
+node desktop/licensing/issue-license.mjs \
+  --payload ./customer-license.json \
+  --private-key /secure/path/averidi-desktop-license-private.pem \
+  --output ./customer-license.lic
+```
+
+The resulting `.lic` file contains no private signing material. Deliver it to the intended customer through the approved customer-support or account-delivery channel.
+
+## Operational integration
+
+The Electron orchestrator passes the stable installation ID, licence file path and public verification key to the local Dashboard server. The server's HTTP boundary checks the licence before granting ordinary application routes. The licence screen and local account/session recovery routes remain reachable so a customer can activate or recover access without losing their local data.
+
+The licence is separate from the local PostgreSQL subscription records. Existing hosted Stripe/PayPal subscriptions remain governed by the existing subscription service. No new payment provider, plan price, seat cap or quota policy is introduced by this item.
+
+## Verification
+
+`desktop/licensing/tests/license.test.mjs` covers valid signatures, tampering, installation binding, future activation, expiration, issuer-specified offline grace, perpetual offline licences, atomic activation and expired/mismatched rejection. CI runs the suite on Windows and macOS architectures.
+
+Production key provisioning, signing-key custody and actual customer licence issuance are release-operations tasks. They must be completed before signed desktop installers are distributed; no production key is stored in this repository.
