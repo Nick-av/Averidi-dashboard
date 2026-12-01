@@ -27,7 +27,7 @@ function keyBytes(value) {
   return value;
 }
 
-async function privateDirectory(directory, create = false) {
+async function privateDirectory(directory, create = false, enforcePermissions = true) {
   fail(typeof directory === "string" && path.isAbsolute(directory) &&
     path.resolve(directory) === directory && directory !== path.parse(directory).root,
   "DESKTOP_BACKUP_PATH_INVALID");
@@ -35,7 +35,7 @@ async function privateDirectory(directory, create = false) {
   const info = await lstat(directory);
   fail(info.isDirectory() && !info.isSymbolicLink(), "DESKTOP_BACKUP_PATH_INVALID");
   const canonical = await realpath(directory);
-  if (process.platform !== "win32") {
+  if (enforcePermissions && process.platform !== "win32") {
     await chmod(directory, 0o700);
     const secured = await lstat(directory);
     fail((secured.mode & 0o077) === 0 &&
@@ -55,11 +55,11 @@ async function writePrivate(file, bytes) {
   }
 }
 
-async function readPrivate(file, limit) {
+async function readPrivate(file, limit, requirePrivate = true) {
   const info = await lstat(file);
   fail(info.isFile() && !info.isSymbolicLink() && info.size <= limit &&
     await realpath(file) === file, "DESKTOP_BACKUP_FILE_INVALID");
-  if (process.platform !== "win32") {
+  if (requirePrivate && process.platform !== "win32") {
     fail((info.mode & 0o077) === 0, "DESKTOP_BACKUP_PERMISSIONS_INVALID");
   }
   const handle = await open(file, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0));
@@ -296,7 +296,7 @@ function validateManifest(value) {
 }
 
 async function readManifest(directory, secret) {
-  const raw = await readPrivate(path.join(directory, "manifest.enc"), MAX_MANIFEST + 64);
+  const raw = await readPrivate(path.join(directory, "manifest.enc"), MAX_MANIFEST + 64, false);
   fail(raw.subarray(0, 5).equals(MAGIC), "DESKTOP_BACKUP_CORRUPT");
   const nonce = raw.subarray(5, 17);
   const tag = raw.subarray(17, 33);
@@ -390,7 +390,7 @@ export async function createDesktopBackup({
 }
 
 async function validateBackup(directory, secret, temporaryDirectory, storageDestination) {
-  const root = await privateDirectory(directory);
+  const root = await privateDirectory(directory, false, false);
   const manifest = await readManifest(root, secret);
   const dumpPath = path.join(temporaryDirectory, "verified-" + randomUUID() + ".dump");
   await decryptFile(
@@ -433,9 +433,10 @@ async function validateBackup(directory, secret, temporaryDirectory, storageDest
   return { root, manifest, dumpPath, storageDirectory };
 }
 
-export async function inspectDesktopBackup({ directory, key }) {
+export async function inspectDesktopBackup({ directory, key, temporaryParent }) {
   const secret = keyBytes(key);
-  const temp = path.join(path.dirname(path.resolve(directory)), ".averidi-inspect-" + randomUUID());
+  const parent = temporaryParent ? path.resolve(temporaryParent) : path.dirname(path.resolve(directory));
+  const temp = path.join(parent, ".averidi-inspect-" + randomUUID());
   const directories = await prepareDesktopDataDirectories(temp);
   try {
     const result = await validateBackup(
