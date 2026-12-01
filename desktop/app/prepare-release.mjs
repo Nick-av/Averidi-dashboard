@@ -1,4 +1,5 @@
-import { cp, lstat, mkdir, readFile, realpath, rm, writeFile } from "node:fs/promises";
+import { cp, lstat, mkdir, readFile, readdir, realpath, rm, writeFile } from "node:fs/promises";
+import { spawnSync } from "node:child_process";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -86,9 +87,32 @@ export async function prepareDesktopReleaseResources({
   }
   const nodeTarget = path.join(output, "node", platform === "win32" ? "node.exe" : "bin/node");
   await cp(resolvedExecutable, nodeTarget);
+  const nodeHome = path.dirname(path.dirname(resolvedExecutable));
   if (platform === "darwin") {
+    const nodeLibraries = path.join(nodeHome, "lib");
+    const libraryInfo = await lstat(nodeLibraries).catch(() => null);
+    if (libraryInfo?.isDirectory() && !libraryInfo.isSymbolicLink()) {
+      await cp(nodeLibraries, path.join(output, "node", "lib"), {
+        recursive: true,
+        dereference: true,
+        filter: sourcePath => !sourcePath.split(path.sep).includes("node_modules")
+      });
+    }
     const { chmod } = await import("node:fs/promises");
     await chmod(nodeTarget, 0o755);
+  } else {
+    for (const entry of await readdir(nodeHome, { withFileTypes: true })) {
+      if (entry.isFile() && entry.name.toLowerCase().endsWith(".dll")) {
+        await cp(path.join(nodeHome, entry.name), path.join(output, "node", entry.name));
+      }
+    }
+  }
+  const nodeVersionCheck = spawnSync(nodeTarget, ["--version"], {
+    encoding: "utf8", windowsHide: true, shell: false, timeout: 10000
+  });
+  if (nodeVersionCheck.error || nodeVersionCheck.status !== 0 ||
+      !/^v22\\./.test(nodeVersionCheck.stdout.trim())) {
+    throw new Error("DESKTOP_PACKAGE_NODE_RUNTIME_NOT_SELF_CONTAINED");
   }
   const manifest = {
     product: "Averidi Dashboard",
