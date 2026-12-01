@@ -163,7 +163,7 @@ jobs:
           executable="$installpath/Contents/MacOS/Averidi Dashboard"
           test -x "$executable"
           architectures="$(lipo -archs "$executable")"
-          echo "$architectures" | tr ' ' '\\n' | grep -Fx "$expected_arch"
+          echo "$architectures" | tr ' ' '\n' | grep -Fx "$expected_arch"
           node scripts/desktop-platform-acceptance.mjs --executable "$executable" --user-data-parent "$HOME" --mode create
 
           next_mount="$RUNNER_TEMP/averidi-new-dmg"
