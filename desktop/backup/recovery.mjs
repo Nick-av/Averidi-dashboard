@@ -6,6 +6,7 @@ import path from "node:path";
 import { Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { verifyPrivateWindowsStorageDirectory } from "../../src/server/windows-storage-acl.mjs";
+import { prepareDesktopDataDirectories } from "../storage/local-data-directory.mjs";
 
 const MAGIC = Buffer.from("AVDB1", "ascii");
 const AAD = Buffer.from("averidi-desktop-backup-v1");
@@ -215,12 +216,15 @@ export async function createDesktopBackup({ destination, storageRoot, databaseUr
     if (!complete) await rm(target, { recursive: true, force: true });
   }
 }
-async function validateBackup(directory, secret, temporaryDirectory) {
+async function validateBackup(directory, secret, temporaryDirectory, storageDestination) {
   const root = await privateDirectory(directory), manifest = await readManifest(root, secret);
   const dumpPath = path.join(temporaryDirectory, "verified-" + randomUUID() + ".dump");
   await decryptFile(path.join(root, manifest.database.file), dumpPath, secret, aad("database"), manifest.database);
-  const storageDirectory = path.join(temporaryDirectory, "storage-validated");
-  await mkdir(storageDirectory, { recursive: false, mode: 0o700 });
+  const storageDirectory = storageDestination ?? path.join(temporaryDirectory, "storage-validated");
+  await mkdir(storageDirectory, { recursive: false, mode: 0o700 }).catch(error => {
+    if (error.code !== "EEXIST") throw error;
+  });
+  fail((await readdir(storageDirectory)).length === 0, "DESKTOP_BACKUP_RESTORE_STAGE_NOT_EMPTY");
   let total = 0n;
   for (const item of manifest.storage) {
     total += BigInt(item.size);
@@ -237,9 +241,9 @@ async function validateBackup(directory, secret, temporaryDirectory) {
 }
 export async function inspectDesktopBackup({ directory, key }) {
   const secret = keyBytes(key), temp = path.join(path.dirname(path.resolve(directory)), ".averidi-inspect-" + randomUUID());
-  await mkdir(temp, { mode: 0o700 });
+  const directories = await prepareDesktopDataDirectories(temp);
   try {
-    const result = await validateBackup(directory, secret, temp);
+    const result = await validateBackup(directory, secret, directories.dataRoot, directories.storageRoot);
     return { createdAt: result.manifest.createdAt, databaseBytes: result.manifest.database.size,
       storageObjects: result.manifest.storage.length, storageBytes: result.manifest.storageBytes, postgresMajor: result.manifest.postgresMajor };
   } finally { await rm(temp, { recursive: true, force: true }); }
@@ -250,7 +254,8 @@ export async function restoreDesktopBackup({ directory, storageRoot, databaseUrl
     "DESKTOP_BACKUP_POSTGRES_TOOL_MISSING");
   const parent = path.dirname(path.resolve(storageRoot));
   const temp = path.join(parent, ".averidi-recovery-" + randomUUID());
-  await mkdir(temp, { mode: 0o700 });
+  const temporaryDirectories = await prepareDesktopDataDirectories(temp);
+  const temporaryRoot = temporaryDirectories.dataRoot;
   let previousStorage, stagedStorage, createdDatabase, oldDatabaseRenamed, newDatabaseRenamed;
   const admin = adminDatabaseUrl(databaseAdminUrl);
   const adminEnv = { ...process.env, PGPASSWORD: decodeURIComponent(admin.password) };
@@ -258,7 +263,7 @@ export async function restoreDesktopBackup({ directory, storageRoot, databaseUrl
   const previousName = (databaseName + "_previous_" + randomUUID().replaceAll("-", "").slice(0, 8)).slice(0, 63);
   const restoreName = "averidi_restore_" + randomUUID().replaceAll("-", "").slice(0, 20);
   try {
-    const result = await validateBackup(directory, secret, temp);
+    const result = await validateBackup(directory, secret, temporaryRoot, temporaryDirectories.storageRoot);
     fail(result.manifest.postgresMajor === "18", "DESKTOP_BACKUP_POSTGRES_VERSION_MISMATCH");
     const active = await privateDirectory(storageRoot);
     fail(!overlaps(result.root, active), "DESKTOP_BACKUP_SOURCE_OVERLAPS_STORAGE");
