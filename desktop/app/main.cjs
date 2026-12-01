@@ -65,6 +65,10 @@ async function initializeDesktopUpdates() {
   if (!app.isPackaged) return;
   const { autoUpdater } = require('electron-updater');
   const { createDesktopUpdateManager, hasSecureUpdateFeed } = await import('./update-manager.mjs');
+  if (process.platform === 'win32') {
+    const { verifyWindowsUpdateSignature } = await import('./windows-update-signature.mjs');
+    autoUpdater.verifyUpdateCodeSignature = verifyWindowsUpdateSignature;
+  }
   autoUpdater.logger = console;
   const checkItem = {
     label: 'Check for Updates…',
