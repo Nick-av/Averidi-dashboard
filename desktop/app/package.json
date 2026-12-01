@@ -47,13 +47,6 @@
     "extraResources": [
       {
         "from": "../runtime",
-        "to": "runtime",
-        "filter": [
-          "**/*"
-        ]
-      },
-      {
-        "from": "../runtime",
         "to": "dashboard/desktop/runtime",
         "filter": [
           "**/*"
@@ -61,25 +54,25 @@
       },
       {
         "from": "../storage",
-        "to": "storage",
+        "to": "dashboard/desktop/storage",
         "filter": [
           "**/*"
         ]
       },
       {
         "from": "../database",
-        "to": "database",
+        "to": "dashboard/desktop/database",
         "filter": [
           "**/*"
         ]
       },
       {
         "from": "../../src/server/windows-storage-acl.mjs",
-        "to": "src/server/windows-storage-acl.mjs"
+        "to": "dashboard/src/server/windows-storage-acl.mjs"
       },
       {
         "from": "../../src/server/windows-storage-acl.d.mts",
-        "to": "src/server/windows-storage-acl.d.mts"
+        "to": "dashboard/src/server/windows-storage-acl.d.mts"
       },
       {
         "from": "node_modules/@embedded-postgres",
