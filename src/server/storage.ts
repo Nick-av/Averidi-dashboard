@@ -3,6 +3,7 @@ import { constants } from "node:fs";
 import { randomUUID } from "node:crypto";
 import path from "node:path";
 import { requireDashboardStorageRoot } from "./data-boundary";
+import { verifyPrivateWindowsStorageDirectory } from "./windows-storage-acl.mjs";
 
 // This application never falls back to the main website's upload directory.
 export function dashboardStorageRoot(): string {
@@ -49,7 +50,9 @@ export async function writeDashboardObject(key: string, bytes: Uint8Array): Prom
   const realRoot = await realpath(root);
   if (realRoot !== root) throw new Error("Dashboard storage root must not be a symlink.");
   const rootStat = await lstat(root);
-  if (!rootStat.isDirectory() || (rootStat.mode & 0o077)) throw new Error("Dashboard storage root must be private (0700).");
+  if (!rootStat.isDirectory() || rootStat.isSymbolicLink()) throw new Error("Dashboard storage root must be a real directory.");
+  if (process.platform === "win32") verifyPrivateWindowsStorageDirectory(root);
+  else if ((rootStat.mode & 0o077) !== 0) throw new Error("Dashboard storage root must be private (0700).");
   let parent = root;
   for (const segment of key.split("/").slice(0,-1)) {
     parent = path.join(parent,segment);
@@ -85,6 +88,9 @@ export async function readDashboardObject(key: string): Promise<Buffer> {
   const configuredRoot = dashboardStorageRoot();
   const root = await realpath(configuredRoot);
   if (root !== configuredRoot) throw new Error("Dashboard storage root must not be a symlink.");
+  const rootStat = await lstat(root);
+  if (!rootStat.isDirectory() || rootStat.isSymbolicLink()) throw new Error("Dashboard storage root must be a real directory.");
+  if (process.platform === "win32") verifyPrivateWindowsStorageDirectory(root);
   const parent = await realpath(path.dirname(target));
   if (parent !== path.dirname(target) || (parent !== root && !parent.startsWith(root + path.sep))) {
     throw new Error("Dashboard storage parent escapes its root.");
@@ -112,6 +118,9 @@ export async function deleteDashboardUncommittedUpload(key:string):Promise<void>
  }
  if(process.env.DASHBOARD_STORAGE_BACKEND&&process.env.DASHBOARD_STORAGE_BACKEND!=="local")throw new Error("Invalid Dashboard storage backend.");
  const target=dashboardStoragePath(key),root=await realpath(dashboardStorageRoot());
+ const rootStat=await lstat(root);
+ if(!rootStat.isDirectory()||rootStat.isSymbolicLink())throw new Error("Dashboard storage root must be a real directory.");
+ if(process.platform==="win32")verifyPrivateWindowsStorageDirectory(root);
  const parent=await realpath(path.dirname(target));
  if(parent!==path.dirname(target)||!parent.startsWith(root+path.sep))throw new Error("Invalid Dashboard storage parent.");
  const stat=await lstat(target);
