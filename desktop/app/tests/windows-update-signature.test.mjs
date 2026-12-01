@@ -40,3 +40,13 @@ test("fails closed when the verifier does not return its explicit success marker
   });
   assert.match(result, /could not verify/);
 });
+
+test("Windows CI executes the native Authenticode verifier and rejects a different publisher", async () => {
+  if (process.platform !== "win32") return;
+  const result = await verifyWindowsUpdateSignature(
+    ["CN=Not the Averidi Dashboard publisher"],
+    process.execPath
+  );
+  assert.equal(typeof result, "string");
+  assert.match(result, /could not verify|does not match/i);
+});
