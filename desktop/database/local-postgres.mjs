@@ -368,36 +368,7 @@ export async function startLocalPostgres({
       ownsCluster = true;
     }
 
-    const listenAddresses = await runPsql(binaries, port, databasePassword, "postgres",
-      "SHOW listen_addresses");
-    if (listenAddresses.stdout.trim() !== LOOPBACK) {
-      throw new Error("DESKTOP_DATABASE_LISTENER_NOT_LOOPBACK");
-    }
-
-    const roleExists = await runPsql(binaries, port, databasePassword, "postgres",
-      "SELECT 1 FROM pg_roles WHERE rolname = '" + APPLICATION_USER + "'");
-    if (roleExists.stdout.trim() !== "1") {
-      await runPsql(binaries, port, databasePassword, "postgres",
-        "CREATE ROLE " + APPLICATION_USER + " LOGIN PASSWORD '" + databasePassword +
-        "' NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION");
-    }
-    const databaseExists = await runPsql(binaries, port, databasePassword, "postgres",
-      "SELECT 1 FROM pg_database WHERE datname = '" + DATABASE_NAME + "'");
-    if (databaseExists.stdout.trim() !== "1") {
-      await runPsql(binaries, port, databasePassword, "postgres",
-        "CREATE DATABASE " + DATABASE_NAME + " OWNER " + APPLICATION_USER);
-    }
-    const appIdentity = await runLocalDatabaseCommand(binaries.psql, [
-      "-X", "-A", "-t", "-v", "ON_ERROR_STOP=1",
-      "-h", LOOPBACK, "-p", String(port), "-U", APPLICATION_USER, "-d", DATABASE_NAME,
-      "-c", "SELECT current_user || '|' || current_database()"
-    ], {
-      env: { PGPASSWORD: databasePassword, PGCONNECT_TIMEOUT: "5", PGSSLMODE: "disable" },
-      timeoutMs: 15_000
-    });
-    if (appIdentity.stdout.trim() !== APPLICATION_USER + "|" + DATABASE_NAME) {
-      throw new Error("DESKTOP_DATABASE_APPLICATION_ROLE_VERIFICATION_FAILED");
-    }
+    await ensureLocalDatabase({ applicationRoot, port, password: databasePassword });
 
     return Object.freeze({
       port,
