@@ -68,7 +68,7 @@ test("restores database and storage together and retains the previous local stor
     }
   };
   const result = await restoreDesktopBackup({
-    directory: destination, storageRoot: values.storageRoot, databaseUrl: appUrl,
+    directory: destination, storageRoot: values.storageRoot, temporaryRoot: values.directories.dataRoot, databaseUrl: appUrl,
     databaseAdminUrl: adminUrl, pgRestore: "/postgres/pg_restore", psql: "/postgres/psql",
     key: values.key, runCommand
   });
