@@ -68,7 +68,7 @@ jobs:
       DASHBOARD_DATA_CONNECTORS_ENABLED: "false"
       DASHBOARD_ADMIN_BRIDGE_ENABLED: "false"
       NEXT_TELEMETRY_DISABLED: "1"
-      AVERIDI_DESKTOP_VERSION: 0.1.0-ci.${{ github.run_number }}
+      AVERIDI_DESKTOP_VERSION: 0.1.${{ github.run_number }}
       CSC_IDENTITY_AUTO_DISCOVERY: "false"
     steps:
       - uses: actions/checkout@v4
