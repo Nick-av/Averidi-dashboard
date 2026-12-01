@@ -109,7 +109,7 @@ test("rejects a non-local database URL and a non-empty backup destination", asyn
   await mkdir(destination);
   await writeFile(path.join(destination, "keep.txt"), "keep");
   await assert.rejects(() => createDesktopBackup({
-    destination, storageRoot: values.storageRoot, databaseUrl: appUrl,
+    destination, storageRoot: values.storageRoot, temporaryRoot: values.directories.dataRoot, databaseUrl: appUrl,
     pgDump: "/postgres/pg_dump", key: values.key
   }), /DESKTOP_BACKUP_DESTINATION_NOT_EMPTY/);
   assert.equal(await readFile(path.join(destination, "keep.txt"), "utf8"), "keep");
