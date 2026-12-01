@@ -10,6 +10,7 @@ export default function DesktopLocalSetup() {
   const [setupRequired, setSetupRequired] = useState<boolean | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
+  const [recoveryCode, setRecoveryCode] = useState("");
 
   useEffect(() => {
     let active = true;
@@ -35,10 +36,10 @@ export default function DesktopLocalSetup() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ name, email, password })
       });
-      const result = await response.json() as { error?: string; redirect?: string };
-      if (response.ok && result.redirect === "/dashboard/app/workspaces") {
+      const result = await response.json() as { error?: string; redirect?: string; recoveryCode?: string };
+      if (response.ok && result.redirect === "/dashboard/app/workspaces" && result.recoveryCode) {
         setPassword("");
-        window.location.assign(result.redirect);
+        setRecoveryCode(result.recoveryCode);
         return;
       }
       const messages: Record<string, string> = {
@@ -55,6 +56,8 @@ export default function DesktopLocalSetup() {
       setBusy(false);
     }
   }
+
+  if (recoveryCode) return <main className="av-auth"><section className="av-card"><h1>Save your recovery code</h1><p>Keep this code somewhere secure. It is shown only once and lets you reset your local password if you lose it.</p><pre style={{ overflowWrap: "anywhere", userSelect: "all" }}>{recoveryCode}</pre><button type="button" onClick={() => void navigator.clipboard.writeText(recoveryCode)}>Copy recovery code</button><button type="button" onClick={() => window.location.assign("/dashboard/app/workspaces")}>Continue to Averidi Dashboard</button></section></main>;
 
   return <main className="av-auth">
     <section className="av-card">
