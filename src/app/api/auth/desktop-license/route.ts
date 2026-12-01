@@ -13,7 +13,7 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: "NOT_FOUND" }, { status: 404, headers });
   }
   const licence = desktopLicenseStatus();
-  let trial = null;
+  let trial: Awaited<ReturnType<typeof dashboardTrialForActor>> = null;
   if (licence.status === "NOT_ACTIVATED") {
     const actor = await getAuthenticatedDashboardActor(request);
     if (actor) trial = await dashboardTrialForActor(actor);
