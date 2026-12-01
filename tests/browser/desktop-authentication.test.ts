@@ -1,0 +1,200 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { randomUUID, randomBytes, X509Certificate, createHash } from "node:crypto";
+import { readFile } from "node:fs/promises";
+import { spawn } from "node:child_process";
+import http from "node:http";
+import https from "node:https";
+import { chromium, type Browser, type BrowserContext } from "playwright";
+import { dashboardDb as db } from "../../src/server/db";
+import { DASHBOARD_SESSION_COOKIE } from "../../src/server/session-cookie";
+
+const database = new URL(process.env.DASHBOARD_DATABASE_URL ?? "");
+if (!["localhost", "127.0.0.1"].includes(database.hostname) ||
+    decodeURIComponent(database.pathname) !== "/dashboard_test") {
+  throw Error("Desktop authentication acceptance requires disposable loopback dashboard_test.");
+}
+function listen(server: http.Server | https.Server) {
+  return new Promise<number>((resolve, reject) => {
+    server.once("error", reject);
+    server.listen(0, "127.0.0.1", () => resolve((server.address() as { port: number }).port));
+  });
+}
+async function freePort() {
+  const server = http.createServer();
+  const port = await listen(server);
+  await new Promise<void>(resolve => server.close(() => resolve()));
+  return port;
+}
+async function ready(port: number) {
+  for (let i = 0; i < 150; i++) {
+    try { if ((await fetch("http://127.0.0.1:" + port + "/dashboard/app/api/health")).ok) return; }
+    catch {}
+    await new Promise(resolve => setTimeout(resolve, 200));
+  }
+  throw Error("Desktop authentication fixture application did not start.");
+}
+
+test("desktop first-run account setup, local sign-in, session security and workspace isolation", { timeout: 120000 }, async () => {
+  const id = randomUUID();
+  const email = "desktop-" + id + "@example.test";
+  const password = "Local-desktop-test-password-123";
+  const secret = randomBytes(48).toString("hex");
+  const contexts: BrowserContext[] = [];
+  const children: ReturnType<typeof spawn>[] = [];
+  let browser: Browser | undefined;
+  let proxy: https.Server | undefined;
+  let app: ReturnType<typeof spawn> | undefined;
+  let userId: string | undefined;
+  const cert = await readFile(process.env.DASHBOARD_TEST_TLS_CERT!);
+  const key = await readFile(process.env.DASHBOARD_TEST_TLS_KEY!);
+  const appPort = await freePort();
+
+  try {
+    assert.equal(await db.dashboardUser.count(), 0, "desktop bootstrap test requires an empty disposable user database");
+    proxy = https.createServer({ cert, key }, (request, response) => {
+      const upstream = http.request({
+        hostname: "127.0.0.1", port: appPort, path: request.url,
+        method: request.method, headers: request.headers
+      }, reply => {
+        response.writeHead(reply.statusCode ?? 502, reply.headers);
+        reply.pipe(response);
+      });
+      upstream.on("error", () => { response.writeHead(502); response.end(); });
+      request.pipe(upstream);
+    });
+    const tlsPort = await listen(proxy);
+    const origin = "https://localhost:" + tlsPort;
+    const base = origin + "/dashboard/app";
+    const env: NodeJS.ProcessEnv = {
+      ...process.env,
+      CHECKPOINT_DISABLE: "1",
+      NEXT_TELEMETRY_DISABLED: "1",
+      DASHBOARD_PUBLIC_ORIGIN: origin,
+      DASHBOARD_SESSION_SECRET: secret,
+      DASHBOARD_SESSION_VERSION: "desktop-auth-test",
+      DASHBOARD_DESKTOP_MODE: "true",
+      DASHBOARD_WORKER_ENABLED: "false",
+      DASHBOARD_EXTERNAL_INTEGRATIONS_ENABLED: "false",
+      DASHBOARD_RELEASE_MODE: "GENERAL",
+      DASHBOARD_BETA_WORKSPACE_IDS: ""
+    };
+    delete env.DASHBOARD_MIGRATION_DATABASE_URL;
+    app = spawn(process.execPath, ["node_modules/next/dist/bin/next", "start", "--hostname", "127.0.0.1", "--port", String(appPort)], {
+      env, stdio: ["ignore", "pipe", "pipe"]
+    });
+    children.push(app);
+    app.stdout?.resume();
+    app.stderr?.resume();
+    await ready(appPort);
+
+    const spki = createHash("sha256")
+      .update(new X509Certificate(cert).publicKey.export({ type: "spki", format: "der" }))
+      .digest("base64");
+    browser = await chromium.launch({
+      headless: true,
+      ...(process.env.DASHBOARD_BROWSER_EXECUTABLE ? { executablePath: process.env.DASHBOARD_BROWSER_EXECUTABLE } : {}),
+      args: ["--no-sandbox", "--disable-dev-shm-usage", "--ignore-certificate-errors-spki-list=" + spki]
+    });
+    const context = await browser.newContext({ ignoreHTTPSErrors: false });
+    contexts.push(context);
+    const page = await context.newPage();
+    page.setDefaultTimeout(20000);
+
+    await page.goto(base + "/login");
+    await page.getByRole("heading", { name: "Sign in to Averidi Dashboard" }).waitFor();
+    await page.getByRole("link", { name: "Set up this computer for offline use" }).waitFor();
+    const before = await context.request.get(base + "/api/auth/desktop-setup");
+    assert.equal(before.status(), 200);
+    assert.deepEqual(await before.json(), { setupRequired: true });
+
+    await page.getByRole("link", { name: "Set up this computer for offline use" }).click();
+    await page.getByRole("heading", { name: "Set up Averidi Dashboard on this computer" }).waitFor();
+    await page.getByLabel("Your name").fill("Desktop Local Owner");
+    await page.getByLabel("Email address (local sign-in ID)").fill(email);
+    await page.getByLabel("Password (12–128 characters)").fill(password);
+    await page.getByRole("button", { name: "Create local account" }).click();
+    await page.waitForURL(base + "/workspaces");
+
+    const user = await db.dashboardUser.findUnique({
+      where: { email },
+      select: { id: true, externalSubject: true, displayName: true, passwordHash: true, emailVerifiedAt: true }
+    });
+    assert.ok(user);
+    userId = user.id;
+    assert.equal(user.externalSubject, "dashboard-local|" + user.id);
+    assert.equal(user.displayName, "Desktop Local Owner");
+    assert.match(user.passwordHash ?? "", /^scrypt\$131072\$8\$1\$/);
+    assert.notEqual(user.passwordHash, password);
+    assert.ok(user.emailVerifiedAt, "local first-run account must not depend on email delivery");
+    assert.equal((await context.request.get(base + "/api/auth/me")).status(), 200);
+
+    const cookie = (await context.cookies()).find(item => item.name === DASHBOARD_SESSION_COOKIE);
+    assert.ok(cookie);
+    assert.ok(cookie.httpOnly && cookie.secure);
+    assert.equal(cookie.path, "/dashboard/app");
+    assert.equal(cookie.sameSite, "Lax");
+    assert.equal(cookie.domain, "localhost");
+
+    const workspaces = await context.request.get(base + "/api/workspaces");
+    assert.equal(workspaces.status(), 200, "local account must use the existing authenticated workspace boundary");
+    assert.deepEqual((await workspaces.json()).workspaces, []);
+
+    const after = await context.request.get(base + "/api/auth/desktop-setup");
+    assert.deepEqual(await after.json(), { setupRequired: false });
+    await page.goto(base + "/login");
+    await page.getByRole("heading", { name: "Sign in to Averidi Dashboard" }).waitFor();
+    await page.getByRole("link", { name: "Set up this computer for offline use" }).waitFor({ state: "detached" });
+
+    const secondSetup = await context.request.post(base + "/api/auth/desktop-setup", {
+      headers: { origin },
+      data: { name: "Second User", email: "second-" + id + "@example.test", password }
+    });
+    assert.equal(secondSetup.status(), 409, "only the first local account may be bootstrapped");
+    assert.equal(await db.dashboardUser.count(), 1);
+
+    const isolated = await browser.newContext({ ignoreHTTPSErrors: false });
+    contexts.push(isolated);
+    assert.equal((await isolated.request.get(base + "/api/auth/me")).status(), 401);
+    assert.equal((await isolated.request.get(base + "/api/auth/me", {
+      headers: { authorization: "Bearer forged" }
+    })).status(), 401, "bearer tokens must never authenticate local desktop users");
+    assert.equal((await context.request.post(base + "/api/auth/desktop-setup", {
+      headers: { origin: "https://untrusted.example" },
+      data: { name: "Attacker", email: "attacker-" + id + "@example.test", password }
+    })).status(), 403, "desktop account setup must enforce the existing same-origin boundary");
+
+    assert.equal((await context.request.post(base + "/api/auth/logout", { headers: { origin } })).status(), 200);
+    assert.equal((await context.request.get(base + "/api/auth/me")).status(), 401);
+    await page.goto(base + "/login");
+    await page.getByLabel("Email", { exact: true }).fill(email);
+    await page.getByLabel("Password", { exact: true }).fill(password);
+    await page.getByRole("button", { name: "Sign in", exact: true }).click();
+    await page.waitForURL(base + "/workspaces");
+    assert.equal((await context.request.get(base + "/api/auth/me")).status(), 200);
+    await page.reload();
+    await page.waitForURL(base + "/workspaces");
+    assert.equal((await context.request.get(base + "/api/auth/me")).status(), 200, "local session must persist across app reloads");
+    assert.equal((await context.request.post(base + "/api/auth/logout-all", { headers: { origin } })).status(), 200);
+    assert.equal((await context.request.get(base + "/api/auth/me")).status(), 401);
+
+    console.log("PASS: offline first-account bootstrap, local password hashing, one-time setup, local session cookies, same-origin protection, workspace API boundary, bearer rejection, reload persistence and logout-all.");
+  } finally {
+    if (browser) await browser.close();
+    for (const child of children.reverse()) if (child.exitCode === null) {
+      child.kill("SIGTERM");
+      await Promise.race([
+        new Promise(resolve => child.once("exit", resolve)),
+        new Promise(resolve => setTimeout(resolve, 3000))
+      ]);
+      if (child.exitCode === null) child.kill("SIGKILL");
+    }
+    const activeProxy = proxy;
+    if (activeProxy) {
+      activeProxy.closeAllConnections();
+      await new Promise<void>(resolve => activeProxy.close(() => resolve()));
+    }
+    if (userId) await db.dashboardUser.deleteMany({ where: { id: userId } });
+    await db.$disconnect();
+  }
+});
