@@ -183,6 +183,7 @@ test("desktop first-run account setup, local sign-in, session security and works
     await page.goto(base + "/workspaces/" + workspaceId + "/members");
     await page.getByRole("heading", { name: "Workspace members and invitations" }).waitFor();
     await page.getByLabel("Email address").fill(invitedEmail);
+    await page.getByLabel("Role").selectOption("EDITOR");
     await page.getByRole("button", { name: "Send invitation" }).click();
     await page.getByText("Local invitation created.", { exact: false }).waitFor();
     const invitationHref = await page.getByRole("link").filter({ hasText: "/desktop-register?" }).getAttribute("href");
