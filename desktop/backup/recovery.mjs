@@ -12,8 +12,7 @@ const MAGIC = Buffer.from("AVDB1", "ascii");
 const AAD = Buffer.from("averidi-desktop-backup-v1");
 const DATABASE_NAME = "averidi_dashboard_local";
 const APPLICATION_USER = "averidi_dashboard";
-const MAX_MANIFEST = 32 * 1024 * 1024;
-const MAX_OBJECTS = 200000;
+const MAX_MANIFEST = 256 * 1024 * 1024;
 const fail = (ok, code) => { if (!ok) throw new Error(code); };
 const hash = bytes => createHash("sha256").update(bytes).digest("hex");
 const aad = value => Buffer.concat([AAD, Buffer.from(value)]);
@@ -152,7 +151,7 @@ function validateManifest(value) {
     value.postgresMajor === "18" && value.database?.file === "database.dump.enc" &&
     /^\d+$/.test(value.database.size) && /^[a-f0-9]{64}$/.test(value.database.sha256) &&
     /^[a-f0-9]{64}$/.test(value.database.encryptedSha256) && Array.isArray(value.storage) &&
-    value.storage.length <= MAX_OBJECTS, "DESKTOP_BACKUP_MANIFEST_INVALID");
+    Number.isSafeInteger(value.storage.length), "DESKTOP_BACKUP_MANIFEST_INVALID");
   const seen = new Set();
   for (const item of value.storage) {
     fail(typeof item.path === "string" && item.path.length <= 1024 && !path.posix.isAbsolute(item.path) &&
@@ -237,7 +236,6 @@ async function validateBackup(directory, secret, temporaryDirectory, storageDest
   let total = 0n;
   for (const item of manifest.storage) {
     total += BigInt(item.size);
-    fail(total <= 50n * 1024n * 1024n * 1024n, "DESKTOP_BACKUP_STORAGE_LIMIT");
     const target = path.join(storageDirectory, ...item.path.split("/"));
     fail(target.startsWith(storageDirectory + path.sep), "DESKTOP_BACKUP_STORAGE_PATH_INVALID");
     await mkdir(path.dirname(target), { recursive: true, mode: 0o700 });
