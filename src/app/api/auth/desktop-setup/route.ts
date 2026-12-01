@@ -17,7 +17,7 @@ export async function GET() {
   if (!desktopModeEnabled()) return NextResponse.json({ error: "NOT_FOUND" }, { status: 404, headers });
   try {
     const count = await dashboardDb.dashboardUser.count();
-    return NextResponse.json({ setupRequired: count === 0 }, { headers });
+    return NextResponse.json({ desktopMode: true, setupRequired: count === 0 }, { headers });
   } catch {
     return NextResponse.json({ error: "LOCAL_AUTH_UNAVAILABLE" }, { status: 503, headers });
   }
