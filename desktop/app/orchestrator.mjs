@@ -169,9 +169,10 @@ export async function startDesktopApplication({
     };
     await startServices();
     let maintenance = false;
+    let unrecoverable = false;
     let maintenanceCompletion = Promise.resolve();
     const duringMaintenance = operation => {
-      if (stopped || maintenance) return Promise.reject(new Error("DESKTOP_BACKUP_OPERATION_UNAVAILABLE"));
+      if (stopped || unrecoverable || maintenance) return Promise.reject(new Error("DESKTOP_BACKUP_OPERATION_UNAVAILABLE"));
       maintenance = true;
       const task = (async () => {
         let operationError;
@@ -182,9 +183,10 @@ export async function startDesktopApplication({
           return await operation();
         } catch (error) {
           operationError = error;
+          if (error?.code === "DESKTOP_BACKUP_ROLLBACK_FAILED") unrecoverable = true;
           throw error;
         } finally {
-          if (servicesStopped) {
+          if (servicesStopped && !unrecoverable) {
             try { await startServices(); }
             catch (restartError) {
               stopped = true;
