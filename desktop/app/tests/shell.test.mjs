@@ -1,9 +1,14 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import path from "node:path";
+import { tmpdir } from "node:os";
 import { createDesktopProtocolHandler } from "../protocol-proxy.mjs";
 import { startDesktopApplication } from "../orchestrator.mjs";
 
 const databaseUrl = "postgresql://desktop_user:local-password@127.0.0.1:5432/averidi_dashboard_local";
+const userDataPath = path.join(tmpdir(), "averidi-desktop-user-data");
+const applicationRoot = path.join(tmpdir(), "averidi-dashboard-runtime");
+const nodeExecutable = path.join(tmpdir(), process.platform === "win32" ? "node.exe" : "node");
 
 test("desktop protocol only forwards the fixed application host to loopback", async () => {
   let captured;
@@ -61,13 +66,13 @@ test("desktop protocol refuses redirects to external hosts", async () => {
 
 test("desktop startup requires loopback PostgreSQL, local credentials and explicit release policy", async () => {
   const common = {
-    userDataPath: "/tmp/averidi-user",
-    applicationRoot: "/tmp/averidi-app",
-    nodeExecutable: "/tmp/node",
+    userDataPath,
+    applicationRoot,
+    nodeExecutable,
     databaseUrl,
     sessionSecret: "x".repeat(48),
     releaseMode: "GENERAL",
-    prepareDataDirectories: async () => ({ storageRoot: "/tmp/averidi-user/data/storage" }),
+    prepareDataDirectories: async () => ({ storageRoot: path.join(userDataPath, "data", "storage") }),
     allocatePort: (() => { let n = 39000; return async () => ++n; })(),
     startWorker: async () => ({ stop: async () => {} }),
     startServer: async () => ({ stop: async () => {} })
