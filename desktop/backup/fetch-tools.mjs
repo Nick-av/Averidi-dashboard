@@ -6,7 +6,7 @@ import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
 const VERSION = "18.7.0";
-const root = fileURLToPath(new URL("../../", import.meta.url));
+const root = fileURLToPath(new URL("./", import.meta.url));
 const assets = {
   "darwin-arm64": {
     target: "aarch64-apple-darwin",
@@ -46,7 +46,7 @@ async function findBin(directory) {
 }
 function versionOf(executable) {
   const result = spawnSync(executable, ["--version"], { encoding: "utf8", windowsHide: true, shell: false, timeout: 10000 });
-  if (result.error || result.status !== 0 || !new RegExp("\\b" + VERSION.replaceAll(".", "\\\\.") + "\\b").test(result.stdout)) {
+  if (result.error || result.status !== 0 || !new RegExp("\\b" + VERSION.replaceAll(".", "\\.") + "\\b").test(result.stdout)) {
     throw new Error("DESKTOP_BACKUP_TOOL_VERSION_INVALID");
   }
 }
