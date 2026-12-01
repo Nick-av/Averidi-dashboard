@@ -6,6 +6,7 @@ on:
     paths:
       - "desktop/storage/**"
       - "src/server/storage.ts"
+      - "src/server/windows-storage-acl.*"
       - "src/server/data-boundary.ts"
       - ".github/workflows/desktop-local-storage-poc.yml"
   pull_request:
