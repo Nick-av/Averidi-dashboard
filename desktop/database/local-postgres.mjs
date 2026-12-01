@@ -176,7 +176,7 @@ function createDashboardPrismaClient(applicationRoot, url) {
 }
 
 function adminConnectionUrl(port, adminPassword) {
-  const url = new URL("postgresql://");
+  const url = new URL("postgresql://127.0.0.1");
   url.username = ADMIN_USER;
   url.password = adminPassword;
   url.hostname = LOOPBACK;
@@ -223,7 +223,7 @@ async function ensureLocalDatabase({ applicationRoot, port, adminPassword, appli
   }
 }
 function connectionUrl(port, password) {
-  const url = new URL("postgresql://");
+  const url = new URL("postgresql://127.0.0.1");
   url.username = APPLICATION_USER;
   url.password = password;
   url.hostname = LOOPBACK;
