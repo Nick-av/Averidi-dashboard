@@ -2,9 +2,9 @@ import assert from 'node:assert/strict';
 import type {Browser,Page} from 'playwright';
 import type {PrismaClient} from '@prisma/client';
 import {DEMO_CSV} from '../../src/features/demo/sample';
-export async function verifyPublicDemo(browser:Browser,origin:string,db:PrismaClient,check:(page:Page,phase:string)=>Promise<void>){
+export async function verifyPublicDemo(browser:Browser,origin:string,db:PrismaClient,check:(page:Page,phase:string)=>Promise<void>,ignoreHTTPSErrors=false){
  const counts=async()=>Promise.all([db.dashboardWorkspace.count(),db.dashboardDataset.count(),db.dashboardUser.count(),db.dashboardJob.count()]);
- const before=await counts(),context=await browser.newContext({ignoreHTTPSErrors:false,viewport:{width:1280,height:900}}),page=await context.newPage(),apiRequests:string[]=[],errors:string[]=[];
+ const before=await counts(),context=await browser.newContext({ignoreHTTPSErrors,viewport:{width:1280,height:900}},page=await context.newPage(),apiRequests:string[]=[],errors:string[]=[];
  page.on('request',request=>{if(new URL(request.url()).pathname.includes('/api/'))apiRequests.push(request.url());});page.on('pageerror',error=>errors.push(error.message));
  try{
   await page.goto(origin+'/dashboard/app/demo');await page.getByRole('heading',{name:'Explore before uploading a file',exact:true}).waitFor();await page.getByRole('article',{name:'Revenue',exact:true}).getByText('$900.00',{exact:true}).waitFor();await page.getByText('This read-only demo uses eight fictional orders.',{exact:false}).waitFor();assert.equal((await context.cookies()).length,0);await check(page,'public-demo-desktop');
