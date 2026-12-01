@@ -33,9 +33,7 @@ test("desktop acceptance process has no internet egress but retains loopback net
     await connect("127.0.0.1", address.port);
     await assert.rejects(
       connect("1.1.1.1", 443),
-      error => error instanceof Error && error.message !== "OFFLINE_NETWORK_PROBE_TIMEOUT"
-        ? true
-        : error instanceof Error && error.message === "OFFLINE_NETWORK_PROBE_TIMEOUT"
+      error => error instanceof Error
     );
   } finally {
     await new Promise(resolve => server.close(resolve));
