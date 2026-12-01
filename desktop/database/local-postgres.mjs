@@ -302,7 +302,7 @@ export async function startLocalPostgres({
 
     if (!markerExists) {
       const marker = await open(initializationMarker, "wx", 0o600);
-      try { await marker.writeFile(POSTGRES_MAJOR + "\\n", "utf8"); await marker.sync(); }
+      try { await marker.writeFile(POSTGRES_MAJOR, "utf8"); await marker.sync(); }
       finally { await marker.close(); }
     }
 
