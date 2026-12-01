@@ -1,4 +1,4 @@
-# Averidi Dashboard desktop application shell — Item 29
+# Averidi Dashboard desktop application shell and local authentication — Items 29–30
 
 ## What this implements
 
@@ -37,7 +37,20 @@ desktop/app/local-secrets.mjs stores a versioned encrypted credential file under
 
 If the credential file is missing while an existing database cluster is present, startup refuses to generate replacement credentials. A corrupted or undecryptable file also stops startup rather than resetting the database.
 
-The local session authentication workflow itself remains Item 30. This item provisions the signing secret required by the existing session service; it does not claim to complete account management or licensing.
+## Local authentication — Item 30
+
+The desktop runtime sets DASHBOARD_DESKTOP_MODE=true only for the local Dashboard server and worker. This exposes a desktop-only, one-time first-account setup page and API; the hosted application does not expose the setup route.
+
+- The first local user creates a name, email sign-in ID and password without an email provider or external identity service. The email is an identifier only; no verification message is sent.
+- A PostgreSQL transaction-scoped advisory lock serializes first-run setup. The account is created only when the local DashboardUser table is empty; later setup attempts are rejected.
+- The local account uses the existing scrypt password hashing and the existing Dashboard browser-session service. The first session is issued immediately and stored/revoked in the local database.
+- The session is signed with the random secret stored in the encrypted safeStorage credential file. The browser receives only the existing Secure, HttpOnly, SameSite=Lax cookie scoped to /dashboard/app.
+- Subsequent sign-in, session renewal, expiry, logout and logout-all use the existing authentication endpoints. No bearer-token or renderer-supplied identity fallback is introduced.
+- The account is separate from an Averidi website account. Its identity, password hash, sessions and workspace memberships live in this computer's local database.
+- Workspace membership and OWNER / ADMINISTRATOR / EDITOR / VIEWER authorization continue to use the existing server-side workspace-access checks. An unauthenticated or different local browser context cannot access the user's workspace APIs.
+- First-run setup is available only when DASHBOARD_DESKTOP_MODE=true and is protected by the existing same-origin boundary, rate limiting, and a database-level one-time initialization lock. Hosted registration and sign-in behaviour is unchanged.
+
+This bootstrap establishes the first local account. It does not implement offline email delivery, remote account synchronization, licensing, or desktop backup/recovery; those remain separate plan items.
 
 ## Runtime configuration
 
@@ -65,9 +78,9 @@ The first three infrastructure modules and PostgreSQL binary resource mappings a
 
 ## Tests and acceptance boundary
 
-- desktop/app/tests/shell.test.mjs covers protocol security, local-only database enforcement, startup order, migration gating and reverse shutdown.
-- desktop/app/tests/local-secrets.test.mjs covers encrypted credential persistence, missing-key recovery protection and failure when OS encryption is unavailable.
+- desktop/app/tests/shell.test.mjs covers protocol security, local-only database enforcement, desktop-mode environment, startup order, migration gating and reverse shutdown.
+- desktop/app/tests/local-secrets.test.mjs covers encrypted credential persistence, missing-key recovery protection and failure when OS encryption is unavailable.\n- tests/browser/desktop-authentication.test.ts covers first-run local account creation, one-time setup, password hashing, session cookies, workspace API access, bearer rejection, same-origin protection, sign-in and logout.
 - desktop/poc/local-database/verify.mjs applies the complete existing migration history to a disposable PostgreSQL 18.7 cluster, checks the existing Prisma/schema/SQL features, then verifies graceful shutdown, port release and persistent restart.
 - .github/workflows/local-postgres-poc.yml tests Windows x64, macOS Intel and macOS Apple silicon. .github/workflows/desktop-app-shell.yml tests the shell and secret lifecycle on the same platforms.
 
-The shell and service orchestration are not yet a finished customer installer. A real packaged launch still depends on the complete Dashboard/Node runtime bundle, and the full local account workflow, licensing, backups, installer/signing and offline acceptance remain later plan items. No production server, staging environment, hosted database, customer data or production credentials are used.
+The shell and service orchestration are not yet a finished customer installer. A real packaged launch still depends on the complete Dashboard/Node runtime bundle, and licensing, backups, installer/signing and full offline acceptance remain later plan items. No production server, staging environment, hosted database, customer data or production credentials are used.
