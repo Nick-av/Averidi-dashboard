@@ -113,6 +113,17 @@ test("respects a user's decision to postpone an update download", async () => {
   f.manager.stop();
 });
 
+test("reports download failure after the user approves an update", async () => {
+  const f = fixture({ dialogResponses: [0, 0] });
+  f.updater.downloadUpdate = async () => { throw new Error("checksum mismatch"); };
+  f.manager.start();
+  f.updater.emit("update-available", { version: "1.3.0" });
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(f.manager.getState().status, "error");
+  assert.equal(f.dialogs[1].title, "Update download failed");
+  f.manager.stop();
+});
+
 test("keeps the current installation unchanged when update verification or download fails", async () => {
   const f = fixture();
   f.updater.checkForUpdates = async () => { throw new Error("signature verification failed"); };
