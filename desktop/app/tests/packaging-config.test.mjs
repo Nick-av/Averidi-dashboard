@@ -30,8 +30,8 @@ function runConfig(overrides = {}) {
 
 test("desktop installer config defines versioned Windows and macOS installer targets", () => {
   assert.equal(config.extraMetadata.version, process.env.AVERIDI_DESKTOP_VERSION || "0.1.0");
-  assert.equal(config.win.target[0].target, "nsis");
-  assert.deepEqual(config.mac.target.map(target => target.target), ["dmg", "zip"]);
+  assert.deepEqual(config.win.target, ["nsis"]);
+  assert.deepEqual(config.mac.target, ["dmg", "zip"]);
   assert.equal(config.nsis.oneClick, false);
   assert.equal(config.nsis.perMachine, false);
   assert.equal(config.nsis.allowToChangeInstallationDirectory, true);
