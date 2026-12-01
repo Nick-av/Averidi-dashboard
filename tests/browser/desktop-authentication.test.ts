@@ -49,6 +49,8 @@ test("desktop first-run account setup, local sign-in, session security and works
   let app: ReturnType<typeof spawn> | undefined;
   let userId: string | undefined;
   let outsiderId: string | undefined;
+  let invitedUserId: string | undefined;
+  let recoveryCode = "";
   let workspaceId: string | undefined;
   const cert = await readFile(process.env.DASHBOARD_TEST_TLS_CERT!);
   const key = await readFile(process.env.DASHBOARD_TEST_TLS_KEY!);
@@ -124,6 +126,10 @@ test("desktop first-run account setup, local sign-in, session security and works
     await page.getByLabel("Email address (local sign-in ID)").fill(email);
     await page.getByLabel("Password (12–128 characters)").fill(password);
     await page.getByRole("button", { name: "Create local account" }).click();
+    await page.getByRole("heading", { name: "Save your recovery code" }).waitFor();
+    recoveryCode = (await page.locator("pre").innerText()).trim();
+    assert.match(recoveryCode, /^[a-f0-9]{64}$/);
+    await page.getByRole("button", { name: "Continue to Averidi Dashboard" }).click();
     await page.waitForURL(base + "/workspaces");
 
     const user = await db.dashboardUser.findUnique({
@@ -170,9 +176,46 @@ test("desktop first-run account setup, local sign-in, session security and works
     await page.goto(base + "/login");
     await page.getByRole("heading", { name: "Sign in to Averidi Dashboard" }).waitFor();
     await page.getByRole("link", { name: "Set up this computer for offline use" }).waitFor({ state: "detached" });
-    await page.getByRole("link", { name: "Forgot password?" }).waitFor({ state: "detached" });
-    await page.getByRole("link", { name: "Create account" }).waitFor({ state: "detached" });
-    await page.getByText("Local password recovery and additional account registration are not available in this desktop build.").waitFor();
+    await page.getByRole("link", { name: "Recover local account" }).waitFor();
+    await page.getByRole("link", { name: "Join a workspace" }).waitFor();
+    await page.getByText("Local password recovery and additional account registration are not available in this desktop build.").waitFor({ state: "detached" });
+
+    const invitedEmail = "invited-" + id + "@example.test";
+    const invitationResponse = await context.request.post(base + "/api/workspaces/" + workspaceId + "/invitations", {
+      headers: { origin },
+      data: { email: invitedEmail, role: "EDITOR" }
+    });
+    assert.equal(invitationResponse.status(), 201);
+    const invitation = await invitationResponse.json() as { invitationUrl?: string };
+    assert.ok(invitation.invitationUrl?.startsWith("/dashboard/app/desktop-register?"));
+    const invitedContext = await browser.newContext({ ignoreHTTPSErrors: false });
+    contexts.push(invitedContext);
+    const invitedPage = await invitedContext.newPage();
+    await invitedPage.goto(origin + invitation.invitationUrl);
+    await invitedPage.getByRole("heading", { name: "Create your local Averidi account" }).waitFor();
+    await invitedPage.getByLabel("Name").fill("Invited Desktop Editor");
+    await invitedPage.getByLabel("Invitation email").fill(invitedEmail);
+    await invitedPage.getByLabel("Password (12–128 characters)").fill(password);
+    await invitedPage.getByRole("button", { name: "Create account and join workspace" }).click();
+    await invitedPage.getByRole("heading", { name: "Save your account recovery code" }).waitFor();
+    const invitedRecoveryCode = (await invitedPage.locator("pre").innerText()).trim();
+    assert.match(invitedRecoveryCode, /^[a-f0-9]{64}$/);
+    await invitedPage.getByRole("button", { name: "Continue to Averidi Dashboard" }).click();
+    await invitedPage.waitForURL(base + "/workspaces/" + workspaceId + "/overview");
+    const invitedUser = await db.dashboardUser.findUnique({ where: { email: invitedEmail }, select: { id: true, passwordHash: true } });
+    assert.ok(invitedUser);
+    invitedUserId = invitedUser.id;
+    assert.match(invitedUser.passwordHash ?? "", /^scrypt\$131072\$8\$1\$/);
+    const invitedMembership = await db.dashboardMembership.findUnique({
+      where: { userId_workspaceId: { userId: invitedUser.id, workspaceId } },
+      select: { role: true }
+    });
+    assert.equal(invitedMembership?.role, "EDITOR");
+    const invitedWorkspaceList = await invitedContext.request.get(base + "/api/workspaces");
+    assert.equal(invitedWorkspaceList.status(), 200);
+    assert.ok((await invitedWorkspaceList.json()).workspaces.some((item: { workspace: { id: string } }) => item.workspace.id === workspaceId));
+    assert.equal((await invitedContext.request.post(base + "/api/auth/logout", { headers: { origin } })).status(), 200);
+    assert.equal((await invitedContext.request.get(base + "/api/auth/me")).status(), 401);
 
     const secondSetup = await context.request.post(base + "/api/auth/desktop-setup", {
       headers: { origin },
@@ -237,8 +280,24 @@ test("desktop first-run account setup, local sign-in, session security and works
     assert.equal((await context.request.get(base + "/api/auth/me")).status(), 200, "local session must persist across app reloads");
     assert.equal((await context.request.post(base + "/api/auth/logout-all", { headers: { origin } })).status(), 200);
     assert.equal((await context.request.get(base + "/api/auth/me")).status(), 401);
+    await page.goto(base + "/desktop-recovery");
+    await page.getByRole("heading", { name: "Recover local account" }).waitFor();
+    await page.getByLabel("Recovery code").fill(recoveryCode);
+    const recoveredPassword = "Recovered-local-password-456";
+    await page.getByLabel("New password").fill(recoveredPassword);
+    await page.getByRole("button", { name: "Reset password" }).click();
+    await page.getByText("Password changed. All previous sessions have been revoked.", { exact: false }).waitFor();
+    await page.goto(base + "/login");
+    await page.getByLabel("Email", { exact: true }).fill(email);
+    await page.getByLabel("Password", { exact: true }).fill(recoveredPassword);
+    await page.getByRole("button", { name: "Sign in", exact: true }).click();
+    await page.waitForURL(base + "/workspaces");
+    assert.equal((await context.request.get(base + "/api/auth/me")).status(), 200);
+    assert.equal((await context.request.post(base + "/api/auth/password-reset", {
+      headers: { origin }, data: { action: "confirm", token: recoveryCode, password }
+    })).status(), 400, "recovery code must be single-use");
 
-    console.log("PASS: offline first-account bootstrap, local password hashing, one-time setup, secure sessions, owner membership, cross-account workspace isolation, same-origin protection, bearer rejection, reload persistence and logout-all.");
+    console.log("PASS: offline owner bootstrap, invited multi-user registration, local password hashing, workspace role assignment, one-time recovery, secure sessions, cross-account isolation, same-origin protection, bearer rejection, reload persistence and logout-all.");
   } finally {
     if (browser) await browser.close();
     for (const child of children.reverse()) if (child.exitCode === null) {
@@ -255,7 +314,7 @@ test("desktop first-run account setup, local sign-in, session security and works
       await new Promise<void>(resolve => activeProxy.close(() => resolve()));
     }
     if (workspaceId) await db.dashboardWorkspace.deleteMany({ where: { id: workspaceId } });
-    if (userId || outsiderId) await db.dashboardUser.deleteMany({ where: { id: { in: [userId, outsiderId].filter((value): value is string => Boolean(value)) } } });
+    if (userId || outsiderId || invitedUserId) await db.dashboardUser.deleteMany({ where: { id: { in: [userId, outsiderId, invitedUserId].filter((value): value is string => Boolean(value)) } } });
     await db.$disconnect();
   }
 });
