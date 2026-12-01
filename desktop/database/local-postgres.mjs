@@ -18,7 +18,7 @@ function platformPackage() {
   throw new Error("DESKTOP_DATABASE_UNSUPPORTED_PLATFORM");
 }
 
-export async function resolveLocalPostgresBinaries({ binaryDirectory } = {}) {
+export async function resolveLocalPostgresBinaries({ binaryDirectory, backupBinaryDirectory } = {}) {
   let directory = binaryDirectory;
   if (!directory) {
     const packageName = platformPackage();
@@ -31,13 +31,17 @@ export async function resolveLocalPostgresBinaries({ binaryDirectory } = {}) {
     throw new Error("DESKTOP_DATABASE_INVALID_BINARY_DIRECTORY");
   }
   const extension = process.platform === "win32" ? ".exe" : "";
+  const backupDirectory = backupBinaryDirectory ?? directory;
+  if (typeof backupDirectory !== "string" || !path.isAbsolute(backupDirectory)) {
+    throw new Error("DESKTOP_DATABASE_INVALID_BACKUP_BINARY_DIRECTORY");
+  }
   const result = Object.freeze({
     initdb: path.join(directory, "initdb" + extension),
     pg_ctl: path.join(directory, "pg_ctl" + extension),
     postgres: path.join(directory, "postgres" + extension),
-    pg_dump: path.join(directory, "pg_dump" + extension),
-    pg_restore: path.join(directory, "pg_restore" + extension),
-    psql: path.join(directory, "psql" + extension)
+    pg_dump: path.join(backupDirectory, "pg_dump" + extension),
+    pg_restore: path.join(backupDirectory, "pg_restore" + extension),
+    psql: path.join(backupDirectory, "psql" + extension)
   });
   for (const [name, executable] of Object.entries(result)) {
     const info = await lstat(executable).catch(() => null);
@@ -45,7 +49,8 @@ export async function resolveLocalPostgresBinaries({ binaryDirectory } = {}) {
       throw new Error("DESKTOP_DATABASE_POSTGRES_BINARY_MISSING_" + name.toUpperCase());
     }
     const resolved = await realpath(executable);
-    if (!resolved.startsWith(path.resolve(directory) + path.sep)) {
+    const allowedDirectory = ["initdb", "pg_ctl", "postgres"].includes(name) ? directory : backupDirectory;
+    if (!resolved.startsWith(path.resolve(allowedDirectory) + path.sep)) {
       throw new Error("DESKTOP_DATABASE_POSTGRES_BINARY_OUTSIDE_DIRECTORY");
     }
   }
