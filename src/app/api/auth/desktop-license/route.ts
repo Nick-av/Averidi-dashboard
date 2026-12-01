@@ -2,16 +2,26 @@ import { NextResponse } from "next/server";
 import { activateDesktopLicense } from "../../../../../desktop/licensing/license.mjs";
 import { dashboardSameOrigin } from "../../../../server/request-origin";
 import { desktopLicenseStatus } from "../../../../server/desktop-license";
+import { getAuthenticatedDashboardActor } from "../../../../server/auth-boundary";
+import { dashboardTrialForActor } from "../../../../features/subscriptions/entitlements";
 
 export const runtime = "nodejs";
 const headers = { "Cache-Control": "private, no-store" };
 
-export async function GET() {
+export async function GET(request: Request) {
   if (process.env.DASHBOARD_DESKTOP_MODE !== "true") {
     return NextResponse.json({ error: "NOT_FOUND" }, { status: 404, headers });
   }
+  const licence = desktopLicenseStatus();
+  let trial = null;
+  if (licence.status === "NOT_ACTIVATED") {
+    const actor = await getAuthenticatedDashboardActor(request);
+    if (actor) trial = await dashboardTrialForActor(actor);
+  }
   return NextResponse.json({
-    ...desktopLicenseStatus(),
+    ...licence,
+    ...(trial ? { trial } : {}),
+    ...(trial && !trial.active ? { status: "TRIAL_EXPIRED" } : {}),
     installationId: process.env.DASHBOARD_DESKTOP_INSTALLATION_ID ?? null
   }, { headers });
 }
