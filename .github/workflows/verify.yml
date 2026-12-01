@@ -132,5 +132,7 @@ jobs:
           npm run build
       - name: Test PWA installation, launch, navigation, updates, offline fallback and authentication in Chromium and WebKit
         run: node scripts/test-auth-worker.mjs tests/browser/authentication.test.ts
+      - name: Test desktop offline first-run account setup and local authentication
+        run: node scripts/test-auth-worker.mjs tests/browser/desktop-authentication.test.ts
       - name: Test uploads, dashboard generation, editing, reporting and billing in the hosted PWA browser workflow
         run: node --import tsx scripts/test-bi-browser.mjs
