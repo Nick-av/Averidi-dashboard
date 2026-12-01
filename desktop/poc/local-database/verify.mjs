@@ -135,7 +135,7 @@ try {
   localDatabase = await startLocalPostgres(databaseOptions);
   const restartClient = new PrismaClient({ datasources: { db: { url: localDatabase.databaseUrl } } });
   try {
-    const [restartCheck] = await restartClient.$queryRaw\`SELECT count(*)::int AS count FROM "_prisma_migrations" WHERE finished_at IS NOT NULL AND rolled_back_at IS NULL\`;
+    const [restartCheck] = await restartClient.$queryRaw`SELECT count(*)::int AS count FROM "_prisma_migrations" WHERE finished_at IS NOT NULL AND rolled_back_at IS NULL`;
     assert.equal(restartCheck.count, migrationCount.count, "The local database must preserve its migration history across a clean restart.");
   } finally {
     await restartClient.$disconnect();
