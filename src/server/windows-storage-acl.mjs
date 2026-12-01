@@ -40,7 +40,7 @@ export function assertPrivateWindowsStorageAclExport(exportBuffer, userSid) {
     const sid = rawSid === "SY" ? SYSTEM_SID : rawSid === "BA" ? ADMINISTRATORS_SID : rawSid;
     if (type !== "A" || flags !== "OICI" || rights !== "FA" ||
         objectType !== "" || inheritedObjectType !== "" || !expected.includes(sid) || seen.includes(sid)) {
-      throw new Error("DASHBOARD_STORAGE_WINDOWS_ACL_NOT_PRIVATE");
+      throw new Error("DASHBOARD_STORAGE_WINDOWS_ACL_NOT_PRIVATE: " + sddl);
     }
     seen.push(sid);
   }
