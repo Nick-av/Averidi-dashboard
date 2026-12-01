@@ -51,9 +51,9 @@ test('existing saved Sales views gain the new panels without deleting saved extr
 });
 
 test('insights do not repeat approved demo claims when comparison or confirmed breakdowns are absent',()=>{
- const data={analysis:{comparison:null},widgets:[]} as unknown as SalesDashboardData;
+ const data={analysis:{comparison:null,comparisonPeriods:null,outcomes:[]},widgets:[]} as unknown as SalesDashboardData;
  assert.deepEqual(salesInsights(data),[]);
- const withLoss={...data,analysis:{comparison:{REVENUE:{percentage:-.2}}}} as unknown as SalesDashboardData;
+ const withLoss={...data,analysis:{...data.analysis,outcomes:[ready('REVENUE')],comparison:{REVENUE:{percentage:-.2}}}} as unknown as SalesDashboardData;
  assert.match(salesInsights(withLoss)[0].title,/decreased by 20%/);
  assert.doesNotMatch(salesInsights(withLoss)[0].title,/12\.3|Technology|West/);
 });
