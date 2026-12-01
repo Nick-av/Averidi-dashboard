@@ -87,13 +87,13 @@ test("desktop startup requires loopback PostgreSQL, local credentials and explic
 test("desktop startup starts worker before web server and stops services in reverse startup order", async () => {
   const events = [];
   const common = {
-    userDataPath: "/tmp/averidi-user",
-    applicationRoot: "/tmp/averidi-app",
-    nodeExecutable: "/tmp/node",
+    userDataPath,
+    applicationRoot,
+    nodeExecutable,
     databaseUrl,
     sessionSecret: "x".repeat(48),
     releaseMode: "GENERAL",
-    prepareDataDirectories: async () => ({ storageRoot: "/tmp/averidi-user/data/storage" }),
+    prepareDataDirectories: async () => ({ storageRoot: path.join(userDataPath, "data", "storage") }),
     allocatePort: (() => { let n = 39100; return async () => ++n; })(),
     startWorker: async options => { events.push(["worker", options.env.DASHBOARD_WORKER_ENABLED]); return { stop: async () => events.push("stop-worker") }; },
     startServer: async options => { events.push(["server", options.env.DASHBOARD_PUBLIC_ORIGIN]); return { stop: async () => events.push("stop-server") }; }
@@ -109,13 +109,13 @@ test("desktop startup starts worker before web server and stops services in reve
 test("desktop startup stops an already-started worker if web server readiness fails", async () => {
   let workerStopped = false;
   await assert.rejects(() => startDesktopApplication({
-    userDataPath: "/tmp/averidi-user",
-    applicationRoot: "/tmp/averidi-app",
-    nodeExecutable: "/tmp/node",
+    userDataPath,
+    applicationRoot,
+    nodeExecutable,
     databaseUrl,
     sessionSecret: "x".repeat(48),
     releaseMode: "GENERAL",
-    prepareDataDirectories: async () => ({ storageRoot: "/tmp/averidi-user/data/storage" }),
+    prepareDataDirectories: async () => ({ storageRoot: path.join(userDataPath, "data", "storage") }),
     allocatePort: (() => { let n = 39200; return async () => ++n; })(),
     startWorker: async () => ({ stop: async () => { workerStopped = true; } }),
     startServer: async () => { throw new Error("server not ready"); }
