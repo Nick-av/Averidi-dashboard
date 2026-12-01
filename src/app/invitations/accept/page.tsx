@@ -3,8 +3,8 @@
 import {useEffect,useState} from "react";
 import Link from "next/link";
 export default function AcceptWorkspaceInvitationPage(){
- const [token,setToken]=useState(""),[status,setStatus]=useState<"loading"|"ready"|"accepted"|"login"|"invalid"|"mismatch"|"error">("loading"),[workspaceId,setWorkspaceId]=useState(""),[busy,setBusy]=useState(false);
- useEffect(()=>{const value=new URLSearchParams(window.location.search).get("token")??"";setToken(value);setStatus(/^[A-Za-z0-9_-]{43}$/.test(value)?"ready":"invalid");},[]);
+ const [token,setToken]=useState(""),[status,setStatus]=useState<"loading"|"ready"|"accepted"|"login"|"invalid"|"mismatch"|"error">("loading"),[workspaceId,setWorkspaceId]=useState(""),[busy,setBusy]=useState(false),[desktopMode,setDesktopMode]=useState(false);
+ useEffect(()=>{const value=new URLSearchParams(window.location.search).get("token")??"";setToken(value);setStatus(/^[A-Za-z0-9_-]{43}$/.test(value)?"ready":"invalid");fetch("/dashboard/app/api/auth/desktop-setup",{credentials:"same-origin",cache:"no-store"}).then(r=>r.ok?r.json():null).then(data=>setDesktopMode(data?.desktopMode===true)).catch(()=>setDesktopMode(false));},[]);
  async function accept(){setBusy(true);try{
   const response=await fetch("/dashboard/app/api/invitations/accept",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({token})}),result=await response.json();
   if(response.status===401){setStatus("login");return;}
@@ -13,7 +13,7 @@ export default function AcceptWorkspaceInvitationPage(){
   setWorkspaceId(result.workspaceId);setStatus("accepted");
  }catch{setStatus("error");}finally{setBusy(false);}}
  const loginHref="/login?next="+encodeURIComponent("/dashboard/app/invitations/accept?token="+token);
- const signupHref="/signup?next="+encodeURIComponent("/dashboard/app/invitations/accept?token="+token);
+ const signupHref=desktopMode?"/desktop-register?token="+encodeURIComponent(token):"/signup?next="+encodeURIComponent("/dashboard/app/invitations/accept?token="+token);
  return <main style={{maxWidth:560,margin:"64px auto",padding:24,fontFamily:"system-ui"}}><h1>Join an Averidi workspace</h1>
   {status==="loading"?<p role="status">Checking invitation…</p>:null}
   {status==="ready"?<><p>This secure invitation is for a workspace on Averidi. Sign in with the verified email address that received the invitation, then accept it.</p><button type="button" disabled={busy} onClick={()=>void accept()}>{busy?"Accepting…":"Accept invitation"}</button></>:null}
