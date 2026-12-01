@@ -13,7 +13,7 @@ on:
       - "tests/bi-workflow.test.ts"
       - "scripts/performance/**"
       - "scripts/verify-performance.mjs"
-      - "scripts/test-bi-browser.mjs"
+      - "scripts/test-performance-startup.mjs"
       - "package.json"
       - "package-lock.json"
       - ".github/workflows/performance-reliability.yml"
@@ -101,7 +101,7 @@ jobs:
       - name: Measure real ingestion, analysis, dashboard generation, concurrency and retry recovery
         run: npm run verify:performance
       - name: Exercise authenticated upload, background processing, dashboard generation, startup and recovery
-        run: npm run verify:bi
+        run: npm run test:bi-workflow && npm run test:performance-startup
       - name: Retain performance measurements and acceptance logs
         if: always()
         uses: actions/upload-artifact@v4
