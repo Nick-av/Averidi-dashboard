@@ -28,7 +28,8 @@
       "package.json",
       "update-manager.mjs",
       "update-feed.cjs",
-      "windows-update-signature.mjs"
+      "windows-update-signature.mjs",
+      "backup-passphrase-preload.cjs"
     ],
     "win": {
       "target": [
@@ -97,6 +98,13 @@
       {
         "from": "../licensing/license-public.pem",
         "to": "averidi-license-public.pem"
+      },
+      {
+        "from": "../backup",
+        "to": "dashboard/desktop/backup",
+        "filter": [
+          "**/*"
+        ]
       }
     ]
   },
