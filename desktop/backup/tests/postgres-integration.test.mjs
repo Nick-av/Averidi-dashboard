@@ -88,7 +88,11 @@ test("PostgreSQL backup and recovery round-trip a real database and local storag
   await command(binaries.psql, [
     "--no-psqlrc", "--set", "ON_ERROR_STOP=1", "--dbname", adminUrl,
     "--command", "CREATE ROLE averidi_dashboard LOGIN PASSWORD '" + appPassword +
-      "' NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION; CREATE DATABASE averidi_dashboard_local OWNER averidi_dashboard TEMPLATE template0 ENCODING 'UTF8';"
+      "' NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION;"
+  ], { PGPASSWORD: adminPassword });
+  await command(binaries.psql, [
+    "--no-psqlrc", "--set", "ON_ERROR_STOP=1", "--dbname", adminUrl,
+    "--command", "CREATE DATABASE averidi_dashboard_local OWNER averidi_dashboard TEMPLATE template0 ENCODING 'UTF8';"
   ], { PGPASSWORD: adminPassword });
   await command(binaries.psql, [
     "--no-psqlrc", "--set", "ON_ERROR_STOP=1", "--dbname", databaseUrl,
