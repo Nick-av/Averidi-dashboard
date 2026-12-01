@@ -87,7 +87,7 @@
         "from": "../licensing",
         "to": "dashboard/desktop/licensing",
         "filter": [
-          "**/*"
+          "license.mjs"
         ]
       },
       {
