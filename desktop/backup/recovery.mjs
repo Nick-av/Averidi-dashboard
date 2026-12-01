@@ -159,7 +159,7 @@ function validateManifest(value) {
       !item.path.split("/").some(part => !part || part === "." || part === "..") &&
       item.file === hash(Buffer.from(item.path)) + ".enc" && /^\d+$/.test(item.size) &&
       /^[a-f0-9]{64}$/.test(item.sha256) && /^[a-f0-9]{64}$/.test(item.encryptedSha256) &&
-      Number(item.size) <= 50 * 1024 * 1024 && /^\d+$/.test(item.encryptedBytes) && Number(item.encryptedBytes) <= 50 * 1024 * 1024 &&
+      /^\d+$/.test(item.encryptedBytes) &&
       !seen.has(item.path), "DESKTOP_BACKUP_MANIFEST_INVALID");
     seen.add(item.path);
   }
