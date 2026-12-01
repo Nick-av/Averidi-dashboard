@@ -5,13 +5,11 @@ import { mkdtemp, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { randomBytes } from "node:crypto";
-import EmbeddedPostgres from "embedded-postgres";
+import { startLocalPostgres } from "../../database/local-postgres.mjs";
 
 const repositoryRoot = path.resolve(import.meta.dirname, "../../..");
 const dataDirectory = await mkdtemp(path.join(tmpdir(), "averidi-local-postgres-"));
 const password = randomBytes(32).toString("base64url");
-const databaseName = "averidi_desktop_local_poc";
-const databaseUser = "averidi_local_poc";
 
 async function findAvailablePort() {
   const server = createServer();
@@ -26,32 +24,18 @@ async function findAvailablePort() {
   return port;
 }
 
-const port = await findAvailablePort();
-const postgres = new EmbeddedPostgres({
-  databaseDir: path.join(dataDirectory, "cluster"),
-  user: databaseUser,
-  password,
-  port,
-  authMethod: "scram-sha-256",
-  persistent: false,
-  autoRehydrateSymlinks: true,
-  postgresFlags: ["-c", "listen_addresses=127.0.0.1", "-c", "max_connections=30"],
-  onLog: message => process.stdout.write(`[embedded-postgres] ${message}
-`),
-  onError: error => process.stderr.write(`[embedded-postgres] ${String(error)}
-`)
-});
+const databaseOptions = {
+  databaseDirectory: path.join(dataDirectory, "cluster"),
+  logDirectory: path.join(dataDirectory, "logs"),
+  databasePassword: password
+};
 
+let localDatabase;
 let prisma;
-let postgresStarted = false;
 try {
-  await postgres.initialise();
-  await postgres.start();
-  postgresStarted = true;
-  await postgres.createDatabase(databaseName);
-
-  const databaseUrl = new URL(`postgresql://${databaseUser}:${encodeURIComponent(password)}@127.0.0.1:${port}/${databaseName}`);
-  databaseUrl.searchParams.set("schema", "public");
+  localDatabase = await startLocalPostgres(databaseOptions);
+  const databaseUrl = new URL(localDatabase.databaseUrl);
+  const port = localDatabase.port;
 
   const migration = spawnSync(process.execPath, ["--import", "tsx", "scripts/migrate-database.mjs"], {
     cwd: repositoryRoot,
@@ -157,14 +141,26 @@ try {
     arrayColumns: schemaObjects.array_columns,
     jsonbColumns: schemaObjects.jsonb_columns,
     enumTypes: schemaObjects.enum_types,
-    probes: ["complete Prisma migration history", "Prisma Client CRUD and relations", "PostgreSQL arrays", "JSONB", "native enums", "numeric and UTC timestamp expressions", "advisory transaction locks", "FOR UPDATE SKIP LOCKED", "loopback-only listener"]
+    probes: ["complete Prisma migration history", "Prisma Client CRUD and relations", "PostgreSQL arrays", "JSONB", "native enums", "numeric and UTC timestamp expressions", "advisory transaction locks", "FOR UPDATE SKIP LOCKED", "loopback-only listener", "pg_ctl graceful shutdown", "port release", "persistent cluster restart"]
   }, null, 2));
+  await prisma.$disconnect();
+  prisma = undefined;
+  await localDatabase.stop();
+  localDatabase = await startLocalPostgres(databaseOptions);
+  const restartClient = new PrismaClient({ datasources: { db: { url: localDatabase.databaseUrl } } });
+  try {
+    const [restartCheck] = await restartClient.$queryRaw\`SELECT count(*)::int AS count FROM "_prisma_migrations" WHERE finished_at IS NOT NULL AND rolled_back_at IS NULL\`;
+    assert.equal(restartCheck.count, migrationCount.count, "The local database must preserve its migration history across a clean restart.");
+  } finally {
+    await restartClient.$disconnect();
+  }
+
 } finally {
   try {
     if (prisma) await prisma.$disconnect();
   } finally {
     try {
-      if (postgresStarted) await postgres.stop();
+      if (localDatabase) await localDatabase.stop();
     } finally {
       await rm(dataDirectory, { recursive: true, force: true });
     }
