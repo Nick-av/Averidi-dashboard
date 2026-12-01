@@ -6,7 +6,7 @@
     "averidi:start": "node scripts/averidi-start.mjs",
     "averidi:google-sheets": "node scripts/averidi-connection-keys.mjs google-sheets",
     "averidi:shopify": "node scripts/averidi-connection-keys.mjs shopify",
-    "verify:performance": "node --test scripts/performance/generate.test.mjs && node scripts/verify-performance.mjs",
+    "verify:performance": "npm run test:performance-runtime && node --test scripts/performance/generate.test.mjs && node scripts/verify-performance.mjs",
     "verify:columnar": "node scripts/verify-columnar-compatibility.mjs && node --import tsx --test tests/columnar-engine.test.ts && node scripts/security/audit.mjs .local/security/columnar-dependency-audit.json && npm run typecheck && npm run build",
     "dev": "next dev --hostname 0.0.0.0",
     "build": "prisma generate --schema prisma/schema.prisma && next build",
@@ -191,7 +191,8 @@
     "test:security-headers": "node --import tsx --test tests/security-headers.test.ts",
     "test:pwa-security": "node --test tests/pwa-service-worker.test.mjs tests/pwa-connectivity.test.mjs",
     "test:desktop-auth-browser": "node scripts/test-auth-worker.mjs tests/browser/desktop-authentication.test.ts",
-    "verify:security-isolation": "npm run test:security-isolation-contract && npm run test:session-cookie && npm run test:auth-boundary && npm run test:security-headers && npm run test:production-security && npm run test:source-isolation && npm run test:pwa-security && npm run test:tenant-isolation && npm run test:browser-session && npm run test:workspace-integration && npm run test:admin-access && npm run test:admin-permissions && npm run test:admin-bridge && npm run test:database-runtime-role && npm run test:storage && npm run test:object-storage && npm run test:storage-lifecycle && npm run test:auth-browser && npm run test:desktop-auth-browser && npm run security:audit -- .local/security-isolation/dependency-audit.json"
+    "verify:security-isolation": "npm run test:security-isolation-contract && npm run test:session-cookie && npm run test:auth-boundary && npm run test:security-headers && npm run test:production-security && npm run test:source-isolation && npm run test:pwa-security && npm run test:tenant-isolation && npm run test:browser-session && npm run test:workspace-integration && npm run test:admin-access && npm run test:admin-permissions && npm run test:admin-bridge && npm run test:database-runtime-role && npm run test:storage && npm run test:object-storage && npm run test:storage-lifecycle && npm run test:auth-browser && npm run test:desktop-auth-browser && npm run security:audit -- .local/security-isolation/dependency-audit.json",
+    "test:performance-runtime": "node --import tsx --test tests/performance-runtime.test.ts"
   },
   "dependencies": {
     "@duckdb/node-api": "1.4.5-r.1",
