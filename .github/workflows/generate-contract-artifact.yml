@@ -1,0 +1,30 @@
+name: Generate Dashboard contract artifact
+
+on:
+  push:
+    branches: [app-creation]
+    paths:
+      - ".github/workflows/generate-contract-artifact.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  generate:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+      - name: Install locked dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Generate the current TypeScript contract schema artifact
+        run: npm run contracts:generate
+      - uses: actions/upload-artifact@v4
+        with:
+          name: generated-dashboard-contract-schemas
+          path: contracts/v1/schemas.json
+          if-no-files-found: error
+          retention-days: 1
