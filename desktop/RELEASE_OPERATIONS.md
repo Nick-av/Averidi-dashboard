@@ -53,7 +53,7 @@ On the Averidi release coordinator, place the three native build outputs under o
 Then run:
 
 ```sh
-npm run desktop:assemble-release -- .averidi-release-input 1.0.0
+npm run desktop:assemble-release -- .averidi-release-input release-assets 1.0.0
 ```
 
 This produces `release-assets/`, validates all required platform artifacts and updater manifests, combines the two macOS update manifests, and generates SHA-256 checksums.
