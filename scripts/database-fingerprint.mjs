@@ -1,4 +1,5 @@
-import {getDMMF} from '@prisma/internals';
+import prismaInternals from '@prisma/internals';
+const {getDMMF}=prismaInternals;
 import {readFile} from 'node:fs/promises';
 import {createDashboardPrismaClient} from '../src/server/prisma-client.ts';
 import {createHash} from 'node:crypto';
