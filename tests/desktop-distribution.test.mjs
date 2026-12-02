@@ -28,9 +28,10 @@ test("official installer asset names are stable and architecture-specific", asyn
 test("Averidi native release builder requires platform signing and verifies signed outputs", async () => {
   const builder = await read("scripts/desktop-build-averidi.mjs");
   const packageJson = JSON.parse(await read("package.json"));
+  const desktopPackageJson = JSON.parse(await read("desktop/app/package.json"));
   assert.equal(packageJson.scripts["desktop:build:release"], "node scripts/desktop-build-averidi.mjs");
-  assert.match(packageJson.scripts["pack:release"], /electron-builder .*--publish always/);
-  assert.equal(packageJson.author, "Averidi");
+  assert.match(desktopPackageJson.scripts["pack:release"], /electron-builder .*--publish always/);
+  assert.equal(desktopPackageJson.author, "Averidi");
   assert.match(builder, /\["run","pack:release"\]/);
   assert.match(builder, /WIN_CSC_LINK/);
   assert.match(builder, /WIN_CSC_KEY_PASSWORD/);
