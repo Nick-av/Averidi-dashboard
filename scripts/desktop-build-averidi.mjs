@@ -19,7 +19,7 @@ function capture(command, args, cwd, env) {
   const result = spawnSync(command, args, { cwd, env, encoding: "utf8", stdio: "pipe", shell: false, windowsHide: true });
   if (result.error) throw result.error;
   if (result.status !== 0) fail("DESKTOP_RELEASE_COMMAND_FAILED_" + command.replace(/[^A-Za-z0-9]/g, "_"));
-  return (result.stdout || "") + "\\n" + (result.stderr || "");
+  return (result.stdout || "") + "\n" + (result.stderr || "");
 }
 function requireValue(name) {
   if (!process.env[name]?.trim()) fail("DESKTOP_RELEASE_ENV_REQUIRED_" + name);
