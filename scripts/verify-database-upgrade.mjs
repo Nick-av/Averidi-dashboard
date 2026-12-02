@@ -38,7 +38,7 @@ try{
  await db.dashboardSubscription.create({data:{workspaceId:'upgrade_workspace',billingPlanId:plan.id,planCode:plan.code,status:'ACTIVE',currentPeriodEnd:new Date(Date.now()+86400000)}});
  let quotaRejected=false;try{await db.dashboardDataset.create({data:{workspaceId:'upgrade_workspace',name:'Must be refused'}});}catch(error){quotaRejected=String(error).includes('DASHBOARD_QUOTA_EXCEEDED:datasets');}
  if(!quotaRejected)throw Error('Upgraded quota admission did not enforce the preserved dataset capacity.');
- run(['--import','tsx','scripts/check-database.mjs']);
+ run(['--import','tsx','scripts/check-database.mjs','--owner']);
  run(['node_modules/prisma/build/index.js','migrate','diff','--from-url',url.toString(),'--to-schema-datamodel','prisma/schema.prisma','--exit-code']);
  console.log('Dashboard prior migration chain upgraded without data loss or schema drift.');
 }finally{
