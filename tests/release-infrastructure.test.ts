@@ -136,8 +136,8 @@ test('non-production hosted runtime requires channel-matched database and storag
 });
 
 test('hosted runtime validates provider-backed storage and channel-specific buckets',()=>{
- const base={...validEnv('/unused-local-path'),DASHBOARD_STORAGE_BACKEND:'object',DASHBOARD_DATABASE_URL:'postgresql://dashboard_runtime:test@127.0.0.1:5432/averidi_dashboard_prod',DASHBOARD_PUBLIC_URL:'https://www.averidi.com',DASHBOARD_PUBLIC_ORIGIN:'https://www.averidi.com',DASHBOARD_RELEASE_CHANNEL:'production',DASHBOARD_OBJECT_ENDPOINT:'https://objects.example.test',DASHBOARD_OBJECT_BUCKET:'averidi-dashboard-production-files',DASHBOARD_OBJECT_REGION:'auto',DASHBOARD_OBJECT_ACCESS_KEY_ID:'averidi-dashboard-access-key',DASHBOARD_OBJECT_SECRET_ACCESS_KEY:'strong-object-secret-value'};
- delete (base as Record<string,unknown>).DASHBOARD_STORAGE_ROOT;
+ const base:Record<string,string>={...validEnv('/unused-local-path'),DASHBOARD_STORAGE_BACKEND:'object',DASHBOARD_DATABASE_URL:'postgresql://dashboard_runtime:test@127.0.0.1:5432/averidi_dashboard_prod',DASHBOARD_PUBLIC_URL:'https://www.averidi.com',DASHBOARD_PUBLIC_ORIGIN:'https://www.averidi.com',DASHBOARD_RELEASE_CHANNEL:'production',DASHBOARD_OBJECT_ENDPOINT:'https://objects.example.test',DASHBOARD_OBJECT_BUCKET:'averidi-dashboard-production-files',DASHBOARD_OBJECT_REGION:'auto',DASHBOARD_OBJECT_ACCESS_KEY_ID:'averidi-dashboard-access-key',DASHBOARD_OBJECT_SECRET_ACCESS_KEY:'strong-object-secret-value'};
+ delete base.DASHBOARD_STORAGE_ROOT;
  assert.equal(validateProductionRuntimeEnv(base,'/var/lib/averidi-host').storageBackend,'object');
  const development={...base,DASHBOARD_RELEASE_CHANNEL:'development',DASHBOARD_DATABASE_URL:'postgresql://dashboard_runtime:test@127.0.0.1:5432/averidi_dashboard_development',DASHBOARD_PUBLIC_URL:'https://dashboard-development.example.invalid',DASHBOARD_PUBLIC_ORIGIN:'https://dashboard-development.example.invalid',DASHBOARD_OBJECT_BUCKET:'averidi-dashboard-development-files'};
  assert.equal(validateProductionRuntimeEnv(development,'/var/lib/averidi-host','development').channel,'development');
