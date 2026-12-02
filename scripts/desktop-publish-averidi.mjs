@@ -3,18 +3,19 @@ import path from "node:path";
 import { createHash } from "node:crypto";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
+import updateFeed from "../desktop/app/update-feed.cjs";
+const { desktopChannelConfig, validateDesktopChannelFeedUrl, validateDesktopReleaseVersion } = updateFeed;
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const directory = path.resolve(process.argv[2] || path.join(root,"release-assets"));
 const bucket = process.env.AVERIDI_DESKTOP_STORAGE_BUCKET?.trim();
 const endpoint = process.env.AVERIDI_DESKTOP_STORAGE_ENDPOINT?.trim();
 const channel = process.env.AVERIDI_DESKTOP_CHANNEL || "production";
-const channelPaths = { production: "/desktop", preview: "/desktop/preview", development: "/desktop/development" };
-if (!Object.prototype.hasOwnProperty.call(channelPaths, channel)) throw new Error("AVERIDI_DESKTOP_CHANNEL_INVALID");
-const expectedPrefix = channel === "production" ? "desktop" : "desktop/" + channel;
+const channelConfig = desktopChannelConfig(channel);
+const expectedPrefix = channelConfig.storagePrefix;
 const prefix = (process.env.AVERIDI_DESKTOP_STORAGE_PREFIX || expectedPrefix).replace(/^\/+|\/+$/g,"");
 const region = process.env.AWS_REGION || "auto";
-const publicUrl = process.env.AVERIDI_DESKTOP_PUBLIC_DOWNLOAD_URL || "https://downloads.averidi.com" + channelPaths[channel];
+const publicUrl = process.env.AVERIDI_DESKTOP_PUBLIC_DOWNLOAD_URL || channelConfig.updateUrl;
 
 function fail(code) { throw new Error(code); }
 function run(args) {
@@ -26,7 +27,7 @@ if (!bucket || !endpoint || !process.env.AWS_ACCESS_KEY_ID || !process.env.AWS_S
   fail("AVERIDI_DESKTOP_OBJECT_STORAGE_CREDENTIALS_REQUIRED");
 }
 const url = new URL(publicUrl);
-if (url.protocol !== "https:" || url.hostname !== "downloads.averidi.com" || url.pathname.replace(/\/$/,"") !== channelPaths[channel] || url.search || url.hash) fail("AVERIDI_DESKTOP_PUBLIC_URL_CHANNEL_MISMATCH");
+try { validateDesktopChannelFeedUrl(publicUrl, channel); } catch { fail("AVERIDI_DESKTOP_PUBLIC_URL_CHANNEL_MISMATCH"); }
 const endpointUrl = new URL(endpoint);
 if (endpointUrl.protocol !== "https:" || endpointUrl.username || endpointUrl.password) fail("AVERIDI_DESKTOP_STORAGE_ENDPOINT_INVALID");
 if (prefix !== expectedPrefix) fail("AVERIDI_DESKTOP_STORAGE_PREFIX_INVALID");
@@ -59,6 +60,17 @@ for (const name of names) {
 for (const name of required) {
   if (!fileNames.includes(name)) fail("AVERIDI_DESKTOP_PUBLISH_ASSET_MISSING_" + name.replace(/[^A-Za-z0-9]+/g,"_"));
 }
+const manifestVersions = [];
+for (const manifestName of ["latest.yml", "latest-mac.yml"]) {
+  const manifest = await readFile(path.join(directory, manifestName), "utf8");
+  const match = /^version:\\s*["']?([^"'\\r\\n]+)["']?\\s*$/m.exec(manifest);
+  if (!match) fail("AVERIDI_DESKTOP_UPDATE_MANIFEST_VERSION_MISSING");
+  const manifestVersion = match[1].trim();
+  try { validateDesktopReleaseVersion(manifestVersion, channel); }
+  catch { fail("AVERIDI_DESKTOP_UPDATE_MANIFEST_CHANNEL_MISMATCH"); }
+  manifestVersions.push(manifestVersion);
+}
+if (manifestVersions[0] !== manifestVersions[1]) fail("AVERIDI_DESKTOP_UPDATE_MANIFEST_VERSION_MISMATCH");
 const checksumText = await readFile(path.join(directory,"SHA256SUMS.txt"),"utf8");
 for (const name of fileNames.filter(name => name !== "SHA256SUMS.txt")) {
   const expected = checksumText.split(/\r?\n/).find(line => line.endsWith("  " + name))?.split(/\s+/)[0];
