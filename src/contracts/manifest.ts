@@ -1,7 +1,7 @@
 import {z} from 'zod';
 import {workspaceRenameSchema,subscriptionChangeSchema,supportUpdateSchema,configurationChangeSchema,accountErasureRecoverySchema,adminOperationCatalog} from './administration';
 import {externalIdentitySchema,dashboardAdminAccessSchema,adminBridgeClaimsSchema,ecosystemClaimsSchema,subscriptionSummarySchema,navigationSchema,dashboardEventSchema,signedEventClaimsSchema,contractErrorSchema} from './integration';
-import {planSchema,bindingSchema,holdSchema,checkoutRecoverySchema} from '../features/billing/contracts';
+import {planSchema,billingDiscountChangeSchema,bindingSchema,holdSchema,checkoutRecoverySchema} from '../features/billing/contracts';
 
 export const contractSchemas={
  ExternalIdentity:externalIdentitySchema,
@@ -14,6 +14,7 @@ export const contractSchemas={
  SignedEventClaims:signedEventClaimsSchema,
  ContractError:contractErrorSchema,
  PlanChange:planSchema,
+ BillingDiscountChange:billingDiscountChangeSchema,
  BillingBinding:bindingSchema,
  CheckoutRecovery:checkoutRecoverySchema,
  AccessHold:holdSchema,
@@ -39,7 +40,7 @@ const errorResponses:Record<string,ContractResponse>={
  '502':{description:'Invalid provider response contract',schema:'ContractError'},
  '503':{description:'Inactive integration, unreleased workspace or unavailable dependency',schema:'ContractError'}
 };
-const pagePaths=new Set(['/api/admin/v1/workspaces','/api/admin/v1/users','/api/admin/v1/jobs','/api/admin/v1/audit','/api/admin/v1/mutations','/api/admin/v1/account-erasures','/api/admin/v1/connectors','/api/admin/v1/operations','/api/admin/v1/plans','/api/admin/v1/billing/events','/api/admin/v1/support','/api/admin/v1/workspaces/{workspaceId}/invoices']);
+const pagePaths=new Set(['/api/admin/v1/workspaces','/api/admin/v1/users','/api/admin/v1/jobs','/api/admin/v1/audit','/api/admin/v1/mutations','/api/admin/v1/account-erasures','/api/admin/v1/connectors','/api/admin/v1/operations','/api/admin/v1/plans','/api/admin/v1/discounts','/api/admin/v1/billing/events','/api/admin/v1/support','/api/admin/v1/workspaces/{workspaceId}/invoices']);
 const paginationParameters:Parameter[]=[
  {name:'limit',in:'query',description:'Maximum number of records to return (default 50)',schema:{type:'integer',minimum:1,maximum:100,default:50}},
  {name:'cursor',in:'query',description:'Opaque pagination cursor',schema:{type:'string',pattern:'^[A-Za-z0-9_-]{1,128}$'}}
