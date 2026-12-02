@@ -138,7 +138,7 @@ jobs:
         run: npm ci --no-audit --no-fund
       - name: Install desktop and platform-native dependencies
         working-directory: desktop/app
-        run: npm install --no-package-lock --no-audit --no-fund
+        run: npm ci --no-audit --no-fund
       - name: Fetch checksum-pinned backup utilities
         working-directory: desktop/app
         run: node ../backup/fetch-tools.mjs
