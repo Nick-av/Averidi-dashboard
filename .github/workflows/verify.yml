@@ -1,4 +1,5 @@
 name: Independent Dashboard verification
+# Temporary contract snapshot regeneration; removed after generated artifact is committed.
 
 on:
   push:
