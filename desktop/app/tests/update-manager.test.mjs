@@ -3,9 +3,9 @@ import assert from "node:assert/strict";
 import { EventEmitter } from "node:events";
 import { spawnSync } from "node:child_process";
 import { createDesktopUpdateManager, hasSecureUpdateFeed } from "../update-manager.mjs";
-import { validateUpdateFeedUrl } from "../update-feed.cjs";
+import { validateUpdateFeedUrl, desktopChannelConfig, validateDesktopChannelFeedUrl } from "../update-feed.cjs";
 
-function fixture({ packaged = true, feedConfigured = true, dialogResponses = [1] } = {}) {
+function fixture({ packaged = true, feedConfigured = true, dialogResponses = [1], version = "0.9.0" } = {}) {
   const updater = new EventEmitter();
   updater.checkForUpdates = async () => ({ isUpdateAvailable: false, updateInfo: { version: "1.0.0" } });
   updater.downloadUpdate = async () => ["downloaded"];
@@ -14,7 +14,7 @@ function fixture({ packaged = true, feedConfigured = true, dialogResponses = [1]
   const timers = [];
   const intervals = [];
   const manager = createDesktopUpdateManager({
-    app: { isPackaged: packaged, getVersion: () => "0.9.0" },
+    app: { isPackaged: packaged, getVersion: () => version },
     autoUpdater: updater,
     dialog: { showMessageBox: async options => {
       dialogs.push(options);
@@ -31,6 +31,18 @@ function fixture({ packaged = true, feedConfigured = true, dialogResponses = [1]
   });
   return { updater, dialogs, timers, intervals, manager };
 }
+
+test("isolates development, preview and production update feeds", () => {
+  assert.equal(desktopChannelConfig("production").updateUrl, "https://downloads.averidi.com/desktop");
+  assert.equal(desktopChannelConfig("preview").updateUrl, "https://downloads.averidi.com/desktop/preview");
+  assert.equal(desktopChannelConfig("development").updateUrl, "https://downloads.averidi.com/desktop/development");
+  assert.equal(desktopChannelConfig("preview").storagePrefix, "desktop/preview");
+  assert.throws(() => desktopChannelConfig("staging"), /DESKTOP_UPDATE_CHANNEL_INVALID/);
+  assert.equal(validateDesktopChannelFeedUrl("https://downloads.averidi.com/desktop/preview", "preview"),
+    "https://downloads.averidi.com/desktop/preview");
+  assert.throws(() => validateDesktopChannelFeedUrl("https://downloads.averidi.com/desktop", "preview"),
+    /DESKTOP_UPDATE_FEED_CHANNEL_MISMATCH/);
+});
 
 test("accepts only HTTPS update feeds without embedded credentials or query tokens", () => {
   assert.equal(validateUpdateFeedUrl("https://updates.example.com/averidi").toString(), "https://updates.example.com/averidi");
@@ -77,6 +89,19 @@ test("checks on startup and periodically without auto-downloading", async () => 
   assert.equal(f.manager.getState().status, "current");
   f.manager.stop();
   assert.equal(f.updater.listenerCount("error"), 0);
+});
+
+test("enables prerelease updates only for versioned development and preview builds", () => {
+  for (const version of ["1.2.0-rc.1", "1.2.0-dev.4"]) {
+    const f = fixture({ version });
+    f.manager.start();
+    assert.equal(f.updater.allowPrerelease, true);
+    f.manager.stop();
+  }
+  const production = fixture({ version: "1.2.0" });
+  production.manager.start();
+  assert.equal(production.updater.allowPrerelease, false);
+  production.manager.stop();
 });
 
 test("manual check reports when the installation is current", async () => {
