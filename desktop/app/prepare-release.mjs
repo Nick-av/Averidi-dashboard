@@ -57,7 +57,7 @@ export async function prepareDesktopReleaseResources({
   }
   const packageJson = JSON.parse(await readFile(path.join(root, "package.json"), "utf8"));
   const applicationVersion = process.env.AVERIDI_DESKTOP_VERSION || packageJson.version;
-  if (!/^\d+\.\d+\.\d+$/.test(applicationVersion)) throw new Error("DESKTOP_PACKAGE_VERSION_INVALID");
+  if (!/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/.test(applicationVersion)) throw new Error("DESKTOP_PACKAGE_VERSION_INVALID");
   const resolvedExecutable = await realpath(executable);
   const buildDirectory = path.join(root, ".next");
   await requireFile(path.join(buildDirectory, "BUILD_ID"), "DESKTOP_PACKAGE_NEXT_BUILD_MISSING");
