@@ -7,7 +7,10 @@ import path from "node:path";
 import { generateDesktopIcons } from "../generate-icons.mjs";
 import { prepareDesktopReleaseResources } from "../prepare-release.mjs";
 
-test("desktop brand icon generator emits valid Windows ICO and macOS ICNS containers", async () => {
+test("desktop brand icon generator uses the supplied production app icon and emits valid Windows ICO and macOS ICNS containers", async () => {
+  const generator = await readFile(new URL("../generate-icons.mjs", import.meta.url), "utf8");
+  assert.match(generator, /public\/brand\/android-chrome-512x512\.png/);
+  assert.doesNotMatch(generator, /averidi-pwa-icon\.svg/);
   const root = await mkdtemp(path.join(os.tmpdir(), "averidi-icons-"));
   try {
     const result = await generateDesktopIcons({ outputDirectory: root });
