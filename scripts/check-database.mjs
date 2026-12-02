@@ -3,7 +3,7 @@ import {readdir,readFile} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
 import * as boundaryModule from '../src/server/data-boundary.ts';
 const {requireDashboardDatabaseUrl}=boundaryModule.default??boundaryModule;
-const ownerMode=process.argv.includes('--owner');
+const ownerMode=process.env.DASHBOARD_DATABASE_CHECK_MODE==='owner'||process.argv.includes('--owner');
 const url=requireDashboardDatabaseUrl(ownerMode?process.env.DASHBOARD_MIGRATION_DATABASE_URL:process.env.DASHBOARD_DATABASE_URL);
 const runtimeUrl=ownerMode?new URL(requireDashboardDatabaseUrl(process.env.DASHBOARD_RUNTIME_DATABASE_URL)):null;
 const db=new PrismaClient({datasources:{db:{url}}});
