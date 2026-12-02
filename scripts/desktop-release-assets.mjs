@@ -84,7 +84,7 @@ export async function prepareDesktopReleaseAssets({ inputDirectory, outputDirect
   if (byName.get("latest-mac.yml")?.length !== 2) fail("DESKTOP_RELEASE_MAC_UPDATE_METADATA_COUNT_INVALID");
 
   const windowsMetadata = metadataParts(await readFile(byName.get("latest.yml")[0], "utf8"), version, "DESKTOP_RELEASE_WINDOWS_METADATA");
-  const windowsUrls = windowsMetadata.entries.map(entry => entry.find(line => /^\\s+-\\s+url:/.test(line))?.replace(/^\\s+-\\s+url:\\s*/, "").trim());
+  const windowsUrls = windowsMetadata.entries.map(entry => entry.find(line => /^\s+-\s+url:/.test(line))?.replace(/^\s+-\s+url:\s*/, "").trim());
   if (windowsUrls.length !== 1 || windowsUrls[0] !== "Averidi-Dashboard-Windows-x64.exe") {
     fail("DESKTOP_RELEASE_WINDOWS_INSTALLER_NOT_REFERENCED");
   }
