@@ -14,7 +14,7 @@ const publicUrl = process.env.AVERIDI_DESKTOP_PUBLIC_DOWNLOAD_URL || "https://do
 
 function fail(code) { throw new Error(code); }
 function run(args) {
-  const result = spawnSync("aws", args, { cwd:root, env:process.env, stdio:"inherit", shell:process.platform==="win32", windowsHide:true });
+  const result = spawnSync(process.platform === "win32" ? "aws.exe" : "aws", args, { cwd:root, env:process.env, stdio:"inherit", shell:false, windowsHide:true });
   if (result.error) throw result.error;
   if (result.status !== 0) fail("AVERIDI_DESKTOP_UPLOAD_FAILED");
 }
