@@ -178,7 +178,7 @@ test("release builder requires HTTPS feed and enforces code signing", () => {
   assert.notEqual(unsigned.status, 0);
   assert.match(unsigned.stderr, /AVERIDI_DESKTOP_RELEASE_BUILD=true is required/);
 
-  const signingEnv = { ...baseEnv, AVERIDI_DESKTOP_UPDATE_URL: "https://updates.example.com/averidi" };
+  const signingEnv = { ...baseEnv, AVERIDI_DESKTOP_UPDATE_URL: "https://downloads.averidi.com/desktop" };
   if (process.platform === "win32") {
     signingEnv.WIN_CSC_LINK = "test-certificate.pfx";
     signingEnv.WIN_CSC_KEY_PASSWORD = "test-password";
@@ -198,8 +198,25 @@ test("release builder requires HTTPS feed and enforces code signing", () => {
   assert.equal(configured.status, 0, configured.stderr);
   const result = JSON.parse(configured.stdout);
   assert.equal(result.publish[0].provider, "generic");
-  assert.equal(result.publish[0].url, "https://updates.example.com/averidi");
+  assert.equal(result.publish[0].url, "https://downloads.averidi.com/desktop");
   assert.equal(result.forceCodeSigning, true);
   assert.equal(result.verify, true);
   if (process.platform === "win32") assert.deepEqual(result.publisherName, ["Averidi Test Publisher"]);
+
+  const preview = spawnSync(process.execPath, ["-e", "const c=require('./electron-builder.config.cjs'); process.stdout.write(JSON.stringify({version:c.extraMetadata.version,url:c.publish[0].url}))"], {
+    cwd: process.cwd(),
+    env: { ...signingEnv, AVERIDI_DESKTOP_CHANNEL: "preview", AVERIDI_DESKTOP_VERSION: "1.0.0-rc.1", AVERIDI_DESKTOP_UPDATE_URL: "https://downloads.averidi.com/desktop/preview" },
+    encoding: "utf8"
+  });
+  assert.equal(preview.status, 0, preview.stderr);
+  assert.deepEqual(JSON.parse(preview.stdout), { version: "1.0.0-rc.1", url: "https://downloads.averidi.com/desktop/preview" });
+
+  const crossedChannel = spawnSync(process.execPath, ["-e", "require('./electron-builder.config.cjs')"], {
+    cwd: process.cwd(),
+    env: { ...signingEnv, AVERIDI_DESKTOP_CHANNEL: "preview", AVERIDI_DESKTOP_VERSION: "1.0.0-rc.1", AVERIDI_DESKTOP_UPDATE_URL: "https://downloads.averidi.com/desktop" },
+    encoding: "utf8"
+  });
+  assert.notEqual(crossedChannel.status, 0);
+  assert.match(crossedChannel.stderr, /DESKTOP_UPDATE_FEED_CHANNEL_MISMATCH/);
+
 });
