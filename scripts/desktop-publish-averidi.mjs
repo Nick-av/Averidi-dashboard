@@ -8,9 +8,13 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const directory = path.resolve(process.argv[2] || path.join(root,"release-assets"));
 const bucket = process.env.AVERIDI_DESKTOP_STORAGE_BUCKET?.trim();
 const endpoint = process.env.AVERIDI_DESKTOP_STORAGE_ENDPOINT?.trim();
-const prefix = (process.env.AVERIDI_DESKTOP_STORAGE_PREFIX || "desktop").replace(/^\/+|\/+$/g,"");
+const channel = process.env.AVERIDI_DESKTOP_CHANNEL || "production";
+const channelPaths = { production: "/desktop", preview: "/desktop/preview", development: "/desktop/development" };
+if (!Object.prototype.hasOwnProperty.call(channelPaths, channel)) throw new Error("AVERIDI_DESKTOP_CHANNEL_INVALID");
+const expectedPrefix = channel === "production" ? "desktop" : "desktop/" + channel;
+const prefix = (process.env.AVERIDI_DESKTOP_STORAGE_PREFIX || expectedPrefix).replace(/^\/+|\/+$/g,"");
 const region = process.env.AWS_REGION || "auto";
-const publicUrl = process.env.AVERIDI_DESKTOP_PUBLIC_DOWNLOAD_URL || "https://downloads.averidi.com/desktop";
+const publicUrl = process.env.AVERIDI_DESKTOP_PUBLIC_DOWNLOAD_URL || "https://downloads.averidi.com" + channelPaths[channel];
 
 function fail(code) { throw new Error(code); }
 function run(args) {
@@ -22,10 +26,10 @@ if (!bucket || !endpoint || !process.env.AWS_ACCESS_KEY_ID || !process.env.AWS_S
   fail("AVERIDI_DESKTOP_OBJECT_STORAGE_CREDENTIALS_REQUIRED");
 }
 const url = new URL(publicUrl);
-if (url.protocol !== "https:" || url.hostname !== "downloads.averidi.com" || url.pathname.replace(/\/$/,"") !== "/desktop" || url.search || url.hash) fail("AVERIDI_DESKTOP_PUBLIC_URL_INVALID");
+if (url.protocol !== "https:" || url.hostname !== "downloads.averidi.com" || url.pathname.replace(/\/$/,"") !== channelPaths[channel] || url.search || url.hash) fail("AVERIDI_DESKTOP_PUBLIC_URL_CHANNEL_MISMATCH");
 const endpointUrl = new URL(endpoint);
 if (endpointUrl.protocol !== "https:" || endpointUrl.username || endpointUrl.password) fail("AVERIDI_DESKTOP_STORAGE_ENDPOINT_INVALID");
-if (prefix !== "desktop") fail("AVERIDI_DESKTOP_STORAGE_PREFIX_INVALID");
+if (prefix !== expectedPrefix) fail("AVERIDI_DESKTOP_STORAGE_PREFIX_INVALID");
 const required = [
   "Averidi-Dashboard-Windows-x64.exe",
   "Averidi-Dashboard-macOS-arm64.dmg",
