@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: Exact semantic version shared by all native builds
+        description: Use -dev.N for development, -rc.N for preview, and stable x.y.z for production
         required: true
         type: string
       channel:
@@ -111,15 +111,15 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: "22"
-      - uses: actions/download-artifact@v7
+      - uses: actions/download-artifact@v8
         with:
           name: averidi-desktop-${{ inputs.channel }}-windows-x64
           path: .averidi-release-input/windows
-      - uses: actions/download-artifact@v7
+      - uses: actions/download-artifact@v8
         with:
           name: averidi-desktop-${{ inputs.channel }}-macos-arm64
           path: .averidi-release-input/macos-arm64
-      - uses: actions/download-artifact@v7
+      - uses: actions/download-artifact@v8
         with:
           name: averidi-desktop-${{ inputs.channel }}-macos-x64
           path: .averidi-release-input/macos-x64
@@ -153,7 +153,7 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: "22"
-      - uses: actions/download-artifact@v7
+      - uses: actions/download-artifact@v8
         with:
           name: averidi-desktop-release-${{ inputs.channel }}-${{ inputs.version }}
           path: release-assets

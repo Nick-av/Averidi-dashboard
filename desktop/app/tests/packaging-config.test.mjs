@@ -78,5 +78,5 @@ test("Windows signed releases require and embed the exact trusted update publish
 test("desktop installer config rejects malformed version values", () => {
   const result = runConfig({ AVERIDI_DESKTOP_VERSION: "release-latest" });
   assert.notEqual(result.status, 0);
-  assert.match(result.stderr, /valid semantic version/);
+  assert.match(result.stderr, /DESKTOP_RELEASE_VERSION_INVALID/);
 });
