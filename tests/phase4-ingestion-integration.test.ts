@@ -22,7 +22,7 @@ test("Phase 4: selected Excel worksheet survives storage, queue and worker profi
   const bytes=Buffer.from(await workbook.xlsx.writeBuffer());
   const versionId=randomUUID(),key=dashboardStorageKey(workspace.id,dataset.id,versionId);
   await writeDashboardObject(key,bytes);
-  await dashboardDb.dashboardDatasetVersion.create({data:{id:versionId,datasetId:dataset.id,version:1,storageKey:key,fileSize:BigInt(bytes.length),checksum:createHash("sha256").update(bytes).digest("hex")}});
+  await dashboardDb.dashboardDatasetVersion.create({data:{id:versionId,datasetId:dataset.id,version:1,sourceFormat:"XLSX",sourceWorksheetName:"Costs",storageKey:key,fileSize:BigInt(bytes.length),checksum:createHash("sha256").update(bytes).digest("hex")}});
   const job=await dashboardDb.dashboardJob.create({data:{workspaceId:workspace.id,kind:"DATASET_PROFILE",idempotencyKey:"profile_"+versionId,payload:{datasetId:dataset.id,versionId,format:"xlsx",worksheetName:"Costs"}}});
   const finished=await runDashboardWorkerOnce();
   assert.equal(finished.claimed,true);
