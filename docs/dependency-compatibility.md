@@ -7,7 +7,7 @@ The branch now upgrades `prisma` and `@prisma/client` together to 7.10.1 and use
 - `@prisma/adapter-pg` 7.10.1
 - `pg` 8.16.3
 - `dotenv` 16.6.1
-- A shared Dashboard Prisma-client factory keeps runtime, migration, recovery and acceptance connections on the same adapter and connection-pool settings.
+- A shared Dashboard Prisma-client factory keeps runtime, migration, recovery and acceptance connections on the same adapter and connection-pool settings. The version-matched `@prisma/internals` package is used only by database verification scripts to obtain the DMMF; the app runtime does not depend on Prisma internals.
 
 The repository is explicitly configured as an ES module as required by Prisma 7. The existing `.js` files are browser-only scripts and contain no CommonJS entry points; Node CommonJS scripts retain the `.cjs` extension. The schema continues using the legacy `prisma-client-js` generator for the smallest compatible import change; the provider remains supported in Prisma 7 but is deprecated for future migration. The database URL has moved out of `schema.prisma` into `prisma.config.ts`. The config explicitly loads `.env.local` and `.env`, and uses the migration URL for CLI operations when supplied.
 
