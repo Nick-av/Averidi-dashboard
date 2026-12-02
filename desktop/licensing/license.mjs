@@ -118,7 +118,7 @@ export function evaluateDesktopLicense(token, {
     entitlements: p.entitlements
   };
   if (p.expiresAt !== null && current >= Date.parse(p.expiresAt)) {
-    if (p.offlineUntil !== null && Date.parse(p.offlineUntil) > Date.parse(p.expiresAt) && current <= Date.parse(p.offlineUntil)) return { status: "OFFLINE_GRACE", license: summary };
+    if (p.offlineUntil !== null && Date.parse(p.offlineUntil) > Date.parse(p.expiresAt) && current < Date.parse(p.offlineUntil)) return { status: "OFFLINE_GRACE", license: summary };
     return { status: "EXPIRED", license: summary };
   }
   return { status: "ACTIVE", license: summary };
