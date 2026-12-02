@@ -377,6 +377,7 @@ model DashboardWorkspaceInvitation {
   invitedBy    DashboardUser      @relation(fields: [invitedById], references: [id], onDelete: Cascade)
 
   @@index([workspaceId, expiresAt])
+  @@index([workspaceId, invitedEmail])
 }
 
 model DashboardSubscription {
