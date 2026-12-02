@@ -2,7 +2,7 @@
 
 This independent development repository contains the Dashboard-owned project extracted from `sales_solutions/dashboard-standalone/`. Its 270 relevant source commits are preserved in `docs/history/averidi-dashboard.bundle` as Dashboard-only history, with original authors, committers, timestamps and source-commit references. The GitHub development branch starts with a verified snapshot import; the bundle contains the complete extracted ancestry. See [repository extraction](docs/repository-extraction.md) for provenance and verification.
 
-The full Dashboard feature migration remains incomplete. Existing features still in the sales repository must be transferred and verified separately.
+The extracted Dashboard application baseline is preserved in full: the source tree and Prisma migrations match the frozen Dashboard-only source snapshot, and the complete 270-commit Dashboard history is retained in the bundle. The former sales repository also contains the separate website and Averidi Analyst products; those are intentionally excluded and are not missing Dashboard features. The extraction boundary is the recorded source commit, so changes made after that frozen commit are not implicitly included.
 
 - Independent Next.js package with isolated routing at `/dashboard/app` (for future canonical-domain reverse proxy).
 - Dashboard-only Prisma schema via `DASHBOARD_DATABASE_URL`, with no foreign keys to other applications.
@@ -10,7 +10,7 @@ The full Dashboard feature migration remains incomplete. Existing features still
 - Local email/password authentication and browser-session code, administrative APIs, subscription entitlements and independent background-worker infrastructure.
 - External Averidi integrations remain inactive; no website or Analyst source or runtime is required by this repository.
 
-This extraction does not certify application release readiness. Complete the remaining feature migration, schema consistency, independent billing, integration and browser acceptance before release. The original extraction preserved its source baseline. Subsequent development infrastructure fixes align worker lease fields with the existing migration.
+The application code has since been extended for hosted delivery, PWA installation and updates, offline Windows/macOS desktop delivery, local data storage and recovery, desktop licensing, and independent Stripe/PayPal billing. Worker lease fields are aligned between Prisma and migrations, and the native TypeScript integration contract is generated and checked against its committed JSON Schema artifact. This is code completion, not deployment: production staging, real provider/email/storage/monitoring configuration, desktop signing and update-feed configuration, and hosted end-to-end acceptance still require their dedicated external environments. Google Workspace and Microsoft 365 connectors remain subsequent work; the integration bridge remains disabled until separately authorized and provisioned.
 
 Run all commands from this repository's root. Use Node 22 for application development and CI.
 
