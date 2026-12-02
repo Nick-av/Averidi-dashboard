@@ -184,7 +184,19 @@ function sqlLiteral(value) {
 function createDashboardPrismaClient(applicationRoot, url) {
   const require = createRequire(path.join(applicationRoot, "package.json"));
   const { PrismaClient } = require("@prisma/client");
-  return new PrismaClient({ datasources: { db: { url } } });
+  const { PrismaPg } = require("@prisma/adapter-pg");
+  const connection = new URL(url);
+  const schema = connection.searchParams.get("schema") || "public";
+  if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(schema)) throw new Error("DESKTOP_DATABASE_INVALID_SCHEMA");
+  const existingOptions = connection.searchParams.get("options") || "";
+  connection.searchParams.set("options", [existingOptions, `-c search_path=${schema}`].filter(Boolean).join(" "));
+  const adapter = new PrismaPg({
+    connectionString: connection.toString(),
+    max: 4,
+    connectionTimeoutMillis: 10_000,
+    idleTimeoutMillis: 30_000
+  }, { schema });
+  return new PrismaClient({ adapter });
 }
 
 function adminConnectionUrl(port, adminPassword) {
