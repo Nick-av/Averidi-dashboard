@@ -6,7 +6,7 @@ const write=args.includes('--write');
 if(args.length!==1||!['--write','--check'].includes(args[0]))throw Error('Use --write or --check');
 const {schemas}=dashboardContractArtifacts();
 const path='contracts/v1/schemas.json';
-const expected=JSON.stringify(schemas,null,2)+'\\n';
+const expected=JSON.stringify(schemas,null,2)+'\n';
 if(write){
  await mkdir('contracts/v1',{recursive:true});
  await writeFile(path,expected);

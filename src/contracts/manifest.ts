@@ -34,7 +34,7 @@ export function dashboardContractArtifacts(){
   const {$schema,...definition}=z.toJSONSchema(schema,{target:'draft-2020-12'});
   return [name,definition];
  }));
- const schemas={$schema:'https://json-schema.org/draft/2020-12/schema',title:'Averidi Dashboard v1 wire contract definitions',version:'1.0',$defs:definitions};
+ const schemas={$schema:'https://json-schema.org/draft/2020-12/schema',title:'Dashboard v1 wire contract definitions',version:'1.0',$defs:definitions};
  const administrationOperations=adminOperationCatalog.map(({path,methods})=>({
   path,
   methods:Object.fromEntries(Object.entries(methods).map(([method,requestSchema])=>[method,{
