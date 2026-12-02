@@ -38,7 +38,7 @@ jobs:
       NEXT_TELEMETRY_DISABLED: "1"
       AVERIDI_DESKTOP_RELEASE_BUILD: "true"
       AVERIDI_DESKTOP_VERSION: ${{ inputs.version }}
-      AVERIDI_DESKTOP_UPDATE_URL: ${{ secrets.AVERIDI_DESKTOP_UPDATE_URL }}
+      AVERIDI_DESKTOP_UPDATE_URL: ${{ github.server_url }}/${{ github.repository }}/releases/latest/download
       AVERIDI_DESKTOP_LICENSE_PUBLIC_KEY: ${{ secrets.AVERIDI_DESKTOP_LICENSE_PUBLIC_KEY }}
       CSC_IDENTITY_AUTO_DISCOVERY: "false"
     steps:
@@ -146,35 +146,10 @@ jobs:
         with:
           pattern: averidi-dashboard-desktop-${{ inputs.version }}-*
           path: downloaded-artifacts
-      - name: Verify the complete installer set and generate checksums
-        shell: bash
+      - name: Assemble platform installers and generic updater metadata
         env:
           RELEASE_VERSION: ${{ inputs.version }}
-        run: |
-          set -euo pipefail
-          mkdir -p release-assets
-          while IFS= read -r -d '' file; do
-            case "$(basename "$file")" in
-              Averidi-Dashboard-Windows-x64.exe|Averidi-Dashboard-macOS-arm64.dmg|Averidi-Dashboard-macOS-x64.dmg|Averidi-Dashboard-macOS-arm64.zip|Averidi-Dashboard-macOS-x64.zip)
-                cp "$file" release-assets/
-                ;;
-            esac
-          done < <(find downloaded-artifacts -type f -print0)
-          for asset in \
-            Averidi-Dashboard-Windows-x64.exe \
-            Averidi-Dashboard-macOS-arm64.dmg \
-            Averidi-Dashboard-macOS-x64.dmg \
-            Averidi-Dashboard-macOS-arm64.zip \
-            Averidi-Dashboard-macOS-x64.zip; do
-            test -s "release-assets/$asset" || { echo "Missing required signed release asset: $asset" >&2; exit 1; }
-          done
-          (cd release-assets && sha256sum \
-            Averidi-Dashboard-Windows-x64.exe \
-            Averidi-Dashboard-macOS-arm64.dmg \
-            Averidi-Dashboard-macOS-x64.dmg \
-            Averidi-Dashboard-macOS-arm64.zip \
-            Averidi-Dashboard-macOS-x64.zip > SHA256SUMS.txt)
-          test -s release-assets/SHA256SUMS.txt
+        run: node scripts/desktop-release-assets.mjs downloaded-artifacts release-assets "$RELEASE_VERSION"
       - name: Publish versioned GitHub Release and customer download assets
         env:
           GH_TOKEN: ${{ github.token }}
