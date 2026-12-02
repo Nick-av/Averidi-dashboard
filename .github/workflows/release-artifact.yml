@@ -28,6 +28,14 @@ jobs:
       RELEASE_VERSION: ${{ inputs.version }}
       RELEASE_CHANNEL: ${{ inputs.channel }}
     steps:
+      - name: Require the reviewed application source branch
+        env:
+          SOURCE_REF: ${{ github.ref }}
+        run: |
+          if [ "$SOURCE_REF" != "refs/heads/dashboard_apps" ]; then
+            echo "::error::Application release artifacts must be built from dashboard_apps."
+            exit 1
+          fi
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
