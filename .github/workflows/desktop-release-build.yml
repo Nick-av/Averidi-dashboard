@@ -153,13 +153,13 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p release-assets
-          find downloaded-artifacts -type f \\( \
-            -name 'Averidi-Dashboard-Windows-x64.exe' -o \
-            -name 'Averidi-Dashboard-macOS-arm64.dmg' -o \
-            -name 'Averidi-Dashboard-macOS-x64.dmg' -o \
-            -name 'Averidi-Dashboard-macOS-arm64.zip' -o \
-            -name 'Averidi-Dashboard-macOS-x64.zip' \\) \
-            -exec cp {} release-assets/ \;
+          while IFS= read -r -d '' file; do
+            case "$(basename "$file")" in
+              Averidi-Dashboard-Windows-x64.exe|Averidi-Dashboard-macOS-arm64.dmg|Averidi-Dashboard-macOS-x64.dmg|Averidi-Dashboard-macOS-arm64.zip|Averidi-Dashboard-macOS-x64.zip)
+                cp "$file" release-assets/
+                ;;
+            esac
+          done < <(find downloaded-artifacts -type f -print0)
           for asset in \
             Averidi-Dashboard-Windows-x64.exe \
             Averidi-Dashboard-macOS-arm64.dmg \
