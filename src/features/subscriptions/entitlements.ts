@@ -36,7 +36,7 @@ export async function workspaceDashboardEntitlement(actor:VerifiedDashboardActor
    return {active:true,planCode:licence.license?.planCode??null,checkedAt:new Date().toISOString()};
   }
   if(licence.status!=="NOT_ACTIVATED")return {active:false,planCode:null,checkedAt:new Date().toISOString()};
-  const trial=await dashboardTrialForActor(actor);
+  const trial=await workspaceDashboardTrial(actor,workspaceId);
   return trial?.active?{active:true,planCode:"TRIAL",checkedAt:new Date().toISOString()}:{active:false,planCode:null,checkedAt:new Date().toISOString()};
  }
  const row=await dashboardDb.dashboardSubscription.findUnique({where:{workspaceId},select:{planCode:true,status:true,currentPeriodEnd:true,accessSuspended:true,billingPlan:{select:{active:true,entitlements:true}}}});
