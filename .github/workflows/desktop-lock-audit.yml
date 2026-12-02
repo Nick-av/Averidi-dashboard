@@ -1,4 +1,5 @@
 name: Desktop dependency lock and audit
+# Rebuild lockfiles after the Prisma Effect security override.
 
 on:
   push:

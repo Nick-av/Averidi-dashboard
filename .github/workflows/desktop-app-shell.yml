@@ -63,7 +63,7 @@ jobs:
         with:
           node-version: "22"
       - name: Install pinned platform PostgreSQL binaries
-        run: npm install --no-package-lock --no-audit --no-fund
+        run: npm ci --no-audit --no-fund
       - name: Fetch checksum-pinned PostgreSQL 18.7 backup utilities
         run: node ../backup/fetch-tools.mjs
       - name: Check desktop shell, database and licence module syntax

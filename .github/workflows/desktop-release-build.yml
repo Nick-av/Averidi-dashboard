@@ -52,7 +52,7 @@ jobs:
         run: npm run build
       - name: Install desktop packager and platform PostgreSQL dependencies
         working-directory: desktop/app
-        run: npm install --no-package-lock --no-audit --no-fund
+        run: npm ci --no-audit --no-fund
       - name: Prepare Windows signing credentials
         if: runner.os == 'Windows'
         shell: pwsh
