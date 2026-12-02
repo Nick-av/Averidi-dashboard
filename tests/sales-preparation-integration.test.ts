@@ -14,6 +14,7 @@ import {generateWorkspaceDashboard,readWorkspaceDashboardData,refreshWorkspaceDa
 import {POST as upload} from '../src/app/api/workspaces/[workspaceId]/datasets/[datasetId]/sales-upload/route';
 import {POST as prepareRoute} from '../src/app/api/workspaces/[workspaceId]/datasets/[datasetId]/sales/route';
 after(()=>db.$disconnect());
+process.env.DASHBOARD_WORKER_ENABLED='true';
 test('Sales upload to dashboard uses isolated snapshots, supports filters and refresh, refuses shared-source replacement and unauthorized access',async()=>{
  const secret=process.env.DASHBOARD_SESSION_SECRET;process.env.DASHBOARD_SESSION_SECRET='sales-flow-isolated-fixture-'.repeat(4);
  const user=await db.dashboardUser.create({data:{externalSubject:'sales|'+randomUUID()}}),viewer=await db.dashboardUser.create({data:{externalSubject:'sales-viewer|'+randomUUID()}});
