@@ -79,8 +79,8 @@ jobs:
       AVERIDI_DESKTOP_VERSION: 0.1.${{ github.run_number }}
       CSC_IDENTITY_AUTO_DISCOVERY: "false"
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: "22"
           cache: npm
@@ -169,7 +169,7 @@ jobs:
           rm -rf "$installpath"
           hdiutil detach "$mountpoint" -quiet
           trap - EXIT
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: desktop-installer-smoke-${{ matrix.label }}-${{ github.run_number }}
           path: desktop/app/artifacts/*

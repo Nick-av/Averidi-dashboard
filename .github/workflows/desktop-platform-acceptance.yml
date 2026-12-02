@@ -71,8 +71,8 @@ jobs:
       AVERIDI_DESKTOP_VERSION: 0.1.${{ github.run_number }}
       CSC_IDENTITY_AUTO_DISCOVERY: "false"
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: "22"
           cache: npm
@@ -187,7 +187,7 @@ jobs:
           test ! -e "$installpath"
           marker="$(find "$HOME" -name 'number-38-acceptance-marker.txt' -type f -print -quit)"
           test -n "$marker"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: desktop-platform-acceptance-${{ matrix.label }}-${{ github.run_number }}
           path: desktop/app/artifacts/*
@@ -219,8 +219,8 @@ jobs:
       DASHBOARD_EMAIL_FROM: Averidi Dashboard <support@averidi.com>
       DASHBOARD_PUBLIC_URL: https://app.averidi.com
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: "22"
           cache: npm

@@ -41,8 +41,8 @@ jobs:
       AVERIDI_DESKTOP_LICENSE_PUBLIC_KEY: ${{ secrets.AVERIDI_DESKTOP_LICENSE_PUBLIC_KEY }}
       CSC_IDENTITY_AUTO_DISCOVERY: "false"
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: "22"
           cache: npm
@@ -123,7 +123,7 @@ jobs:
           codesign --verify --deep --strict --verbose=2 "$app"
           xcrun stapler validate "$app"
           xcrun stapler validate "$dmg"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: averidi-dashboard-desktop-${{ inputs.version }}-${{ matrix.label }}
           path: desktop/app/artifacts/*

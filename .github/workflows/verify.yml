@@ -36,10 +36,10 @@ jobs:
       CHECKPOINT_DISABLE: "1"
       NEXT_TELEMETRY_DISABLED: "1"
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
@@ -59,7 +59,7 @@ jobs:
         run: npm run verify:development-infrastructure -- --existing-test-database
       - name: Retain verification results on success or failure
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: dashboard-verification-${{ github.sha }}-${{ github.run_attempt }}
           path: |
@@ -107,8 +107,8 @@ jobs:
       NEXT_TELEMETRY_DISABLED: "1"
       DASHBOARD_BROWSER_A11Y_REPORT_DIRECTORY: ${{ github.workspace }}/.local/verification/accessibility
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
@@ -145,7 +145,7 @@ jobs:
         run: node scripts/test-auth-worker.mjs tests/browser/desktop-authentication.test.ts
       - name: Retain per-browser accessibility audit reports
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: dashboard-accessibility-${{ github.sha }}-${{ github.run_attempt }}
           path: .local/verification/accessibility/*-accessibility.json
