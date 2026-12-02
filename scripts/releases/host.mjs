@@ -5,7 +5,7 @@ import {spawn} from 'node:child_process';
 import {setTimeout as delay} from 'node:timers/promises';
 import {randomUUID,createHash,randomBytes,timingSafeEqual} from 'node:crypto';
 import {z} from 'zod';
-import {hostRoot,verifyRelease,atomicJson,digestPattern,within} from './artifact.mjs';
+import {hostRoot,hostChannel,verifyRelease,atomicJson,digestPattern,within} from './artifact.mjs';
 const settings=z.object({port:z.number().int().min(1024).max(65535),readyTimeoutSeconds:z.number().int().min(5).max(180).default(60),stopTimeoutSeconds:z.number().int().min(1).max(600).default(45),env:z.record(z.string(),z.string())}).strict();
 const stateSchema=z.object({format:z.literal(1),current:z.string().regex(digestPattern).nullable(),previous:z.string().regex(digestPattern).nullable(),migrationDigest:z.string().regex(digestPattern).nullable(),maintenance:z.boolean()}).strict();
 const requestSchema=z.discriminatedUnion('action',[
@@ -16,15 +16,19 @@ const requestSchema=z.discriminatedUnion('action',[
 const safe=error=>error instanceof Error&&/^RELEASE_[A-Z_]+$/.test(error.message)?error.message:'RELEASE_OPERATION_FAILED';
 async function privateJson(file){const s=await lstat(file);if(!s.isFile()||s.isSymbolicLink()||s.uid!==process.getuid()||(s.mode&0o077)||s.size>32768)throw Error('RELEASE_PRIVATE_CONFIG_REQUIRED');return JSON.parse(await readFile(file,'utf8'));}
 export async function runtimeSettings(root){
+ const channel=await hostChannel(root);
  const config=settings.parse(await privateJson(path.join(root,'runtime.json')));
  for(const key of Object.keys(config.env))if(!/^DASHBOARD_[A-Z0-9_]+$/.test(key)||/DASHBOARD_(?:MIGRATION|DEV_|TEST_|BROWSER|PG_BIN)/.test(key))throw Error('RELEASE_RUNTIME_KEY_REJECTED');
- validateProductionRuntimeEnv(config.env,root);
- const env={PATH:process.env.PATH,NODE_ENV:'production',NEXT_TELEMETRY_DISABLED:'1',CHECKPOINT_DISABLE:'1',...config.env,DASHBOARD_MIGRATION_DATABASE_URL:'',DASHBOARD_EXTERNAL_INTEGRATIONS_ENABLED:'false',DASHBOARD_ADMIN_BRIDGE_ENABLED:'false',DASHBOARD_WORKER_ENABLED:'true',DASHBOARD_RELEASE_MODE:config.env.DASHBOARD_RELEASE_MODE??'OFF'};
- return {...config,env};
+ if(config.env.DASHBOARD_RELEASE_CHANNEL!==undefined&&config.env.DASHBOARD_RELEASE_CHANNEL!==channel)throw Error('RELEASE_RUNTIME_CHANNEL_MISMATCH');
+ if(channel!=='production'&&config.env.DASHBOARD_RELEASE_CHANNEL!==channel)throw Error('RELEASE_RUNTIME_CHANNEL_REQUIRED');
+ validateProductionRuntimeEnv(config.env,root,channel);
+ const env={PATH:process.env.PATH,NODE_ENV:'production',NEXT_TELEMETRY_DISABLED:'1',CHECKPOINT_DISABLE:'1',...config.env,DASHBOARD_RELEASE_CHANNEL:channel,DASHBOARD_MIGRATION_DATABASE_URL:'',DASHBOARD_EXTERNAL_INTEGRATIONS_ENABLED:'false',DASHBOARD_ADMIN_BRIDGE_ENABLED:'false',DASHBOARD_WORKER_ENABLED:'true',DASHBOARD_RELEASE_MODE:config.env.DASHBOARD_RELEASE_MODE??'OFF'};
+ return {...config,channel,env};
 }
-export function validateProductionRuntimeEnv(env,hostDirectory){
+export function validateProductionRuntimeEnv(env,hostDirectory,channel=env.DASHBOARD_RELEASE_CHANNEL??'production'){
  const required=["DASHBOARD_DATABASE_URL","DASHBOARD_STORAGE_BACKEND","DASHBOARD_STORAGE_ROOT","DASHBOARD_PUBLIC_URL","DASHBOARD_PUBLIC_ORIGIN","DASHBOARD_SESSION_SECRET","DASHBOARD_SESSION_VERSION","DASHBOARD_EMAIL_API_KEY","DASHBOARD_EMAIL_FROM","DASHBOARD_STORAGE_BACKUP_KEY","DASHBOARD_RELEASE_MODE","DASHBOARD_EXTERNAL_INTEGRATIONS_ENABLED","DASHBOARD_ADMIN_BRIDGE_ENABLED","DASHBOARD_BILLING_ENABLED","DASHBOARD_BILLING_SELF_SERVICE_ENABLED","DASHBOARD_DATA_CONNECTORS_ENABLED"];
  if(required.some(key=>typeof env[key]!=="string"||!env[key].trim()))throw Error("RELEASE_REQUIRED_SETTING_MISSING");
+ if(!['development','preview','production'].includes(channel)||(env.DASHBOARD_RELEASE_CHANNEL!==undefined&&env.DASHBOARD_RELEASE_CHANNEL!==channel)||(channel!=='production'&&env.DASHBOARD_RELEASE_CHANNEL!==channel))throw Error('RELEASE_RUNTIME_CHANNEL_MISMATCH');
  const publicUrl=new URL(env.DASHBOARD_PUBLIC_URL),origin=new URL(env.DASHBOARD_PUBLIC_ORIGIN);
  const validOrigin=url=>url.protocol==="https:"&&!!url.hostname&&!url.username&&!url.password&&url.pathname==="/"&&!url.search&&!url.hash;
  if(!validOrigin(publicUrl)||!validOrigin(origin)||publicUrl.origin!==origin.origin)throw Error("RELEASE_PUBLIC_ORIGIN_REJECTED");
@@ -66,8 +70,13 @@ export function validateProductionRuntimeEnv(env,hostDirectory){
  }
  const database=new URL(env.DASHBOARD_DATABASE_URL);
  if(!["postgres:","postgresql:"].includes(database.protocol)||!database.hostname||!database.username||!database.password||database.password.includes("REPLACE")||database.pathname.length<2||/^(averidi|averidi_dev|sales_solutions|analyst|postgres|template0|template1)$/i.test(decodeURIComponent(database.pathname.slice(1))))throw Error("RELEASE_DATABASE_REJECTED");
+ const databaseName=decodeURIComponent(database.pathname.slice(1));
+ const storageIdentity=env.DASHBOARD_STORAGE_BACKEND==='local'?path.resolve(env.DASHBOARD_STORAGE_ROOT):env.DASHBOARD_OBJECT_BUCKET;
+ const channelPattern=channel==='development'?/(?:^|[-_])(?:dev|development)(?:[-_]|$)/:/(?:^|[-_])(?:preview|staging)(?:[-_]|$)/;
+ if(channel!=='production'&&(!channelPattern.test(databaseName.toLowerCase())||!channelPattern.test(storageIdentity.toLowerCase())))throw Error('RELEASE_CHANNEL_DATA_ISOLATION_REJECTED');
+ if(channel==='production'&&env.DASHBOARD_RELEASE_CHANNEL==='production'&&/(?:^|[-_])(?:dev|development|preview|staging|test)(?:[-_]|$)/i.test(databaseName+' '+storageIdentity))throw Error('RELEASE_CHANNEL_DATA_ISOLATION_REJECTED');
  if(env.DASHBOARD_RATE_LIMIT_TRUST_PROXY==="true"&&env.DASHBOARD_RATE_LIMIT_IP_HEADER!=="x-dashboard-client-ip")throw Error("RELEASE_TRUSTED_PROXY_HEADER_REJECTED");
- return {publicOrigin:origin.origin,database:decodeURIComponent(database.pathname.slice(1)),storageBackend:env.DASHBOARD_STORAGE_BACKEND,releaseMode:env.DASHBOARD_RELEASE_MODE};
+ return {channel,publicOrigin:origin.origin,database:databaseName,storageBackend:env.DASHBOARD_STORAGE_BACKEND,releaseMode:env.DASHBOARD_RELEASE_MODE};
 }
 export async function validateProductionConfiguration(folder){
  const root=await hostRoot(folder),config=await runtimeSettings(root);
@@ -75,7 +84,7 @@ export async function validateProductionConfiguration(folder){
  if(Object.keys(migration).length!==1||typeof migration.DASHBOARD_MIGRATION_DATABASE_URL!=="string")throw Error("RELEASE_MIGRATION_CONFIG_REJECTED");
  const runtimeUrl=new URL(config.env.DASHBOARD_DATABASE_URL),ownerUrl=new URL(migration.DASHBOARD_MIGRATION_DATABASE_URL);
  if(!["postgres:","postgresql:"].includes(ownerUrl.protocol)||runtimeUrl.hostname!==ownerUrl.hostname||runtimeUrl.port!==ownerUrl.port||runtimeUrl.pathname!==ownerUrl.pathname||(runtimeUrl.searchParams.get("schema")??"public")!==(ownerUrl.searchParams.get("schema")??"public")||runtimeUrl.username===ownerUrl.username||!ownerUrl.password||ownerUrl.password.includes("REPLACE")||ownerUrl.username.includes("REPLACE"))throw Error("RELEASE_MIGRATION_DATABASE_REJECTED");
- return {product:"averidi-dashboard",runtime:validateProductionRuntimeEnv(config.env,root),migrationDatabase:decodeURIComponent(ownerUrl.pathname.slice(1)),runtimeRole:decodeURIComponent(runtimeUrl.username),migrationRole:decodeURIComponent(ownerUrl.username)};
+ return {product:"averidi-dashboard",channel:config.channel,runtime:validateProductionRuntimeEnv(config.env,root,config.channel),migrationDatabase:decodeURIComponent(ownerUrl.pathname.slice(1)),runtimeRole:decodeURIComponent(runtimeUrl.username),migrationRole:decodeURIComponent(ownerUrl.username)};
 }
 async function state(root){try{return stateSchema.parse(await privateJson(path.join(root,'state.json')));}catch(e){if(e.code!=='ENOENT')throw e;return {format:1,current:null,previous:null,migrationDigest:null,maintenance:false};}}
 function start(command,args,cwd,env,ipc=false){
@@ -90,13 +99,13 @@ export async function releaseHost(folder,signal){
  // The internal entry point must actually own the kernel flock, not merely claim an environment flag.
  let locked=false;for(const fd of await readdir('/proc/self/fd')){try{const detail=await readFile('/proc/self/fdinfo/'+fd,'utf8');const stat=await import('node:fs/promises').then(fs=>fs.stat('/proc/self/fd/'+fd));const lock=await lstat(path.join(root,'host.lock'));if(stat.ino===lock.ino&&stat.dev===lock.dev&&/FLOCK\s+ADVISORY\s+WRITE\s+/.test(detail))locked=true;}catch{}}
  if(!locked)throw Error('RELEASE_HOST_LOCK_REQUIRED');await chmod(path.join(root,'host.lock'),0o600);
- const config=await runtimeSettings(root);let current=await state(root),web=null,worker=null,transitioning=false,closing=false,failed=false,queue=Promise.resolve();
+ const config=await runtimeSettings(root),channel=config.channel;let current=await state(root),web=null,worker=null,transitioning=false,closing=false,failed=false,queue=Promise.resolve();
  const configHash=createHash('sha256').update(await readFile(path.join(root,'runtime.json'))).digest('hex');
  const save=async value=>{await atomicJson(path.join(root,'state.json'),value);current=value;};
  const audit=async(event,details={})=>appendFile(path.join(root,'events.jsonl'),JSON.stringify({at:new Date().toISOString(),event,...details})+'\n',{mode:0o600});
  async function halt(){await stop(worker,config.stopTimeoutSeconds);await stop(web,config.stopTimeoutSeconds);worker=null;web=null;}
  async function launch(id){
-  const release=path.join(root,'releases',id);await verifyRelease(release,id);
+  const release=path.join(root,'releases',id);await verifyRelease(release,id,channel);
   await run(['--import','tsx','scripts/releases/preflight.mjs'],release,config.env,'RELEASE_DATABASE_PREFLIGHT_FAILED');
   await run(['--import','tsx','scripts/check-database.mjs'],release,config.env,'RELEASE_DATABASE_SCHEMA_PREFLIGHT_FAILED');
   await run(['--import','tsx','scripts/check-storage.mjs'],release,{...config.env,DASHBOARD_STORAGE_WRITE_CHECK:'true'});
@@ -120,12 +129,12 @@ export async function releaseHost(folder,signal){
   if(request.expectedCurrent!==current.current)throw Error('RELEASE_STALE_STATE');
   if(configHash!==createHash('sha256').update(await readFile(path.join(root,'runtime.json'))).digest('hex'))throw Error('RELEASE_CONFIG_CHANGED_RESTART_REQUIRED');
   const next=request.action==='rollback'?current.previous:request.release;if(!next)throw Error('RELEASE_NO_ROLLBACK');
-  const candidate=await verifyRelease(path.join(root,'releases',next),next);
+  const candidate=await verifyRelease(path.join(root,'releases',next),next,channel);
   if(!current.maintenance&&next===current.current&&alive(web)&&alive(worker))return {...current,running:true,unchanged:true};
   const schemaChange=current.migrationDigest!==candidate.migrationDigest;
   if(request.action==='rollback'&&(schemaChange||current.maintenance))throw Error('RELEASE_SCHEMA_ROLLBACK_REJECTED');
   if((schemaChange||current.maintenance)&&!request.migrate)throw Error('RELEASE_MIGRATION_REQUIRED');
-  if(schemaChange&&current.current){const previous=await verifyRelease(path.join(root,'releases',current.current),current.current);if(previous.manifest.migrations.some((m,i)=>JSON.stringify(m)!==JSON.stringify(candidate.manifest.migrations[i])))throw Error('RELEASE_MIGRATION_HISTORY_REJECTED');}
+  if(schemaChange&&current.current){const previous=await verifyRelease(path.join(root,'releases',current.current),current.current,channel);if(previous.manifest.migrations.some((m,i)=>JSON.stringify(m)!==JSON.stringify(candidate.manifest.migrations[i])))throw Error('RELEASE_MIGRATION_HISTORY_REJECTED');}
   let migrationEnv=null;
   if(schemaChange||current.maintenance){const owner=await privateJson(path.join(root,'migration.json'));if(Object.keys(owner).length!==1||typeof owner.DASHBOARD_MIGRATION_DATABASE_URL!=='string')throw Error('RELEASE_MIGRATION_CONFIG_REJECTED');migrationEnv={...config.env,DASHBOARD_MIGRATION_DATABASE_URL:owner.DASHBOARD_MIGRATION_DATABASE_URL};await run(['--import','tsx','scripts/releases/migration-preflight.mjs'],path.join(root,'releases',next),migrationEnv);}
   const old={...current};await audit('transition_requested',{from:old.current,to:next,migrate:!!request.migrate});transitioning=true;

@@ -112,3 +112,24 @@ test('production artifacts reject incomplete Next build output and missing readi
   await assert.rejects(verifyRelease(f.artifact,release.digest),/BUILD_OUTPUT_INCOMPLETE/);
  }finally{await f.cleanup();}
 });
+
+
+test('hosted release artifacts and host roots are isolated by release channel',async()=>{
+ const f=await fixture();try{
+  const development=await sealRelease(f.artifact,{version:'v1-dev.1',revision:'a'.repeat(40),channel:'development'});
+  assert.equal((await verifyRelease(f.artifact,development.digest,'development')).manifest.channel,'development');
+  await assert.rejects(verifyRelease(f.artifact,development.digest,'production'),/RELEASE_CHANNEL_MISMATCH/);
+  const devHost=path.join(f.root,'host-development');await initializeHost(devHost,'development');
+  await installRelease(devHost,f.artifact,development.digest);
+  await assert.rejects(initializeHost(devHost,'preview'),/RELEASE_HOST_CHANNEL_MISMATCH/);
+  const productionHost=path.join(f.root,'host-production');await initializeHost(productionHost,'production');
+  await assert.rejects(installRelease(productionHost,f.artifact,development.digest),/RELEASE_CHANNEL_MISMATCH/);
+ }finally{await f.cleanup();}
+});
+test('non-production hosted runtime requires channel-matched database and storage',()=>{
+ const development={...validEnv('/var/lib/averidi-dashboard-development-data'),DASHBOARD_DATABASE_URL:'postgresql://dashboard_runtime:test@127.0.0.1:5432/averidi_dashboard_development',DASHBOARD_RELEASE_CHANNEL:'development'};
+ assert.equal(validateProductionRuntimeEnv(development,'/var/lib/averidi-host','development').channel,'development');
+ assert.throws(()=>validateProductionRuntimeEnv({...development,DASHBOARD_DATABASE_URL:'postgresql://dashboard_runtime:test@127.0.0.1:5432/averidi_dashboard_prod'},'/var/lib/averidi-host','development'),/RELEASE_CHANNEL_DATA_ISOLATION_REJECTED/);
+ assert.throws(()=>validateProductionRuntimeEnv({...development,DASHBOARD_STORAGE_ROOT:'/var/lib/averidi-dashboard-data'},'/var/lib/averidi-host','development'),/RELEASE_CHANNEL_DATA_ISOLATION_REJECTED/);
+ assert.throws(()=>validateProductionRuntimeEnv(development,'/var/lib/averidi-host','preview'),/RELEASE_RUNTIME_CHANNEL_MISMATCH/);
+});
