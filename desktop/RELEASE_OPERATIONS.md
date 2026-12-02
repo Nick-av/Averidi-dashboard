@@ -28,6 +28,7 @@ Windows:
 Each macOS host:
 - `CSC_LINK`: path or supported encoded reference to Averidi's Developer ID Application certificate.
 - `CSC_KEY_PASSWORD`: certificate password.
+- `AVERIDI_APPLE_TEAM_ID`: Averidi's exact 10-character Apple Developer Team ID; the native builder verifies it against the signed app bundle.
 - `APPLE_API_KEY_ID`, `APPLE_API_ISSUER`, and either `APPLE_API_KEY` (protected path to the .p8 file) or `APPLE_API_KEY_CONTENT` (secret-manager injected content). The latter is written to a temporary mode-0600 file and removed after the build.
 - Apple Developer ID signing and Apple notarization access must be active for Averidi's developer account.
 
@@ -75,7 +76,7 @@ Install and authenticate the AWS CLI in the publisher environment, then run:
 npm run desktop:publish:averidi
 ```
 
-The publisher uploads packages first, then checksums and update manifests last. It does not create GitHub Releases or expose storage credentials to clients. Configure `downloads.averidi.com` as the bucket's custom domain; the `/desktop/` URL path maps to the `desktop/` object prefix and must be served over HTTPS.
+The publisher accepts only the fixed installer names and known optional blockmaps, verifies SHA-256 for every staged file, uploads packages first, then checksums and update manifests last, disables caching on the permanent latest-version URLs, and checks public file sizes. It does not create GitHub Releases or expose storage credentials to clients. Configure `downloads.averidi.com` as the bucket's custom domain; the `/desktop/` URL path maps to the `desktop/` object prefix and must be served over HTTPS.
 
 ## Customer URLs
 
