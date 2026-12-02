@@ -1,4 +1,4 @@
-import { access, readFile, readdir, stat } from "node:fs/promises";
+import { readFile, readdir, stat } from "node:fs/promises";
 import path from "node:path";
 import { createHash } from "node:crypto";
 import { spawnSync } from "node:child_process";
@@ -8,7 +8,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const directory = path.resolve(process.argv[2] || path.join(root,"release-assets"));
 const bucket = process.env.AVERIDI_DESKTOP_STORAGE_BUCKET?.trim();
 const endpoint = process.env.AVERIDI_DESKTOP_STORAGE_ENDPOINT?.trim();
-const prefix = (process.env.AVERIDI_DESKTOP_STORAGE_PREFIX || "downloads/desktop").replace(/^\/+|\/+$/g,"");
+const prefix = (process.env.AVERIDI_DESKTOP_STORAGE_PREFIX || "desktop").replace(/^\/+|\/+$/g,"");
 const region = process.env.AWS_REGION || "auto";
 const publicUrl = process.env.AVERIDI_DESKTOP_PUBLIC_DOWNLOAD_URL || "https://downloads.averidi.com/desktop";
 
