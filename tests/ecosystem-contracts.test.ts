@@ -32,7 +32,7 @@ test('navigation and events cannot escape or silently switch the authorized work
 test('generated JSON Schema remains identical to the runtime Zod validators',async()=>{
  const artifacts=dashboardContractArtifacts();
  assert.deepEqual(JSON.parse(await readFile('contracts/v1/schemas.json','utf8')),artifacts.schemas);
- assert.equal(Object.keys(artifacts.schemas.$defs).length,18);
+ assert.equal(Object.keys(artifacts.schemas.$defs).length,19);
 });
 test('native contract manifest preserves security, operation, request, response and integration metadata',()=>{
  const manifest=dashboardContractManifest;
