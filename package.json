@@ -249,5 +249,6 @@
     "archiver": {
       "readdir-glob": "4.0.0"
     }
-  }
+  },
+  "type": "module"
 }
