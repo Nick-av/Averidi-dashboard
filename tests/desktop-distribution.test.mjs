@@ -120,7 +120,7 @@ test("release assembler merges Windows and both macOS architecture feeds into a 
     "sha512: " + digest(name),
     "releaseDate: 2026-12-02T00:00:00.000Z",
     ""
-  ].join("\\n");
+  ].join("\n");
   const put = async (directory, name, value) => {
     await mkdir(directory, { recursive: true });
     await writeFile(path.join(directory, name), value);
@@ -152,11 +152,11 @@ test("release assembler merges Windows and both macOS architecture feeds into a 
       "SHA256SUMS.txt"
     ]) assert.ok(names.includes(name), name);
     const macFeed = await readFile(path.join(output, "latest-mac.yml"), "utf8");
-    assert.match(macFeed, /Averidi-Dashboard-macOS-arm64\\.zip/);
-    assert.match(macFeed, /Averidi-Dashboard-macOS-x64\\.zip/);
+    assert.match(macFeed, /Averidi-Dashboard-macOS-arm64\.zip/);
+    assert.match(macFeed, /Averidi-Dashboard-macOS-x64\.zip/);
     const checksums = await readFile(path.join(output, "SHA256SUMS.txt"), "utf8");
-    assert.match(checksums, /Averidi-Dashboard-Windows-x64\\.exe/);
-    assert.match(checksums, /latest-mac\\.yml/);
+    assert.match(checksums, /Averidi-Dashboard-Windows-x64\.exe/);
+    assert.match(checksums, /latest-mac\.yml/);
   } finally {
     await rm(tempRoot, { recursive: true, force: true });
   }
