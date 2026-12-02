@@ -10,7 +10,8 @@
     "pack": "npm run generate:icons && npm run prepare:release && node ../licensing/prepare-public-key.mjs && node ../backup/fetch-tools.mjs && electron-builder --config electron-builder.config.cjs",
     "generate:icons": "node generate-icons.mjs",
     "prepare:release": "node prepare-release.mjs",
-    "pack:dir": "npm run generate:icons && npm run prepare:release && node ../licensing/prepare-public-key.mjs && node ../backup/fetch-tools.mjs && electron-builder --config electron-builder.config.cjs --dir"
+    "pack:dir": "npm run generate:icons && npm run prepare:release && node ../licensing/prepare-public-key.mjs && node ../backup/fetch-tools.mjs && electron-builder --config electron-builder.config.cjs --dir",
+    "pack:release": "npm run generate:icons && npm run prepare:release && node ../licensing/prepare-public-key.mjs && node ../backup/fetch-tools.mjs && electron-builder --config electron-builder.config.cjs --publish always"
   },
   "devDependencies": {
     "electron": "45.5.0",
@@ -105,5 +106,6 @@
     "@electron/universal": "3.0.6",
     "minimatch": "11.0.10",
     "tar": "8.0.2"
-  }
+  },
+  "author": "Averidi"
 }
