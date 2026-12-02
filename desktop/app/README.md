@@ -161,7 +161,7 @@ The installer build now packages the actual existing Dashboard runtime rather th
 - The existing Next.js production build, application source required by the worker and migrations, Prisma schema/migrations, public assets, contracts and the installed Node.js 22 runtime are staged into `resources/dashboard` and `resources/node`.
 - The package includes the local runtime, database, storage, backup and licensing modules, plus the platform-matched PostgreSQL server and checksum-verified backup utilities.
 - The staging allowlist deliberately excludes repository metadata, local environment files, `.local` data and the Next.js build cache. The packaged runtime manifest records version, platform and architecture.
-- The app icon is generated from the existing `public/brand/averidi-pwa-icon.svg` asset. The icon builder creates a multi-resolution Windows ICO, macOS ICNS and PNG and verifies their container structure in tests.
+- The app icon is generated from the supplied `public/brand/android-chrome-512x512.png` brand icon. The original logo and complete browser/Apple/Android favicon set are retained under `public/brand/`. The icon builder creates a multi-resolution Windows ICO, macOS ICNS and PNG and verifies their container structure in tests.
 - Windows x64 uses an assisted, per-user NSIS installer with an editable install directory, Start Menu and desktop shortcuts, application registration and a matching uninstaller.
 - macOS Intel and Apple Silicon are built separately as a DMG installer and ZIP update archive. The DMG provides the normal drag-to-Applications installation layout.
 - Installer metadata uses the explicit semantic version supplied through `AVERIDI_DESKTOP_VERSION`. The release workflow rejects malformed or missing release versions.
