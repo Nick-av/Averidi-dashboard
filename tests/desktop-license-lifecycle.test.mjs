@@ -19,7 +19,7 @@ test("schedules the four expiry notices at 7 days, 3 days, 24 hours and expiry",
 
 test("does not back-send reminder dates already passed when the licence is issued", () => {
   const schedule = desktopLicenseNotificationSchedule("2026-12-05T00:00:00.000Z", "2026-12-03T00:00:00.000Z");
-  assert.deepEqual(schedule.map(item => item.event), ["EXPIRY_3_DAYS", "EXPIRY_24_HOURS", "EXPIRED"]);
+  assert.deepEqual(schedule.map(item => item.event), ["EXPIRY_24_HOURS", "EXPIRED"]);
   assert.deepEqual(desktopLicenseNotificationSchedule(null), []);
 });
 
@@ -27,7 +27,7 @@ test("notification retries use bounded exponential backoff", () => {
   const now = new Date("2026-12-01T00:00:00.000Z");
   assert.equal(desktopLicenseRetryAt(now, 1).getTime() - now.getTime(), 30000);
   assert.equal(desktopLicenseRetryAt(now, 2).getTime() - now.getTime(), 60000);
-  assert.equal(desktopLicenseRetryAt(now, 10).getTime() - now.getTime(), 21600000);
+  assert.equal(desktopLicenseRetryAt(now, 10).getTime() - now.getTime(), 15360000);
   assert.throws(() => desktopLicenseRetryAt(now, 0), /DESKTOP_LICENSE_RETRY_INVALID/);
 });
 
