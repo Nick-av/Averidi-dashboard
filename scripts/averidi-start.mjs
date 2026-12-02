@@ -69,6 +69,8 @@ try{
  server.on('upgrade',(req,socket,head)=>{const u=net.connect(3001,'127.0.0.1',()=>{u.write(`${req.method} ${req.url} HTTP/1.1\r\n`+Object.entries(req.headers).map(([k,v])=>`${k}: ${v}`).join('\r\n')+'\r\n\r\n');u.write(head);socket.pipe(u).pipe(socket);});u.on('error',()=>socket.destroy());socket.on('error',()=>u.destroy());});
  server.listen(3000,codespaces?'0.0.0.0':'127.0.0.1');
  console.log(`\n  Averidi Dashboard: ${origin}/dashboard/app/signup`);
+ console.log(`  Dashboard sign-in: ${origin}/dashboard/app/login`);
+ console.log(`  Install / download: ${origin}/dashboard/app/download`);
  console.log(`  Email: ${env.DASHBOARD_DEVELOPMENT_EMAIL_CONSOLE?'verification links are printed here in the terminal (to send real emails, add Codespaces secrets DASHBOARD_EMAIL_API_KEY and DASHBOARD_EMAIL_FROM)':'sent through Resend from '+env.DASHBOARD_EMAIL_FROM}`);
  if(emailNote)console.log(`  ${emailNote}`);
  const callback=origin+'/dashboard/app/api/connectors/callback';
