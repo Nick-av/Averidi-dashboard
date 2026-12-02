@@ -57,7 +57,7 @@ test('Sales insights state the verified metric, comparison periods and denominat
  assert.match(model,/Previous period/);
  assert.match(model,/Source fields/);
  assert.match(model,/accounts for/);
- assert.match(model,/÷/);
+ assert.match(model,/top\.value!\/denominator/);
  assert.match(model,/records with a/);
  assert.match(model,/metric\.status!=='READY'/);
  assert.match(model,/point\.missing/);
