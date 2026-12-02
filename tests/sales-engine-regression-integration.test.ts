@@ -10,6 +10,7 @@ import {generateWorkspaceDashboard,readWorkspaceDashboardData,refreshWorkspaceDa
 import {exportDashboardMetricReport} from '../src/engines/reporting/metric-report';
 import {POST as upload} from '../src/app/api/workspaces/[workspaceId]/datasets/[datasetId]/sales-upload/route';
 after(()=>db.$disconnect());
+process.env.DASHBOARD_WORKER_ENABLED='true';
 test('changing a sales field clears its accounting facts, then recalculates with newly confirmed adjustments',async()=>{
  process.env.DASHBOARD_SESSION_SECRET='isolated-engine-gap-fixture-'.repeat(4);
  const user=await db.dashboardUser.create({data:{externalSubject:'gap|'+randomUUID()}}),ws=await db.dashboardWorkspace.create({data:{name:'Disposable engine gap probe',presentation:{currency:'USD',locale:'en-US',timezone:'UTC'}}});
