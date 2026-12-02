@@ -80,6 +80,8 @@ jobs:
         run: npm ci --no-audit --no-fund
       - name: Build the existing Dashboard for the desktop runtime
         run: npm run build
+      - name: Verify desktop licence expiry, notification scheduling and database contracts
+        run: npm run verify:desktop-license
       - name: Create an ephemeral licence verification key for packaging tests
         shell: bash
         run: |
