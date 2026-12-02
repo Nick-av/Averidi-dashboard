@@ -23,7 +23,7 @@ Key boundaries:
 - The service worker is scoped to the Dashboard route. APIs, authenticated documents, customer data and mutations remain network-only.
 - PWA updates are delivered by the hosted application deployment and the existing user-controlled service-worker update/reload experience.
 
-The website repository must add an approved route/proxy integration for the Dashboard path without widening the service-worker scope or allowing the worker to control the public website.
+The website repository must add an approved route/proxy integration for the Dashboard path without widening the service-worker scope or allowing the worker to control the public website. The route, manifest and worker-scope invariant is guarded by `npm run test:app-integration-boundary`.
 
 ### Offline desktop application
 
@@ -41,15 +41,17 @@ The desktop app must keep customer data on the customer's device. Application up
 
 ## Authentication and website integration boundary
 
-The current Dashboard has its own Dashboard identity/session and workspace authorization modules. Do not assume the website's user database or session cookie is already shared with the Dashboard.
+The current Dashboard's login, registration, identity/session and workspace-role authorization modules are the source of truth for Dashboard access. The destination website integration should route customers into these existing Dashboard flows rather than building a second Dashboard account and role system.
 
-Before connecting website registration/login to the Dashboard, agree and implement a narrow identity/session contract in the destination repository. It must preserve the Dashboard's workspace authorization checks and avoid creating a second competing login experience. Do not weaken the current authentication boundary or modify dashboard processing logic as part of route integration.
+Do not assume the website's user database or session cookie is already shared with the Dashboard. If website identity is to be federated, implement a narrow, signed server-to-server identity exchange in the destination repository, map the verified identity to the existing Dashboard account, and continue to enforce the existing workspace membership and role checks on every Dashboard request. Do not trust client-supplied workspace roles or copy website session cookies into the Dashboard. Do not weaken the current authentication boundary or modify dashboard processing logic as part of route integration.
 
 ## Engine protection
 
 The dashboard calculation, interpretation, metric, ingestion and generation engine is outside the scope of app packaging and website integration. Preserve its files and behavior. App integration must call the existing supported application interfaces; it must not duplicate or rewrite engine logic.
 
 ## Independent application releases
+
+Application releases must remain independent from marketing website releases. Hosted release artifacts and private host roots carry an immutable `development`, `preview` or `production` channel; the host rejects cross-channel installs and non-production runtime templates require matching database and storage identifiers. Desktop releases use separate channel URLs and publishing prefixes.
 
 Application releases must remain independent from marketing website releases:
 - Hosted/PWA: development, preview and production deployment environments; the installed PWA receives hosted updates through the service worker.

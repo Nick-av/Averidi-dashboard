@@ -23,6 +23,7 @@ const runtimePaths = [
   "node_modules",
   ".next",
   "package.json",
+  "prisma.config.ts",
   "next.config.ts",
   "tsconfig.json",
   "next-env.d.ts"
@@ -64,6 +65,7 @@ export async function prepareDesktopReleaseResources({
   await requireFile(path.join(root, "node_modules", "next", "dist", "bin", "next"), "DESKTOP_PACKAGE_NEXT_RUNTIME_MISSING");
   await requireFile(path.join(root, "node_modules", "tsx", "dist", "cli.mjs"), "DESKTOP_PACKAGE_TSX_RUNTIME_MISSING");
   await requireFile(path.join(root, "prisma", "schema.prisma"), "DESKTOP_PACKAGE_PRISMA_SCHEMA_MISSING");
+  await requireFile(path.join(root, "prisma.config.ts"), "DESKTOP_PACKAGE_PRISMA_CONFIG_MISSING");
   await requireFile(path.join(root, "desktop", "runtime", "worker-entry.mjs"), "DESKTOP_PACKAGE_WORKER_ENTRY_MISSING");
   await requireFile(resolvedExecutable, "DESKTOP_PACKAGE_NODE_EXECUTABLE_MISSING");
 

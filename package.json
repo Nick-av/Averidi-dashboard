@@ -193,7 +193,7 @@
     "backup:scheduled": "node scripts/scheduled-backup.mjs",
     "test:security-isolation-contract": "node --import tsx --test tests/security-isolation-delivery.test.ts",
     "test:security-headers": "node --import tsx --test tests/security-headers.test.ts",
-    "test:pwa-security": "node --test tests/pwa-service-worker.test.mjs tests/pwa-connectivity.test.mjs",
+    "test:pwa-security": "node --test tests/pwa-service-worker.test.mjs tests/pwa-connectivity.test.mjs && npm run test:app-integration-boundary",
     "test:desktop-auth-browser": "node scripts/test-auth-worker.mjs tests/browser/desktop-authentication.test.ts",
     "verify:security-isolation": "npm run test:security-isolation-contract && npm run test:session-cookie && npm run test:auth-boundary && npm run test:security-headers && npm run test:production-security && npm run test:source-isolation && npm run test:pwa-security && npm run test:tenant-isolation && npm run test:browser-session && npm run test:workspace-integration && npm run test:admin-access && npm run test:admin-permissions && npm run test:admin-bridge && npm run test:database-runtime-role && npm run test:storage && npm run test:object-storage && npm run test:storage-lifecycle && npm run test:auth-browser && npm run test:desktop-auth-browser && npm run security:audit -- .local/security-isolation/dependency-audit.json",
     "test:performance-runtime": "node --import tsx --test tests/performance-runtime.test.ts",
@@ -201,7 +201,8 @@
     "test:desktop-license-lifecycle": "node --test desktop/licensing/tests/license.test.mjs desktop/licensing/tests/clock.test.mjs tests/desktop-license-lifecycle.test.mjs",
     "verify:desktop-license": "npm run db:validate && npm run db:generate && npm run test:desktop-license-lifecycle && npm run typecheck",
     "test:desktop-license-registry": "node --import tsx --test tests/desktop-license-registry.test.ts",
-    "test:operational-monitoring:isolated": "node scripts/with-operational-monitoring-test-database.mjs"
+    "test:operational-monitoring:isolated": "node scripts/with-operational-monitoring-test-database.mjs",
+    "test:app-integration-boundary": "node --test tests/app-integration-boundary.test.mjs"
   },
   "dependencies": {
     "@duckdb/node-api": "1.4.5-r.1",

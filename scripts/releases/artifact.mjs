@@ -50,7 +50,7 @@ export async function verifyRelease(folder,expected,expectedChannel){
  if(manifest.platform!==process.platform||manifest.arch!==process.arch||Number(process.versions.node.split('.')[0])!==manifest.node)throw Error('RELEASE_PLATFORM_MISMATCH');
  await verifyNextBuildOutput(folder);
  const files=await inventory(folder);if(JSON.stringify(files)!==JSON.stringify(manifest.files))throw Error('RELEASE_INTEGRITY_FAILURE');
- for(const p of ['package.json','package-lock.json','next.config.ts','.next/BUILD_ID','node_modules/next/dist/bin/next','scripts/releases/worker.mjs','scripts/check-database.mjs','scripts/check-storage.mjs','prisma/schema.prisma'])if(!files.some(f=>f.path===p&&f.type==='file'))throw Error('RELEASE_INCOMPLETE');
+ for(const p of ['package.json','package-lock.json','next.config.ts','.next/BUILD_ID','node_modules/next/dist/bin/next','scripts/releases/worker.mjs','scripts/check-database.mjs','scripts/check-storage.mjs','prisma/schema.prisma','prisma.config.ts'])if(!files.some(f=>f.path===p&&f.type==='file'))throw Error('RELEASE_INCOMPLETE');
  if(JSON.parse(await readFile(path.join(folder,'package.json'),'utf8')).name!=='averidi-dashboard')throw Error('FOREIGN_RELEASE');
  const migrations=files.filter(f=>f.type==='file'&&/^prisma\/migrations\/[^/]+\/migration.sql$/.test(f.path)).map(f=>({name:f.path.split('/')[2],sha256:f.sha256}));
  if(!migrations.length||JSON.stringify(migrations)!==JSON.stringify(manifest.migrations))throw Error('RELEASE_MIGRATION_MISMATCH');

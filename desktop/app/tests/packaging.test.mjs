@@ -51,6 +51,7 @@ test("desktop release staging bundles the built Dashboard, local services and ma
     "desktop/backup/recovery.mjs",
     "desktop/licensing/license.mjs",
     "package.json",
+    "prisma.config.ts",
     "next.config.ts",
     "tsconfig.json",
     "next-env.d.ts",

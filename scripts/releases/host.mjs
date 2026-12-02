@@ -22,7 +22,7 @@ export async function runtimeSettings(root){
  if(config.env.DASHBOARD_RELEASE_CHANNEL!==undefined&&config.env.DASHBOARD_RELEASE_CHANNEL!==channel)throw Error('RELEASE_RUNTIME_CHANNEL_MISMATCH');
  if(channel!=='production'&&config.env.DASHBOARD_RELEASE_CHANNEL!==channel)throw Error('RELEASE_RUNTIME_CHANNEL_REQUIRED');
  validateProductionRuntimeEnv(config.env,root,channel);
- const env={PATH:process.env.PATH,NODE_ENV:'production',NEXT_TELEMETRY_DISABLED:'1',CHECKPOINT_DISABLE:'1',...config.env,DASHBOARD_RELEASE_CHANNEL:channel,DASHBOARD_MIGRATION_DATABASE_URL:'',DASHBOARD_EXTERNAL_INTEGRATIONS_ENABLED:'false',DASHBOARD_ADMIN_BRIDGE_ENABLED:'false',DASHBOARD_WORKER_ENABLED:'true',DASHBOARD_RELEASE_MODE:config.env.DASHBOARD_RELEASE_MODE??'OFF'};
+ const env={PATH:process.env.PATH,NODE_ENV:'production',NEXT_TELEMETRY_DISABLED:'1',CHECKPOINT_DISABLE:'1',...config.env,...((config.env.DASHBOARD_RELEASE_CHANNEL===undefined&&channel==='production')?{}:{DASHBOARD_RELEASE_CHANNEL:channel}),DASHBOARD_MIGRATION_DATABASE_URL:'',DASHBOARD_EXTERNAL_INTEGRATIONS_ENABLED:'false',DASHBOARD_ADMIN_BRIDGE_ENABLED:'false',DASHBOARD_WORKER_ENABLED:'true',DASHBOARD_RELEASE_MODE:config.env.DASHBOARD_RELEASE_MODE??'OFF'};
  return {...config,channel,env};
 }
 export function validateProductionRuntimeEnv(env,hostDirectory,channel=env.DASHBOARD_RELEASE_CHANNEL??'production'){
