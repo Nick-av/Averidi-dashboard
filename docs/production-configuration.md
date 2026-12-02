@@ -54,9 +54,17 @@ The following is a **template only**. Replace every placeholder with values prov
     "DASHBOARD_RELEASE_MODE": "OFF",
     "DASHBOARD_EXTERNAL_INTEGRATIONS_ENABLED": "false",
     "DASHBOARD_ADMIN_BRIDGE_ENABLED": "false",
-    "DASHBOARD_BILLING_ENABLED": "false",
-    "DASHBOARD_BILLING_SELF_SERVICE_ENABLED": "false",
-    "DASHBOARD_DATA_CONNECTORS_ENABLED": "false",
+    "DASHBOARD_BILLING_ENABLED": "true",
+    "DASHBOARD_BILLING_SELF_SERVICE_ENABLED": "true",
+    "DASHBOARD_BILLING_STRIPE_MODE": "test",
+    "DASHBOARD_BILLING_STRIPE_SECRET_KEY": "sk_test_REPLACE_WITH_DEDICATED_DASHBOARD_KEY",
+    "DASHBOARD_BILLING_STRIPE_WEBHOOK_SECRET": "whsec_REPLACE_WITH_DEDICATED_DASHBOARD_SECRET",
+    "DASHBOARD_BILLING_PAYPAL_MODE": "sandbox",
+    "DASHBOARD_BILLING_PAYPAL_CLIENT_ID": "REPLACE_WITH_DEDICATED_DASHBOARD_CLIENT_ID",
+    "DASHBOARD_BILLING_PAYPAL_CLIENT_SECRET": "REPLACE_WITH_DEDICATED_DASHBOARD_CLIENT_SECRET",
+    "DASHBOARD_BILLING_PAYPAL_WEBHOOK_ID": "REPLACE_WITH_DASHBOARD_WEBHOOK_ID",
+    "DASHBOARD_DATA_CONNECTORS_ENABLED": "true",
+    "DASHBOARD_CONNECTOR_ENCRYPTION_KEY": "GENERATE_A_SEPARATE_64_HEX_CHARACTER_KEY",
     "DASHBOARD_RATE_LIMIT_API_PER_MINUTE": "600",
     "DASHBOARD_RATE_LIMIT_AUTH_PER_MINUTE": "30"
   }
@@ -106,7 +114,7 @@ Use a different generated value for each setting:
 - `DASHBOARD_BACKUP_DATABASE_URL`: a separate read-only database role for backup, not the application runtime or migration-owner role.
 - Object-storage credentials must be Dashboard-only and restricted to the dedicated private bucket and required operations.
 - `DASHBOARD_EMAIL_API_KEY` must be a Dashboard-owned Resend API key in the `re_` format accepted by the existing release validator. The sender address in `DASHBOARD_EMAIL_FROM` must belong to a verified sending domain in that provider.
-- Billing and connector credentials are not to be populated or enabled in this stage. Their activation and provider acceptance belong to their dedicated later implementation stages.
+- Billing and connector features may be enabled in the hosted runtime only after dedicated Dashboard credentials are provisioned. Billing requires a valid Stripe mode, matching secret key and webhook secret; customer self-service additionally requires billing enabled. PayPal settings are optional when PayPal is not activated, but if any PayPal setting is supplied the complete mode/client ID/client secret/webhook ID set must validate. Connectors require a separate 64-character hexadecimal encryption key; each OAuth provider client ID/secret must be supplied as a pair. Provider credentials are checked again when a customer connects that provider. Never copy illustrative placeholders into production.
 
 Increment `DASHBOARD_SESSION_VERSION` only when intentionally invalidating existing Dashboard browser sessions. It must be a positive integer string.
 
