@@ -29,17 +29,22 @@ test('navigation and events cannot escape or silently switch the authorized work
  for(const studio of ['https://evil.test','//evil.test','/dashboard/app/workspaces/workspace_2/studio','/dashboard/app/workspaces/../studio','/dashboard/app/api/auth/login'])assert.equal(navigationSchema.safeParse({...nav,links:{...nav.links,studio}}).success,false);
  assert.equal(dashboardEventSchema.safeParse({contractVersion:'1.0',product:'averidi-dashboard',eventId:crypto.randomUUID(),workspaceId:'workspace_1',occurredAt:new Date().toISOString(),type:'dashboard.workspace.changed.v1',data:{name:'Workspace',token:'secret'}}).success,false);
 });
-test('published OpenAPI and JSON Schema artifacts match runtime validators',async()=>{
+test('published JSON Schema artifact and discovery metadata match runtime Zod validators',async()=>{
  const artifacts=dashboardContractArtifacts();
- for(const name of ['openapi','schemas'] as const)assert.deepEqual(JSON.parse(await readFile(`contracts/v1/${name}.json`,'utf8')),artifacts[name]);
- const response=discovery(),body=await response.json();assert.equal(body.enabled,false);assert.equal(body.contractVersion,'1.0');assert.equal(body.openapi.openapi,'3.1.0');assert.match(response.headers.get('cache-control')!,/no-store/);
- // Every local OpenAPI reference resolves, including generated request-body schemas.
- function refs(value:unknown){if(!value||typeof value!=='object')return;for(const [key,item] of Object.entries(value)){if(key==='$ref'&&typeof item==='string'){let target:any=artifacts.openapi;for(const segment of item.slice(2).split('/'))target=target?.[segment];assert.ok(target,item);}else refs(item);}}
- refs(artifacts.openapi);
+ assert.deepEqual(JSON.parse(await readFile('contracts/v1/schemas.json','utf8')),artifacts.schemas);
+ const response=discovery(),body=await response.json();
+ assert.equal(body.enabled,false);
+ assert.equal(body.contractVersion,'1.0');
+ assert.deepEqual(body.schemas,artifacts.schemas);
+ assert.deepEqual(body.operations,artifacts.operations);
+ assert.equal(body.operations.administration.length,adminOperationCatalog.length);
+ assert.equal(body.operations.integration.length,2);
+ assert.ok(Object.keys(body.schemas.$defs).length>0);
+ assert.match(response.headers.get('cache-control')!,/no-store/);
 });
 test('machine-readable administrative operations cover every implemented route and method',async()=>{
  const actual:string[]=[];
- async function walk(folder:string){for(const item of await readdir(folder,{withFileTypes:true})){const file=path.join(folder,item.name);if(item.isDirectory())await walk(file);else if(item.name==='route.ts'){const source=await readFile(file,'utf8'),url='/api/admin/v1/'+path.relative('src/app/api/admin/v1',path.dirname(file)).split(path.sep).map(p=>p.replace(/^\[(.+)\]$/,'{$1}')).join('/');for(const [,method] of source.matchAll(/export (?:async )?function (GET|PUT|POST|PATCH|DELETE)\(/g))actual.push(method+' '+url);}}}
+ async function walk(folder:string){for(const item of await readdir(folder,{withFileTypes:true})){const file=path.join(folder,item.name);if(item.isDirectory())await walk(file);else if(item.name==='route.ts'){const source=await readFile(file,'utf8'),url='/api/admin/v1/'+path.relative('src/app/api/admin/v1',path.dirname(file)).split(path.sep).map(p=>p.replace(/^\\[(.+)\\]$/,'{$1}')).join('/');for(const [,method] of source.matchAll(/export (?:async )?function (GET|PUT|POST|PATCH|DELETE)\\(/g))actual.push(method+' '+url);}}}
  await walk('src/app/api/admin/v1');
  const expected=adminOperationCatalog.flatMap(op=>Object.keys(op.methods).map(method=>method.toUpperCase()+' '+op.path));assert.deepEqual(actual.sort(),expected.sort());
 });
