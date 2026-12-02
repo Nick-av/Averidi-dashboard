@@ -3,14 +3,15 @@ import os from "node:os";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
+import updateFeed from "../desktop/app/update-feed.cjs";
+const { desktopChannelConfig, validateDesktopChannelFeedUrl, validateDesktopReleaseVersion } = updateFeed;
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const desktop = path.join(root, "desktop", "app");
 const version = process.argv[2] || process.env.AVERIDI_DESKTOP_VERSION || "";
 const channel = process.env.AVERIDI_DESKTOP_CHANNEL || "production";
-const channelPaths = { production: "/desktop", preview: "/desktop/preview", development: "/desktop/development" };
-if (!Object.prototype.hasOwnProperty.call(channelPaths, channel)) throw new Error("DESKTOP_RELEASE_CHANNEL_INVALID");
-const publicUrl = process.env.AVERIDI_DESKTOP_UPDATE_URL || "https://downloads.averidi.com" + channelPaths[channel];
+const channelConfig = desktopChannelConfig(channel);
+const publicUrl = process.env.AVERIDI_DESKTOP_UPDATE_URL || channelConfig.updateUrl;
 
 function fail(code) { throw new Error(code); }
 function run(command, args, cwd, env) {
@@ -54,11 +55,11 @@ function verifyMac(appPath, dmgPath, teamId) {
   run("xcrun", ["stapler","validate",dmgPath], root, process.env);
 }
 
-if (!/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/.test(version)) fail("DESKTOP_RELEASE_VERSION_INVALID");
-if ((channel === "production") !== !version.includes("-")) fail("DESKTOP_RELEASE_VERSION_CHANNEL_MISMATCH");
-const url = new URL(publicUrl);
-if (url.protocol !== "https:" || url.hostname !== "downloads.averidi.com" || url.pathname.replace(/\/$/, "") !== channelPaths[channel] || url.search || url.hash || url.username || url.password) {
-  fail("DESKTOP_RELEASE_UPDATE_URL_CHANNEL_MISMATCH");
+try {
+  validateDesktopReleaseVersion(version, channel);
+  validateDesktopChannelFeedUrl(publicUrl, channel);
+} catch {
+  fail("DESKTOP_RELEASE_CHANNEL_CONFIGURATION_INVALID");
 }
 if (process.versions.node.split(".")[0] !== "22") fail("DESKTOP_RELEASE_REQUIRES_NODE_22");
 if (!((process.platform === "win32" && process.arch === "x64") ||
