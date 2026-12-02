@@ -20,8 +20,8 @@ function requireValue(name) {
   return process.env[name].trim();
 }
 function verifyWindows(installer, publisher) {
-  const script = String.raw`$ErrorActionPreference='Stop'; $s=Get-AuthenticodeSignature -LiteralPath $args[0]; if($s.Status -ne 'Valid' -or -not $s.SignerCertificate){throw 'WINDOWS_SIGNATURE_INVALID'}; $c=$s.SignerCertificate; $n=$c.GetNameInfo([System.Security.Cryptography.X509Certificates.X509NameType]::SimpleName,$false); if($env:AVERIDI_EXPECTED_PUBLISHER -ne $c.Subject -and $env:AVERIDI_EXPECTED_PUBLISHER -ne $n -and $env:AVERIDI_EXPECTED_PUBLISHER -ne ('CN='+$n)){throw 'WINDOWS_SIGNER_MISMATCH'}`;
-  run("powershell.exe", ["-NoLogo","-NoProfile","-NonInteractive","-Command",script,installer], root, { ...process.env, AVERIDI_EXPECTED_PUBLISHER: publisher });
+  const script = String.raw`$ErrorActionPreference='Stop'; $s=Get-AuthenticodeSignature -LiteralPath $env:AVERIDI_VERIFY_INSTALLER; if($s.Status -ne 'Valid' -or -not $s.SignerCertificate){throw 'WINDOWS_SIGNATURE_INVALID'}; $c=$s.SignerCertificate; $n=$c.GetNameInfo([System.Security.Cryptography.X509Certificates.X509NameType]::SimpleName,$false); if($env:AVERIDI_EXPECTED_PUBLISHER -ne $c.Subject -and $env:AVERIDI_EXPECTED_PUBLISHER -ne $n -and $env:AVERIDI_EXPECTED_PUBLISHER -ne ('CN='+$n)){throw 'WINDOWS_SIGNER_MISMATCH'}`;
+  run("powershell.exe", ["-NoLogo","-NoProfile","-NonInteractive","-Command",script,installer], root, { ...process.env, AVERIDI_EXPECTED_PUBLISHER: publisher, AVERIDI_VERIFY_INSTALLER: installer });
 }
 function verifyMac(appPath, dmgPath) {
   run("codesign", ["--verify","--deep","--strict","--verbose=2",appPath], root, process.env);
