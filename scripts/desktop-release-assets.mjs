@@ -8,15 +8,20 @@ function fail(code) {
 
 async function walk(directory) {
   const files = [];
-  async function visit(current) {
-    for (const entry of await readdir(current, { withFileTypes: true })) {
-      const absolute = path.join(current, entry.name);
-      if (entry.isDirectory()) await visit(absolute);
-      else if (entry.isFile()) files.push(absolute);
-      else fail("DESKTOP_RELEASE_UNEXPECTED_ARTIFACT_ENTRY");
+  for (const entry of await readdir(directory, { withFileTypes: true })) {
+    const absolute = path.join(directory, entry.name);
+    if (entry.isFile()) {
+      files.push(absolute);
+      continue;
+    }
+    // Downloaded GitHub artifacts are one directory deep. Do not traverse
+    // packaged .app bundles: they contain framework symlinks unrelated to
+    // the top-level installer and updater assets being published.
+    if (!entry.isDirectory()) continue;
+    for (const child of await readdir(absolute, { withFileTypes: true })) {
+      if (child.isFile()) files.push(path.join(absolute, child.name));
     }
   }
-  await visit(directory);
   return files;
 }
 
