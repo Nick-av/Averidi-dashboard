@@ -76,7 +76,7 @@ node desktop/licensing/issue-license.mjs \
   --output ./customer-license.lic
 ```
 
-The sample uses an empty quota object only to illustrate the token structure; an empty object means unlimited quotas. For customer licences, copy the exact quota object from the selected active `DashboardBillingPlan.entitlements.quotas` record. The resulting `.lic` file contains no private signing material. Deliver it to the intended customer through the approved customer-support or account-delivery channel.
+The sample uses an empty quota object only to illustrate the token structure; an empty object means unlimited quotas. For customer licences, copy the exact quota object from the selected active `DashboardBillingPlan.entitlements.quotas` record. Set `DASHBOARD_DATABASE_URL` to the hosted Dashboard database for the controlled issuer process. The `--customer-email` value must match an existing account with a verified email address. The issuer registers the licence and its reminder schedule before publishing the signed `.lic` file. The resulting `.lic` file contains no private signing material. Deliver it to the intended customer through the approved customer-support or account-delivery channel.
 
 ## Operational integration
 
