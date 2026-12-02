@@ -141,6 +141,9 @@ jobs:
       contents: write
     timeout-minutes: 15
     steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
       - name: Download the signed platform build artifacts
         uses: actions/download-artifact@v7
         with:
