@@ -1,7 +1,7 @@
-import {PrismaClient} from '@prisma/client';
+import {createDashboardPrismaClient} from '../src/server/prisma-client.ts';
 import {verificationDatabases} from './verification/contracts.mjs';
 const {runtime,owner}=verificationDatabases(process.env.DASHBOARD_DATABASE_URL,process.env.DASHBOARD_MIGRATION_DATABASE_URL);
-const db=new PrismaClient({datasources:{db:{url:owner.toString()}}});
+const db=createDashboardPrismaClient(owner.toString());
 try{
  const tables=await db.$queryRaw`SELECT table_name FROM information_schema.tables WHERE table_schema='public'`;
  if(!tables.length||tables.some(t=>t.table_name!=='_prisma_migrations'&&!t.table_name.startsWith('Dashboard')))throw Error('Unsafe verification database');

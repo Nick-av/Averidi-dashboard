@@ -50,7 +50,7 @@ try{
   {id:'runtime-grants',args:['--import','tsx','scripts/grant-database-access.mjs']},
   {id:'runtime-database',args:['--import','tsx','scripts/check-database.mjs']},
   {id:'regression',args:['scripts/test-auth-worker.mjs',...report.testFiles],env:{...env,DASHBOARD_TEST_REPORT_DIRECTORY:path.join(reports,'regression')},tap:true},
-  {id:'drift',args:['node_modules/prisma/build/index.js','migrate','diff','--from-schema-datasource','prisma/schema.prisma','--to-schema-datamodel','prisma/schema.prisma','--exit-code']},
+  {id:'drift',args:['node_modules/prisma/build/index.js','migrate','diff','--from-config-datasource','--to-schema','prisma/schema.prisma','--exit-code']},
   {id:'storage-probe',args:['--import','tsx','scripts/check-storage.mjs']},
   {id:'database-recovery',args:['--import','tsx','scripts/verify-database-recovery.mjs'],env:{...env,DASHBOARD_DATABASE_RECOVERY_REPORT:path.join(reports,'database-recovery.json')}},
   {id:'clean-build-output',args:['scripts/clean-verification-build.mjs']},
