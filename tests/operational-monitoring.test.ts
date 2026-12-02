@@ -96,7 +96,7 @@ test('database monitoring detects failed uploads, calculations, authentication a
  try{
   await db.dashboardObservationBucket.create({data:{...authWhere,count:10,totalMs:100,maxMs:20}});
   await db.dashboardObservationBucket.create({data:{...uploadWhere,count:5,totalMs:100,maxMs:20}});
-  await db.dashboardBillingEvent.create({data:{id:eventId,type:'invoice.payment_failed',payloadDigest:'a'.repeat(64),provider:'STRIPE',workspaceId:workspace.id,outcome:'APPLIED'}});
+  await db.dashboardBillingEvent.create({data:{id:eventId,type:'invoice.payment_failed',payloadDigest:'a'.repeat(64),workspaceId:workspace.id,outcome:'APPLIED'}});
   const run=(signal:string)=>probeChild(['--import','tsx','scripts/monitoring/database.mjs',signal],env);
   assert.equal(await run('uploadFailures'),false);
   assert.equal(await run('calculationFailures'),false);
