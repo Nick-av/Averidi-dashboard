@@ -21,7 +21,9 @@ jobs:
         with:
           node-version: "22"
           cache: npm
-      - name: Install root dependencies
+      - name: Generate deterministic root dependency lock
+        run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+      - name: Install locked root dependencies
         run: npm ci --no-audit --no-fund
       - name: Generate deterministic desktop dependency lock
         working-directory: desktop/app
@@ -48,7 +50,7 @@ jobs:
           git rebase FETCH_HEAD
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add desktop/app/package-lock.json
+          git add package-lock.json desktop/app/package-lock.json
           if git diff --cached --quiet; then
             echo 'Desktop lockfile is already current.'
           else
