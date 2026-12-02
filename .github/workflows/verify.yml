@@ -1,5 +1,4 @@
 name: Independent Dashboard verification
-# Temporary contract snapshot regeneration; removed after generated artifact is committed.
 
 on:
   push:
@@ -7,7 +6,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: dashboard-verification-${{ github.ref }}
@@ -56,26 +55,6 @@ jobs:
           echo 'DASHBOARD_PG_BIN=/usr/lib/postgresql/17/bin' >> "$GITHUB_ENV"
       - name: Install the locked Playwright Chromium browser and native dependencies
         run: npx playwright install --with-deps chromium webkit
-      - name: Generate the current contract schema artifact for regeneration review
-        run: npm run contracts:generate
-      - name: Retain generated contract schema artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: generated-contract-schemas-${{ github.sha }}
-          path: contracts/v1/schemas.json
-          if-no-files-found: error
-          retention-days: 1
-      - name: Commit regenerated contract schema when the source contract changed
-        run: |
-          git config user.name 'github-actions[bot]'
-          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add contracts/v1/schemas.json
-          if git diff --cached --quiet; then
-            echo 'Generated contract schema is already current.'
-          else
-            git commit -m 'Regenerate Dashboard v1 contract schema artifact'
-            git push origin "HEAD:${GITHUB_REF_NAME}"
-          fi
       - name: Run combined independent development acceptance
         run: npm run verify:development-infrastructure -- --existing-test-database
       - name: Retain verification results on success or failure
