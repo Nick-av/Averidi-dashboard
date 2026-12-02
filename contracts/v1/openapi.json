@@ -2649,6 +2649,17 @@
                 "type": "null"
               }
             ]
+          },
+          "externalPaypalPlanId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^P-[A-Z0-9]{24}$"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
