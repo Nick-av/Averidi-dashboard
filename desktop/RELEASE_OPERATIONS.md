@@ -2,7 +2,7 @@
 
 ## Ownership and boundaries
 
-Averidi owns desktop builds, signing credentials, release approval and customer distribution. GitHub is used for source control only. The desktop customer download page and updater use `https://www.averidi.com/downloads/desktop`; no GitHub Releases URL is used for customers.
+Averidi owns desktop builds, signing credentials, release approval and customer distribution. GitHub is used for source control only. The desktop customer download page and updater use `https://downloads.averidi.com/desktop`; no GitHub Releases URL is used for customers.
 
 The release builder runs on Averidi-controlled native build machines:
 - Windows 11 x64 for the Windows NSIS installer.
@@ -18,7 +18,7 @@ Set the following values in the host's protected secret manager or process envir
 All hosts:
 - `AVERIDI_DESKTOP_LICENSE_PUBLIC_KEY`: PEM-encoded Ed25519 public key only.
 - `AVERIDI_DESKTOP_VERSION`: exact release version, e.g. 1.0.0.
-- `AVERIDI_DESKTOP_UPDATE_URL=https://www.averidi.com/downloads/desktop`.
+- `AVERIDI_DESKTOP_UPDATE_URL=https://downloads.averidi.com/desktop`.
 
 Windows:
 - `WIN_CSC_LINK`: path or supported encoded reference to Averidi's Authenticode signing certificate.
@@ -60,14 +60,14 @@ This produces `release-assets/`, validates all required platform artifacts and u
 
 ## Publish through Averidi storage
 
-Provision an Averidi-controlled S3-compatible private bucket with a public custom-domain mapping for `www.averidi.com/downloads/desktop`. The bucket must not be anonymously writable. The publishing identity should have write access only to the desktop download prefix. Configure CORS only if the updater/CDN requires it; Electron's generic updater downloads over HTTPS and normally does not require browser CORS.
+Provision an Averidi-controlled S3-compatible private bucket with a public custom-domain mapping for `downloads.averidi.com`. The bucket must not be anonymously writable. The publishing identity should have write access only to the desktop download prefix. Configure CORS only if the updater/CDN requires it; Electron's generic updater downloads over HTTPS and normally does not require browser CORS.
 
 On the controlled publisher host set:
 - `AVERIDI_DESKTOP_STORAGE_ENDPOINT`: S3-compatible API endpoint (for Cloudflare R2, the account-specific R2 endpoint).
 - `AVERIDI_DESKTOP_STORAGE_BUCKET`: bucket name.
-- `AVERIDI_DESKTOP_STORAGE_PREFIX=downloads/desktop`.
+- `AVERIDI_DESKTOP_STORAGE_PREFIX=desktop`.
 - `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, and `AWS_REGION` (use the provider-required region, often `auto` for R2).
-- `AVERIDI_DESKTOP_PUBLIC_DOWNLOAD_URL=https://www.averidi.com/downloads/desktop`.
+- `AVERIDI_DESKTOP_PUBLIC_DOWNLOAD_URL=https://downloads.averidi.com/desktop`.
 
 Install and authenticate the AWS CLI in the publisher environment, then run:
 
@@ -75,14 +75,14 @@ Install and authenticate the AWS CLI in the publisher environment, then run:
 npm run desktop:publish:averidi
 ```
 
-The publisher uploads packages first, then checksums and update manifests last. It does not create GitHub Releases or expose storage credentials to clients. The custom domain/CDN must map the public URL path to the same bucket prefix and serve HTTPS.
+The publisher uploads packages first, then checksums and update manifests last. It does not create GitHub Releases or expose storage credentials to clients. Configure `downloads.averidi.com` as the bucket's custom domain; the `/desktop/` URL path maps to the `desktop/` object prefix and must be served over HTTPS.
 
 ## Customer URLs
 
-- Windows: `https://www.averidi.com/downloads/desktop/Averidi-Dashboard-Windows-x64.exe`
-- macOS Apple Silicon: `https://www.averidi.com/downloads/desktop/Averidi-Dashboard-macOS-arm64.dmg`
-- macOS Intel: `https://www.averidi.com/downloads/desktop/Averidi-Dashboard-macOS-x64.dmg`
-- Checksums: `https://www.averidi.com/downloads/desktop/SHA256SUMS.txt`
+- Windows: `https://downloads.averidi.com/desktop/Averidi-Dashboard-Windows-x64.exe`
+- macOS Apple Silicon: `https://downloads.averidi.com/desktop/Averidi-Dashboard-macOS-arm64.dmg`
+- macOS Intel: `https://downloads.averidi.com/desktop/Averidi-Dashboard-macOS-x64.dmg`
+- Checksums: `https://downloads.averidi.com/desktop/SHA256SUMS.txt`
 
 The download page links to these permanent Averidi URLs. The desktop auto-updater reads the signed build's generic update feed from the same base URL. Keep the file names and metadata format stable; publish the new installer files before publishing `latest.yml` and `latest-mac.yml`.
 
