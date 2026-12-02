@@ -9,9 +9,16 @@ function connect(host, port, timeoutMs = 2500) {
     const finish = (error) => {
       if (settled) return;
       settled = true;
-      socket.destroy();
-      if (error) reject(error);
-      else resolve();
+      if (error) {
+        socket.destroy();
+        reject(error);
+      } else {
+        // Gracefully close a successful loopback probe. Destroying immediately
+        // after connect can reset the server-side socket and raise an unrelated
+        // ECONNRESET in the offline-network acceptance process.
+        socket.end();
+        resolve();
+      }
     };
     socket.setTimeout(timeoutMs, () => finish(new Error("OFFLINE_NETWORK_PROBE_TIMEOUT")));
     socket.once("connect", () => finish());
