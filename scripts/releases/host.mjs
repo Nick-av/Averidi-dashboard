@@ -35,7 +35,25 @@ export function validateProductionRuntimeEnv(env,hostDirectory){
  if(!/^[A-Za-z0-9.!#$%&'*+/=?^`{|}~-]+@[A-Za-z0-9](?:[A-Za-z0-9.-]*[A-Za-z0-9])?\.[A-Za-z]{2,}$/.test(sender))throw Error("RELEASE_EMAIL_SENDER_REJECTED");
  if(!["OFF","BETA","GENERAL"].includes(env.DASHBOARD_RELEASE_MODE))throw Error("RELEASE_MODE_REQUIRED");
  if(env.DASHBOARD_RELEASE_MODE==="BETA"&&!(env.DASHBOARD_BETA_WORKSPACE_IDS??"").trim())throw Error("RELEASE_BETA_ALLOWLIST_REQUIRED");
- for(const key of ["DASHBOARD_EXTERNAL_INTEGRATIONS_ENABLED","DASHBOARD_ADMIN_BRIDGE_ENABLED","DASHBOARD_BILLING_ENABLED","DASHBOARD_BILLING_SELF_SERVICE_ENABLED","DASHBOARD_DATA_CONNECTORS_ENABLED"])if(env[key]!=="false")throw Error("RELEASE_FEATURE_MUST_REMAIN_DISABLED");
+ for(const key of ["DASHBOARD_EXTERNAL_INTEGRATIONS_ENABLED","DASHBOARD_ADMIN_BRIDGE_ENABLED","DASHBOARD_BILLING_ENABLED","DASHBOARD_BILLING_SELF_SERVICE_ENABLED","DASHBOARD_DATA_CONNECTORS_ENABLED"])if(!["true","false"].includes(env[key]))throw Error("RELEASE_FEATURE_FLAG_INVALID");
+ if(env.DASHBOARD_EXTERNAL_INTEGRATIONS_ENABLED!=="false"||env.DASHBOARD_ADMIN_BRIDGE_ENABLED!=="false")throw Error("RELEASE_CROSS_PRODUCT_INTEGRATION_DISABLED");
+ if(env.DASHBOARD_BILLING_SELF_SERVICE_ENABLED==="true"&&env.DASHBOARD_BILLING_ENABLED!=="true")throw Error("RELEASE_BILLING_DEPENDENCY_REQUIRED");
+ if(env.DASHBOARD_BILLING_ENABLED==="true"){
+  const mode=env.DASHBOARD_BILLING_STRIPE_MODE,key=env.DASHBOARD_BILLING_STRIPE_SECRET_KEY??"",webhook=env.DASHBOARD_BILLING_STRIPE_WEBHOOK_SECRET??"";
+  if(!["test","live"].includes(mode)||!new RegExp("^(?:sk|rk)_"+mode+"_[A-Za-z0-9]{8,}$").test(key)||!/^whsec_[A-Za-z0-9]{16,}$/.test(webhook))throw Error("RELEASE_STRIPE_CONFIGURATION_REJECTED");
+ }
+ const paypalKeys=["DASHBOARD_BILLING_PAYPAL_MODE","DASHBOARD_BILLING_PAYPAL_CLIENT_ID","DASHBOARD_BILLING_PAYPAL_CLIENT_SECRET","DASHBOARD_BILLING_PAYPAL_WEBHOOK_ID"];
+ const paypalConfigured=paypalKeys.some(key=>(env[key]??"").trim()!=="");
+ if(paypalConfigured&&(!["sandbox","live"].includes(env.DASHBOARD_BILLING_PAYPAL_MODE??"")||(env.DASHBOARD_BILLING_PAYPAL_CLIENT_ID??"").length<10||(env.DASHBOARD_BILLING_PAYPAL_CLIENT_ID??"").length>256||(env.DASHBOARD_BILLING_PAYPAL_CLIENT_SECRET??"").length<16||(env.DASHBOARD_BILLING_PAYPAL_CLIENT_SECRET??"").length>256||!/^([A-Z0-9-]{8,128})$/.test(env.DASHBOARD_BILLING_PAYPAL_WEBHOOK_ID??"")))throw Error("RELEASE_PAYPAL_CONFIGURATION_REJECTED");
+ if(env.DASHBOARD_DATA_CONNECTORS_ENABLED==="true"&&!/^[a-fA-F0-9]{64}$/.test(env.DASHBOARD_CONNECTOR_ENCRYPTION_KEY??""))throw Error("RELEASE_CONNECTOR_ENCRYPTION_KEY_REJECTED");
+ for(const provider of ["GOOGLE_SHEETS","SHOPIFY","STRIPE","QUICKBOOKS","HUBSPOT","SQUARE","XERO"]){
+  const client=env["DASHBOARD_CONNECTOR_"+provider+"_CLIENT_ID"]??"",secret=env["DASHBOARD_CONNECTOR_"+provider+"_CLIENT_SECRET"]??"";
+  if(!!client!==!!secret||client.includes("REPLACE")||secret.includes("REPLACE"))throw Error("RELEASE_CONNECTOR_CREDENTIAL_PAIR_REJECTED");
+ }
+ if(env.DASHBOARD_DATA_CONNECTORS_ENABLED==="true"&&(env.DASHBOARD_CONNECTOR_WOOCOMMERCE_ORIGINS??"").trim()){
+  const origins=env.DASHBOARD_CONNECTOR_WOOCOMMERCE_ORIGINS.split(",");
+  if(origins.some(value=>{try{const url=new URL(value.trim());return url.protocol!=="https:"||!url.hostname||url.username||url.password||url.pathname!=="/"||url.search||url.hash||url.port;}catch{return true;}}))throw Error("RELEASE_WOOCOMMERCE_ORIGINS_REJECTED");
+ }
  if(!["local","object"].includes(env.DASHBOARD_STORAGE_BACKEND))throw Error("RELEASE_STORAGE_BACKEND_REJECTED");
  if(env.DASHBOARD_STORAGE_BACKEND==="local"){
   const storage=path.resolve(env.DASHBOARD_STORAGE_ROOT);
