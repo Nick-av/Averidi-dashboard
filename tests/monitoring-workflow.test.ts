@@ -12,6 +12,7 @@ test('monitoring authoring refuses ambiguous thresholds and invalid calendar per
  assert.equal(alertSchema.safeParse({name:'Alert',metricKey:'REVENUE',datasetId:'dataset',operator:'GT',threshold:20,targetId:'target'}).success,false);
 });
 test('targets, alert edits, deduplicated inbox events and automatic evaluation use real confirmed analysis',async()=>{
+ process.env.DASHBOARD_WORKER_ENABLED='true';
  const f=await governedWorkspace();try{
   const input={name:'Revenue target',datasetId:f.dataset.id,metricKey:'REVENUE',value:250,start:'2026-01-01',through:'2026-01-02'},target=await saveTarget(f.actor,f.workspace.id,input);
   assert.equal(target.datasetId,f.dataset.id);assert.equal(target.currency,'USD');assert.ok(target.definitionVersion);
