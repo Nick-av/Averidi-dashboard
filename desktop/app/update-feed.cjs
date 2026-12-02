@@ -36,6 +36,18 @@ function validateDesktopReleaseVersion(value, channel = "production") {
   if ((normalized === "production") === prerelease) throw new Error("DESKTOP_RELEASE_VERSION_CHANNEL_MISMATCH");
   return value;
 }
+function validateDesktopUpdateManifestVersions(manifests, channel = "production") {
+  if (!Array.isArray(manifests) || manifests.length !== 2) throw new Error("DESKTOP_UPDATE_MANIFEST_INVALID");
+  const versions = manifests.map(manifest => {
+    if (typeof manifest !== "string") throw new Error("DESKTOP_UPDATE_MANIFEST_INVALID");
+    const match = /^version:\s*["']?([^"'\r\n]+)["']?\s*$/m.exec(manifest);
+    if (!match) throw new Error("DESKTOP_UPDATE_MANIFEST_VERSION_MISSING");
+    return match[1].trim();
+  });
+  if (versions[0] !== versions[1]) throw new Error("DESKTOP_UPDATE_MANIFEST_VERSION_MISMATCH");
+  validateDesktopReleaseVersion(versions[0], channel);
+  return versions[0];
+}
 function validateDesktopChannelFeedUrl(value, channel = "production") {
   const url = new URL(validateUpdateFeedUrl(value));
   const expected = desktopChannelConfig(channel);
@@ -45,4 +57,4 @@ function validateDesktopChannelFeedUrl(value, channel = "production") {
   return url.toString().replace(/\/$/, "");
 }
 
-module.exports = { validateUpdateFeedUrl, normalizeDesktopChannel, desktopChannelConfig, validateDesktopChannelFeedUrl, validateDesktopReleaseVersion };
+module.exports = { validateUpdateFeedUrl, normalizeDesktopChannel, desktopChannelConfig, validateDesktopChannelFeedUrl, validateDesktopReleaseVersion, validateDesktopUpdateManifestVersions };
