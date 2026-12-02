@@ -113,6 +113,10 @@ test("enables prerelease updates only for versioned development and preview buil
   production.manager.start();
   assert.equal(production.updater.allowPrerelease, false);
   production.manager.stop();
+  const productionWithBuildMetadata = fixture({ version: "1.2.0+build-4" });
+  productionWithBuildMetadata.manager.start();
+  assert.equal(productionWithBuildMetadata.updater.allowPrerelease, false);
+  productionWithBuildMetadata.manager.stop();
 });
 
 test("manual check reports when the installation is current", async () => {
