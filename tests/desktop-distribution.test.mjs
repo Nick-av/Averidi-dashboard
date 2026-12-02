@@ -43,6 +43,7 @@ test("signed release workflow verifies all platform installers before publishing
   assert.match(workflow, /SHA256SUMS\.txt/);
   assert.match(workflow, /gh release create/);
   assert.match(workflow, /refs\/heads\/main/);
+  assert.doesNotMatch(workflow, /refs\/heads\/app-creation/);
 });
 
 test("sign-in and registration pages expose the installation and download page", async () => {
