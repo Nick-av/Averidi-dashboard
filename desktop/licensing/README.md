@@ -20,12 +20,12 @@ The token is bound to the stable installation UUID stored in the OS-encrypted de
 2. The local application validates its signature, product, installation ID, issue/start times and entitlement claims.
 3. A valid token is atomically stored in the per-user application-data directory. On POSIX, the file is mode 0600; on Windows it inherits the protected per-user application-data ACL.
 4. The application checks the signed token locally. No network request is needed to launch, authenticate or use an already licensed installation.
-5. If the token has an expiry and an issuer-defined `offlineUntil` later than that expiry, the installation enters `OFFLINE_GRACE` after expiry and remains usable until that signed date. If the issuer does not grant grace, access expires at `expiresAt`.
+5. For every expiring licence, `offlineUntil` is exactly 72 hours after `expiresAt`. The signed token therefore permits local use during a fixed three-day grace period after expiry. Access becomes `EXPIRED` immediately after that 72-hour boundary.
 6. A perpetual licence uses null `expiresAt` and null `offlineUntil`; it has no recurring online check-in deadline.
 7. Invalid signatures, mismatched installation IDs, not-yet-valid licences and expired licences are rejected. No silent downgrade or fabricated entitlement is applied.
 8. The local verifier maintains an HMAC-authenticated last-observed timestamp using the OS-encrypted session secret. A material backward system-clock change or a modified clock ledger fails closed instead of silently extending an expiring licence. This is local tamper evidence, not a claim that software can make a customer-controlled computer tamper-proof.
 
-There is no hard-coded device count, arbitrary check-in interval, forced online heartbeat or fixed offline-grace duration. Those commercial terms are represented only by signed issuer claims. The licence does not alter the existing dashboard KPI, workflow, role, subscription or quota implementation.
+There is no hard-coded device count, arbitrary check-in interval or forced online heartbeat. The three-day offline grace is a fixed licensing rule and is enforced by the signed `offlineUntil` claim. The licence does not alter the existing dashboard KPI, workflow, role, subscription or quota implementation.
 
 ## Key management
 
@@ -59,7 +59,7 @@ Create a JSON payload with the exact signed claims. Example (replace the install
   "issuedAt": "2026-12-01T00:00:00.000Z",
   "notBefore": "2026-12-01T00:00:00.000Z",
   "expiresAt": "2027-01-01T00:00:00.000Z",
-  "offlineUntil": "2027-01-31T00:00:00.000Z",
+  "offlineUntil": "2027-01-04T00:00:00.000Z",
   "entitlements": {
     "dashboardAccess": true,
     "quotas": {}
@@ -89,3 +89,14 @@ The licence is separate from the local PostgreSQL subscription records. Existing
 `desktop/licensing/tests/license.test.mjs` covers valid signatures, tampering, installation binding, future activation, expiration, issuer-specified offline grace, perpetual offline licences, atomic activation and expired/mismatched rejection. `desktop/licensing/tests/clock.test.mjs` covers authenticated clock persistence, rollback detection and ledger tampering. CI runs both suites on Windows and macOS architectures.
 
 Production key provisioning, signing-key custody and actual customer licence issuance are release-operations tasks. They must be completed before signed desktop installers are distributed; no production key is stored in this repository.
+
+
+## Licence expiry reminders and customer registration
+
+The issuer requires `--customer-email` and a Dashboard database connection. It registers the licence only against an existing Dashboard account whose email address is verified and whose account is not pending erasure. The hosted database stores the licence ID, installation binding, plan, customer email and lifecycle status; it never stores the signed token or private signing key.
+
+For expiring licences, the issuer creates durable, idempotent reminder records for the 7-day, 3-day and 24-hour points before expiry, plus the expiry event. Reminder times that have already passed when the licence is issued are not sent retroactively. Perpetual licences do not create expiry reminders. Reissuing a licence for an installation supersedes its previous active registration; the worker cancels unsent reminders for superseded licences.
+
+The hosted Dashboard worker delivers due reminders through the existing dedicated Resend configuration. Delivery records use a stable provider idempotency key, bounded exponential retries and a lease so multiple workers do not send the same event concurrently. Reminder delivery requires the hosted runtime's `DASHBOARD_EMAIL_API_KEY`, `DASHBOARD_EMAIL_FROM` and `DASHBOARD_PUBLIC_URL`; these values are not embedded in desktop installers.
+
+Customers receive reminders at 7 days, 3 days and 24 hours before expiry, and at expiry. The desktop application remains usable offline until the exact 72-hour grace boundary. Renewals are issued as a new signed licence for the same installation; the new registration supersedes the previous registration and reminder schedule.
