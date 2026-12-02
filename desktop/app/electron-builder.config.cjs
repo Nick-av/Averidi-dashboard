@@ -34,6 +34,7 @@ build.win = {
   ...build.win,
   icon: path.join(iconDirectory, "averidi-dashboard.ico"),
   target: ["nsis"],
+  artifactName: "Averidi-Dashboard-Windows-${arch}.${ext}",
   verifyUpdateCodeSignature: true,
   signExts: [".dll", ".node"],
   ...(windowsPublisherName ? { publisherName: [windowsPublisherName] } : {})
@@ -55,6 +56,7 @@ build.mac = {
   ...build.mac,
   icon: path.join(iconDirectory, "averidi-dashboard.icns"),
   target: ["dmg", "zip"],
+  artifactName: "Averidi-Dashboard-macOS-${arch}.${ext}",
   category: "public.app-category.business",
   hardenedRuntime: releaseBuild,
   gatekeeperAssess: releaseBuild,
