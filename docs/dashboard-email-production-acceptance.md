@@ -52,3 +52,7 @@ For each environment, record date/time, environment, sending domain, provider do
 ## Safe status
 
 Until the operator completes DNS/provider verification and real mailbox tests, the application code and example configuration are only source-level preparation. Do not claim production email delivery is verified or enable customer production traffic on that basis.
+
+## Mailbox delivery acceptance
+
+Verify **mailbox delivery** by confirming each test message reaches the real recipient inbox (including spam-folder checks); a successful provider API response alone is not proof of delivery. Cover account verification, password recovery, workspace invitations and desktop licence notices. Dashboard does not currently send its own subscription lifecycle email series, so confirm the relevant Stripe/PayPal customer-notification settings separately before production launch.
