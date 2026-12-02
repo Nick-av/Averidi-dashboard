@@ -5,13 +5,17 @@ on:
       - package.json
       - package-lock.json
       - scripts/security/**
+      - desktop/app/package.json
+      - desktop/app/package-lock.json
       - .github/workflows/dependency-security.yml
   push:
-    branches: [main, feature/independent-dashboard]
+    branches: [main, feature/independent-dashboard, app-creation]
     paths:
       - package.json
       - package-lock.json
       - scripts/security/**
+      - desktop/app/package.json
+      - desktop/app/package-lock.json
       - .github/workflows/dependency-security.yml
   schedule:
     - cron: '23 5 * * *'
