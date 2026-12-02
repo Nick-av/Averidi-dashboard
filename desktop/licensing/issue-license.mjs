@@ -20,7 +20,7 @@ function args(argv) {
 
 const options = args(process.argv.slice(2));
 const email = options["--customer-email"].trim().toLowerCase();
-if (!/^[^\\s<>@]+@[^\\s<>@]+\\.[^\\s<>@]+$/.test(email)) throw new Error("DESKTOP_LICENSE_CUSTOMER_EMAIL_INVALID");
+if (!/^[^\s<>@]+@[^\s<>@]+\.[^\s<>@]+$/.test(email)) throw new Error("DESKTOP_LICENSE_CUSTOMER_EMAIL_INVALID");
 const databaseUrl = process.env.DASHBOARD_DATABASE_URL;
 if (!databaseUrl) throw new Error("DESKTOP_LICENSE_REGISTRY_DATABASE_REQUIRED");
 const database = new URL(databaseUrl);
