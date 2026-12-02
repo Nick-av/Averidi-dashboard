@@ -13,7 +13,7 @@ permissions:
 
 jobs:
   signed-installer:
-    if: github.ref == 'refs/heads/app-creation'
+    if: github.ref == 'refs/heads/main'
     name: Signed installer (${{ matrix.label }})
     strategy:
       fail-fast: false
@@ -134,7 +134,7 @@ jobs:
 
   publish-release:
     name: Publish official customer installers
-    if: github.ref == 'refs/heads/app-creation'
+    if: github.ref == 'refs/heads/main'
     needs: signed-installer
     runs-on: ubuntu-24.04
     permissions:
