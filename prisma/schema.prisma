@@ -35,6 +35,7 @@ model DashboardUser {
 
   supportCases DashboardSupportCase[]
   connectorOAuthAttempts DashboardConnectorOAuthAttempt[]
+  desktopLicenses DashboardDesktopLicense[]
 }
 
 model DashboardWorkspace {
@@ -1414,4 +1415,42 @@ model DashboardBillingDiscount {
   stripePromotionCodeId String?  @unique
   createdAt             DateTime @default(now())
   updatedAt             DateTime @updatedAt
+}
+
+
+model DashboardDesktopLicense {
+  id String @id @default(cuid())
+  licenseId String @unique
+  installationId String
+  userId String
+  customerEmail String
+  planCode String
+  issuedAt DateTime
+  expiresAt DateTime?
+  offlineUntil DateTime?
+  status String @default("ACTIVE")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  user DashboardUser @relation(fields: [userId], references: [id], onDelete: Restrict)
+  notifications DashboardDesktopLicenseNotification[]
+  @@index([installationId, status])
+  @@index([userId, status])
+}
+
+model DashboardDesktopLicenseNotification {
+  id String @id @default(cuid())
+  licenseRecordId String
+  event String
+  scheduledAt DateTime
+  status String @default("PENDING")
+  attempts Int @default(0)
+  nextAttemptAt DateTime
+  leaseUntil DateTime?
+  sentAt DateTime?
+  lastErrorCode String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  license DashboardDesktopLicense @relation(fields: [licenseRecordId], references: [id], onDelete: Cascade)
+  @@unique([licenseRecordId, event])
+  @@index([status, nextAttemptAt])
 }
