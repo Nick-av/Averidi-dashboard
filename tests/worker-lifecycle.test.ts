@@ -20,7 +20,7 @@ test('worker queue deduplication, tenancy, progress, cancellation, schedules and
   const dataset=await dashboardDb.dashboardDataset.create({data:{workspaceId:ws.id,name:'CSV fixture'}});
   const bytes=Buffer.from('date,revenue\n2026-01-01,100\n2026-01-02,120\n');
   const key=dashboardStorageKey(ws.id,dataset.id,id);await writeDashboardObject(key,bytes);
-  const version=await dashboardDb.dashboardDatasetVersion.create({data:{id,datasetId:dataset.id,version:1,storageKey:key,fileSize:BigInt(bytes.length),checksum:createHash('sha256').update(bytes).digest('hex')}});
+  const version=await dashboardDb.dashboardDatasetVersion.create({data:{id,datasetId:dataset.id,version:1,sourceFormat:'CSV',sourceWorksheetName:null,storageKey:key,fileSize:BigInt(bytes.length),checksum:createHash('sha256').update(bytes).digest('hex')}});
   const payload={datasetId:dataset.id,versionId:version.id,format:'csv'};
   const enqueue=(key:string)=>enqueueActorDashboardJob(actor,ws.id,'DATASET_PROFILE',payload,key);
   const [a,b]=await Promise.all([enqueue('one'),enqueue('one')]);assert.equal(a.id,b.id);
