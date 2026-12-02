@@ -32,8 +32,8 @@ function validPayload(payload) {
   if (payload.expiresAt === null && payload.offlineUntil !== null) return false;
   if (Date.parse(payload.notBefore) < Date.parse(payload.issuedAt)) return false;
   if (payload.expiresAt !== null && Date.parse(payload.expiresAt) <= Date.parse(payload.notBefore)) return false;
-  if (payload.expiresAt !== null && payload.offlineUntil !== null &&
-      Date.parse(payload.offlineUntil) < Date.parse(payload.expiresAt)) return false;
+  if (payload.expiresAt !== null &&
+      Date.parse(payload.offlineUntil) !== Date.parse(payload.expiresAt) + 259200000) return false;
   const entitlements = payload.entitlements;
   if (!entitlements || typeof entitlements !== "object" || Array.isArray(entitlements) ||
       entitlements.dashboardAccess !== true) return false;
@@ -76,7 +76,7 @@ export function signDesktopLicensePayload(payload, privateKey) {
 
 export function createDesktopLicensePayload({
   installationId, planCode, issuedAt = new Date(), notBefore = issuedAt,
-  expiresAt = null, offlineUntil = expiresAt, entitlements,
+  expiresAt = null, offlineUntil, entitlements,
   licenseId = randomUUID()
 }) {
   const iso = value => value === null ? null : (value instanceof Date ? value : new Date(value)).toISOString();
@@ -89,7 +89,7 @@ export function createDesktopLicensePayload({
     issuedAt: iso(issuedAt),
     notBefore: iso(notBefore),
     expiresAt: iso(expiresAt),
-    offlineUntil: iso(offlineUntil),
+    offlineUntil: offlineUntil === undefined ? (expiresAt === null ? null : new Date(Date.parse(iso(expiresAt)) + 259200000).toISOString()) : iso(offlineUntil),
     entitlements
   };
 }
