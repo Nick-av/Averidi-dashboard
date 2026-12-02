@@ -10,12 +10,12 @@ const url=new URL(requireDashboardDatabaseUrl(process.env.DASHBOARD_MIGRATION_DA
 if(!['localhost','127.0.0.1','[::1]'].includes(url.hostname))throw new Error('Upgrade acceptance requires a loopback development database.');
 const schema='dashboard_upgrade_'+randomUUID().replaceAll('-','');
 url.searchParams.set('schema',schema);
-const ownerEnv={...process.env,CHECKPOINT_DISABLE:'1',DASHBOARD_DATABASE_URL:url.toString(),DASHBOARD_MIGRATION_DATABASE_URL:url.toString(),DASHBOARD_DATABASE_CHECK_MODE:'owner'};
+const ownerEnv={...process.env,CHECKPOINT_DISABLE:'1',DASHBOARD_DATABASE_URL:url.toString(),DASHBOARD_MIGRATION_DATABASE_URL:url.toString()};
 const db=new PrismaClient({datasources:{db:{url:url.toString()}}});
 const root=await mkdtemp(path.join(tmpdir(),'dashboard-upgrade-'));
 function run(args,env=ownerEnv){const r=spawnSync(process.execPath,args,{env,stdio:'inherit'});if(r.error)throw r.error;if(r.status!==0)throw Error('Database upgrade acceptance command failed.');}
- const runtimeRole='dashboard_upgrade_runtime_'+randomUUID().replaceAll('-','');
- const quoteIdentifier=value=>'\"'+value.replaceAll('\"','\"\"')+'\"';
+const runtimeRole='dashboard_upgrade_runtime_'+randomUUID().replaceAll('-','');
+const quoteIdentifier=value=>'\"'+value.replaceAll('\"','\"\"')+'\"';
 try{
  await db.$executeRawUnsafe(`CREATE SCHEMA "${schema}"`);
  await writeFile(path.join(root,'schema.prisma'),await readFile('prisma/schema.prisma'));
@@ -25,6 +25,14 @@ try{
   await cp(path.join('prisma/migrations',e.name),path.join(legacy,e.name),{recursive:true});
  }
  run(['node_modules/prisma/build/index.js','migrate','deploy','--schema',path.join(root,'schema.prisma')]);
+
+ // Use raw inserts because the current generated client deliberately knows the new fields.
+ await db.$executeRaw`INSERT INTO "DashboardWorkspace" (id,name) VALUES ('upgrade_workspace','Preserved workspace')`;
+ await db.$executeRaw`INSERT INTO "DashboardDataSource" (id,"workspaceId",kind,name,status,"updatedAt") VALUES ('upgrade_source','upgrade_workspace','FILE','Preserved source','CONNECTED',CURRENT_TIMESTAMP)`;
+ await db.$executeRaw`INSERT INTO "DashboardDataset" (id,"workspaceId",name,status,"sourceId","updatedAt") VALUES ('upgrade_dataset','upgrade_workspace','Preserved dataset','READY','upgrade_source',CURRENT_TIMESTAMP)`;
+ await db.$executeRaw`INSERT INTO "DashboardDatasetVersion" (id,"datasetId",version,status,"storageKey","fileSize",checksum,profile) VALUES ('upgrade_version','upgrade_dataset',1,'READY','uploads/upgrade_workspace/preserved',10,'preserved-checksum','{"fields":{"amount":{"type":"number"}}}'::jsonb)`;
+ await db.$executeRaw`UPDATE "DashboardDataset" SET "activeVersionId"='upgrade_version' WHERE id='upgrade_dataset'`;
+ run(['--import','tsx','scripts/migrate-database.mjs']);
  const runtimePassword=randomBytes(32).toString('base64url');
  await db.$executeRawUnsafe(`CREATE ROLE ${quoteIdentifier(runtimeRole)} LOGIN PASSWORD '${runtimePassword}' NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS`);
  await db.$executeRawUnsafe(`GRANT USAGE ON SCHEMA ${quoteIdentifier(schema)} TO ${quoteIdentifier(runtimeRole)}`);
@@ -36,13 +44,6 @@ try{
  await db.$executeRawUnsafe(`GRANT USAGE,SELECT ON ALL SEQUENCES IN SCHEMA ${quoteIdentifier(schema)} TO ${quoteIdentifier(runtimeRole)}`);
  const runtimeUrl=new URL(url);runtimeUrl.username=runtimeRole;runtimeUrl.password=runtimePassword;
  const runtimeEnv={...ownerEnv,DASHBOARD_DATABASE_URL:runtimeUrl.toString(),DASHBOARD_RUNTIME_DATABASE_URL:runtimeUrl.toString()};
- // Use raw inserts because the current generated client deliberately knows the new fields.
- await db.$executeRaw`INSERT INTO "DashboardWorkspace" (id,name) VALUES ('upgrade_workspace','Preserved workspace')`;
- await db.$executeRaw`INSERT INTO "DashboardDataSource" (id,"workspaceId",kind,name,status,"updatedAt") VALUES ('upgrade_source','upgrade_workspace','FILE','Preserved source','CONNECTED',CURRENT_TIMESTAMP)`;
- await db.$executeRaw`INSERT INTO "DashboardDataset" (id,"workspaceId",name,status,"sourceId","updatedAt") VALUES ('upgrade_dataset','upgrade_workspace','Preserved dataset','READY','upgrade_source',CURRENT_TIMESTAMP)`;
- await db.$executeRaw`INSERT INTO "DashboardDatasetVersion" (id,"datasetId",version,status,"storageKey","fileSize",checksum,profile) VALUES ('upgrade_version','upgrade_dataset',1,'READY','uploads/upgrade_workspace/preserved',10,'preserved-checksum','{"fields":{"amount":{"type":"number"}}}'::jsonb)`;
- await db.$executeRaw`UPDATE "DashboardDataset" SET "activeVersionId"='upgrade_version' WHERE id='upgrade_dataset'`;
- run(['--import','tsx','scripts/migrate-database.mjs']);
  const dataset=await db.dashboardDataset.findUniqueOrThrow({where:{id:'upgrade_dataset'},include:{activeVersion:true,source:true}});
  if(dataset.name!=='Preserved dataset'||dataset.source?.id!=='upgrade_source'||dataset.activeVersion?.checksum!=='preserved-checksum'||dataset.activeVersion?.fileSize!==BigInt(10)||JSON.stringify(dataset.activeVersion?.profile)!==JSON.stringify({fields:{amount:{type:'number'}}}))throw Error('Existing Dashboard data changed during upgrade.');
  const [capacity]=await db.$queryRaw`SELECT dashboard_quota_usage('upgrade_workspace') AS usage`;
