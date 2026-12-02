@@ -27,6 +27,7 @@ test("official installer asset names are stable and architecture-specific", asyn
 test("signed release workflow verifies all platform installers before publishing a GitHub Release", async () => {
   const workflow = await read(".github/workflows/desktop-release-build.yml");
   const assetAssembler = await read("scripts/desktop-release-assets.mjs");
+  const assetAssembler = await read("scripts/desktop-release-assets.mjs");
   assert.match(workflow, /AVERIDI_DESKTOP_RELEASE_BUILD: "true"/);
   assert.match(workflow, /Verify Windows Authenticode signatures/);
   assert.match(workflow, /Verify macOS signatures and notarization ticket/);
@@ -34,14 +35,17 @@ test("signed release workflow verifies all platform installers before publishing
   assert.match(workflow, /needs: signed-installer/);
   assert.match(workflow, /contents: write/);
   assert.match(workflow, /actions\/download-artifact@v7/);
+  assert.match(workflow, /desktop-release-assets\.mjs/);
+  assert.match(workflow, /releases\\/latest\\/download/);
   for (const asset of [
     "Averidi-Dashboard-Windows-x64.exe",
     "Averidi-Dashboard-macOS-arm64.dmg",
     "Averidi-Dashboard-macOS-x64.dmg",
     "Averidi-Dashboard-macOS-arm64.zip",
     "Averidi-Dashboard-macOS-x64.zip"
-  ]) assert.ok(workflow.includes(asset), asset);
-  assert.match(workflow, /SHA256SUMS\.txt/);
+  ]) assert.ok(assetAssembler.includes(asset), asset);
+  assert.match(assetAssembler, /SHA256SUMS\.txt/);
+  assert.match(assetAssembler, /latest-mac\.yml/);
   assert.match(workflow, /gh release create/);
   assert.match(workflow, /refs\/heads\/main/);
   assert.doesNotMatch(workflow, /refs\/heads\/app-creation/);
