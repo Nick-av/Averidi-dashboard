@@ -14,12 +14,15 @@ import {applyDashboardSubscriptionChange} from '../src/features/subscriptions/li
 import {updateDashboardConfiguration} from '../src/features/administration/configuration';
 import {createSupportCase,updateSupportCase} from '../src/features/administration/support';
 import {runDashboardWorkerOnce} from '../src/worker/run-once';
+process.env.DASHBOARD_EXTERNAL_INTEGRATIONS_ENABLED='true';
+process.env.DASHBOARD_BILLING_ENABLED='true';
+const {POST:webhookRoute}=await import('../src/app/api/billing/stripe/webhook/route');
+const {PUT:planRoute}=await import('../src/app/api/admin/v1/plans/route');
+const {GET:customerBilling}=await import('../src/app/api/workspaces/[workspaceId]/billing/route');
+const {GET:adminEvents}=await import('../src/app/api/admin/v1/billing/events/route');
+const {GET:adminAudit}=await import('../src/app/api/admin/v1/audit/route');
+
 import {issueDashboardBrowserSession} from '../src/server/browser-session';
-import {POST as webhookRoute} from '../src/app/api/billing/stripe/webhook/route';
-import {PUT as planRoute} from '../src/app/api/admin/v1/plans/route';
-import {GET as customerBilling} from '../src/app/api/workspaces/[workspaceId]/billing/route';
-import {GET as adminEvents} from '../src/app/api/admin/v1/billing/events/route';
-import {GET as adminAudit} from '../src/app/api/admin/v1/audit/route';
 
 test('independent billing and administrative acceptance on PostgreSQL and verified HTTPS',async t=>{
  const original={...process.env},originalFetch=globalThis.fetch,tag=randomUUID().replaceAll('-',''),secret='whsec_fixtureBillingSecret123456789';
@@ -38,7 +41,7 @@ test('independent billing and administrative acceptance on PostgreSQL and verifi
  });
  await new Promise<void>(resolve=>server.listen(0,'127.0.0.1',resolve));
  const issuer=`https://127.0.0.1:${(server.address() as {port:number}).port}`;
- Object.assign(process.env,{DASHBOARD_BILLING_ENABLED:'true',DASHBOARD_BILLING_STRIPE_MODE:'test',DASHBOARD_BILLING_STRIPE_SECRET_KEY:'sk_test_fixtureBillingAccount123456',DASHBOARD_BILLING_STRIPE_WEBHOOK_SECRET:secret,DASHBOARD_ADMIN_OIDC_ISSUER:issuer,DASHBOARD_ADMIN_OIDC_AUDIENCE:'billing-admin-fixture',DASHBOARD_ADMIN_OIDC_JWKS_URL:issuer+'/jwks',DASHBOARD_ADMIN_BRIDGE_ENABLED:'false',DASHBOARD_SESSION_SECRET:'test-only-billing-session-secret-'.repeat(3),DASHBOARD_RELEASE_MODE:'OFF'});
+ Object.assign(process.env,{DASHBOARD_BILLING_ENABLED:'true',DASHBOARD_BILLING_STRIPE_MODE:'test',DASHBOARD_BILLING_STRIPE_SECRET_KEY:'sk_test_fixtureBillingAccount123456',DASHBOARD_BILLING_STRIPE_WEBHOOK_SECRET:secret,DASHBOARD_ADMIN_BRIDGE_ISSUER:issuer,DASHBOARD_ADMIN_BRIDGE_AUDIENCE:'billing-admin-fixture',DASHBOARD_ADMIN_BRIDGE_JWKS_URL:issuer+'/jwks',DASHBOARD_ADMIN_BRIDGE_ENABLED:'true',DASHBOARD_EXTERNAL_INTEGRATIONS_ENABLED:'true',DASHBOARD_SESSION_SECRET:'test-only-billing-session-secret-'.repeat(3),DASHBOARD_RELEASE_MODE:'OFF'});
  // Redirect the fixed provider origin only inside this fixture. TLS verification stays enabled.
  globalThis.fetch=((input:any,init:any)=>{const url=String(input);return originalFetch(url.startsWith('https://api.stripe.com/v1/')?issuer+new URL(url).pathname:input,init);}) as typeof fetch;
  const admin={issuer,subject:'fixture-operator'},plan={code:'FIXTURE_'+tag.toUpperCase().slice(0,25),name:'Contract fixture only',active:true,entitlements:{dashboardAccess:true},externalPriceId:priceId,currency:'USD',amountMinor:2500,billingInterval:'month'};
@@ -50,8 +53,8 @@ test('independent billing and administrative acceptance on PostgreSQL and verifi
  function sig(raw:Buffer){const stamp=Math.floor(Date.now()/1000);return `t=${stamp},v1=${createHmac('sha256',secret).update(stamp+'.').update(raw).digest('hex')}`;}
  try{
   await t.test('only a signed administrative access token may change plans or read receipts',async()=>{
-   const readToken=await new SignJWT({token_use:'access',dashboard_permissions:['dashboard:read']}).setProtectedHeader({alg:'RS256',kid:jwk.kid}).setIssuer(issuer).setAudience('billing-admin-fixture').setSubject('reader').setIssuedAt().setExpirationTime('5m').sign(privateKey);
-   const manageToken=await new SignJWT({token_use:'access',dashboard_permissions:['dashboard:manage']}).setProtectedHeader({alg:'RS256',kid:jwk.kid}).setIssuer(issuer).setAudience('billing-admin-fixture').setSubject('manager').setIssuedAt().setExpirationTime('5m').sign(privateKey);
+   const readToken=await new SignJWT({token_use:'access',integration:'averidi-dashboard-admin-v1',dashboard_permissions:['dashboard:read']}).setProtectedHeader({alg:'RS256',kid:jwk.kid}).setIssuer(issuer).setAudience('billing-admin-fixture').setSubject('reader').setJti(randomUUID()).setIssuedAt().setExpirationTime('5m').sign(privateKey);
+   const manageToken=await new SignJWT({token_use:'access',integration:'averidi-dashboard-admin-v1',dashboard_permissions:['dashboard:manage']}).setProtectedHeader({alg:'RS256',kid:jwk.kid}).setIssuer(issuer).setAudience('billing-admin-fixture').setSubject('manager').setJti(randomUUID()).setIssuedAt().setExpirationTime('5m').sign(privateKey);
    function request(token?:string,origin?:string){return new Request('https://dashboard.test/api/admin/v1/plans',{method:'PUT',headers:{...(token?{authorization:'Bearer '+token}:{}),...(origin?{origin}:{})},body:JSON.stringify(plan)});}
    assert.equal((await planRoute(request())).status,403);
    assert.equal((await planRoute(request(readToken))).status,403);
