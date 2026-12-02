@@ -52,7 +52,7 @@ jobs:
       - name: Commit desktop lockfile
         run: |
           git config user.name 'github-actions[bot]'
-          git config user.email '41898282+users.noreply.github.com'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git add package-lock.json desktop/app/package-lock.json
           if git diff --cached --quiet; then
             echo 'Root and desktop lockfiles are already current.'
