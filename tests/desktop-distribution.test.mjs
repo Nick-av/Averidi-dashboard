@@ -98,6 +98,14 @@ test("Averidi release assembly and publishing validate assets before exposing up
   assert.doesNotMatch(publisher, /gh release create|github\.com\/.*releases/);
 });
 
+test("manual hosted and desktop release workflows are restricted to the reviewed application branch", async () => {
+  const hosted = await read(".github/workflows/release-artifact.yml");
+  const desktop = await read(".github/workflows/desktop-release.yml");
+  assert.match(hosted, /refs\/heads\/dashboard_apps/);
+  assert.match(desktop, /refs\/heads\/dashboard_apps/);
+  assert.equal((desktop.match(/Require the reviewed application source branch/g) || []).length, 2);
+});
+
 test("GitHub-hosted desktop release publishing is not part of the Averidi release path", async () => {
   await assert.rejects(read(".github/workflows/desktop-release-build.yml"), { code: "ENOENT" });
 });
