@@ -15,7 +15,8 @@ for (let index = 2; index < process.argv.length; index += 2) {
 const executableArgument = args.get("executable");
 const userDataParentArgument = args.get("user-data-parent");
 const executable = executableArgument ? path.resolve(executableArgument) : "";
-const userDataParent = userDataParentArgument ? path.resolve(userDataParentArgument) : "";\nconst userDataDirectory = userDataParent ? path.join(userDataParent, "averidi-desktop-acceptance-user-data") : "";
+const userDataParent = userDataParentArgument ? path.resolve(userDataParentArgument) : "";
+const userDataDirectory = userDataParent ? path.join(userDataParent, "averidi-desktop-acceptance-user-data") : "";
 const mode = args.get("mode");
 const markerName = "number-38-acceptance-marker.txt";
 const markerContents = "Averidi Dashboard customer-local data survives application upgrades and uninstall.\n";
@@ -52,7 +53,10 @@ const child = spawn(executable, ["--user-data-dir=" + userDataDirectory], {
   detached: process.platform === "darwin",
   windowsHide: true
 });
-let childOutput = "";\nfor (const stream of [child.stdout, child.stderr]) stream?.on("data", chunk => { childOutput = (childOutput + chunk.toString("utf8")).slice(-16_000); });\nconst exited = new Promise(resolve => child.once("exit", (code, signal) => resolve({ code, signal })));\nconst started = new Promise((resolve, reject) => { child.once("spawn", resolve); child.once("error", reject); });
+let childOutput = "";
+for (const stream of [child.stdout, child.stderr]) stream?.on("data", chunk => { childOutput = (childOutput + chunk.toString("utf8")).slice(-16_000); });
+const exited = new Promise(resolve => child.once("exit", (code, signal) => resolve({ code, signal }))); 
+const started = new Promise((resolve, reject) => { child.once("spawn", resolve); child.once("error", reject); });
 let stopped = false;
 
 async function stopApplication() {
@@ -75,7 +79,8 @@ async function stopApplication() {
 }
 
 try {
-  if (!child.pid) throw new Error("DESKTOP_ACCEPTANCE_APPLICATION_DID_NOT_START");\n  await started;
+  if (!child.pid) throw new Error("DESKTOP_ACCEPTANCE_APPLICATION_DID_NOT_START");
+  await started;
   const deadline = Date.now() + 180_000;
   let databaseVersionFile = null;
   while (Date.now() < deadline) {
