@@ -4,7 +4,7 @@ import { mkdtemp, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { randomBytes } from "node:crypto";
-import { startLocalPostgres } from "../../database/local-postgres.mjs";
+import { createDashboardPrismaClient, startLocalPostgres } from "../../database/local-postgres.mjs";
 
 const repositoryRoot = path.resolve(import.meta.dirname, "../../..");
 const dataDirectory = await mkdtemp(path.join(tmpdir(), "averidi-local-postgres-"));
@@ -38,8 +38,7 @@ try {
   if (migration.error) throw migration.error;
   assert.equal(migration.status, 0, "The complete existing Prisma migration history must deploy to the local PostgreSQL cluster.");
 
-  const { PrismaClient } = await import("@prisma/client");
-  prisma = new PrismaClient({ datasources: { db: { url: databaseUrl.toString() } } });
+  prisma = createDashboardPrismaClient(repositoryRoot, databaseUrl.toString());
 
   const [migrationCount] = await prisma.$queryRaw`
     SELECT count(*)::int AS count
@@ -135,7 +134,7 @@ try {
   prisma = undefined;
   await localDatabase.stop();
   localDatabase = await startLocalPostgres(databaseOptions);
-  const restartClient = new PrismaClient({ datasources: { db: { url: localDatabase.databaseUrl } } });
+  const restartClient = createDashboardPrismaClient(repositoryRoot, localDatabase.databaseUrl);
   try {
     const [restartCheck] = await restartClient.$queryRaw`SELECT count(*)::int AS count FROM "_prisma_migrations" WHERE finished_at IS NOT NULL AND rolled_back_at IS NULL`;
     assert.equal(restartCheck.count, migrationCount.count, "The local database must preserve its migration history across a clean restart.");

@@ -181,7 +181,7 @@ function sqlLiteral(value) {
   return "'" + value.replaceAll("'", "''") + "'";
 }
 
-function createDashboardPrismaClient(applicationRoot, url) {
+export function createDashboardPrismaClient(applicationRoot, url) {
   const require = createRequire(path.join(applicationRoot, "package.json"));
   const { PrismaClient } = require("@prisma/client");
   const { PrismaPg } = require("@prisma/adapter-pg");
