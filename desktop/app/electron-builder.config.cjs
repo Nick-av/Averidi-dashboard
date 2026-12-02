@@ -7,10 +7,11 @@ const { validateUpdateFeedUrl } = require("./update-feed.cjs");
 const releaseBuild = process.env.AVERIDI_DESKTOP_RELEASE_BUILD === "true";
 const configuredUrl = process.env.AVERIDI_DESKTOP_UPDATE_URL;
 const version = process.env.AVERIDI_DESKTOP_VERSION || packageJson.version;
+const windowsPublisherName = process.env.AVERIDI_WINDOWS_PUBLISHER_NAME?.trim();
 const build = structuredClone(packageJson.build);
 const iconDirectory = path.join(__dirname, "build", "icons");
 
-if (!/^\d+\.\d+\.\d+$/.test(version)) {
+if (!/^\\d+\\.\\d+\\.\\d+$/.test(version)) {
   throw new Error("AVERIDI_DESKTOP_VERSION must be a valid semantic version.");
 }
 if (releaseBuild && !process.env.AVERIDI_DESKTOP_VERSION) {
@@ -34,7 +35,8 @@ build.win = {
   icon: path.join(iconDirectory, "averidi-dashboard.ico"),
   target: ["nsis"],
   verifyUpdateCodeSignature: true,
-  signExts: [".dll", ".node"]
+  signExts: [".dll", ".node"],
+  ...(releaseBuild ? { publisherName: [windowsPublisherName] } : {})
 };
 build.nsis = {
   ...build.nsis,
@@ -69,11 +71,13 @@ build.dmg = {
     { x: 410, y: 220, type: "link", path: "/Applications" }
   ]
 };
-build.artifactName = "Averidi-Dashboard-${version}-${arch}.${ext}";
 
 if (process.platform === "win32") {
   if (releaseBuild && (!process.env.WIN_CSC_LINK || !process.env.WIN_CSC_KEY_PASSWORD)) {
     throw new Error("WIN_CSC_LINK and WIN_CSC_KEY_PASSWORD are required for signed Windows installers.");
+  }
+  if (releaseBuild && !windowsPublisherName) {
+    throw new Error("AVERIDI_WINDOWS_PUBLISHER_NAME is required to verify signed Windows updates.");
   }
   if (releaseBuild) build.forceCodeSigning = true;
 }

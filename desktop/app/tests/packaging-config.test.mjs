@@ -14,6 +14,7 @@ function runConfig(overrides = {}) {
     AVERIDI_DESKTOP_UPDATE_URL: "",
     AVERIDI_DESKTOP_VERSION: "1.4.2",
     AVERIDI_DESKTOP_LICENSE_PUBLIC_KEY: "",
+    AVERIDI_WINDOWS_PUBLISHER_NAME: "",
     WIN_CSC_LINK: "",
     WIN_CSC_KEY_PASSWORD: "",
     CSC_LINK: "",
@@ -23,7 +24,7 @@ function runConfig(overrides = {}) {
     APPLE_API_ISSUER: "",
     ...overrides
   };
-  return spawnSync(process.execPath, ["-e", 'require("./electron-builder.config.cjs")'], {
+  return spawnSync(process.execPath, ["-e", 'const c=require("./electron-builder.config.cjs"); process.stdout.write(JSON.stringify(c.win.publisherName || null))'], {
     cwd: appDirectory, env, encoding: "utf8", windowsHide: true
   });
 }
@@ -37,8 +38,8 @@ test("desktop installer config defines versioned Windows and macOS installer tar
   assert.equal(config.nsis.allowToChangeInstallationDirectory, true);
   assert.equal(config.nsis.deleteAppDataOnUninstall, false);
   assert.deepEqual(config.protocols[0].schemes, ["averidi"]);
-  assert.match(config.win.icon, /averidi-dashboard\.ico$/);
-  assert.match(config.mac.icon, /averidi-dashboard\.icns$/);
+  assert.match(config.win.icon, /averidi-dashboard\\.ico$/);
+  assert.match(config.mac.icon, /averidi-dashboard\\.icns$/);
 });
 
 test("signed release config refuses missing update, licence and platform signing credentials", () => {
@@ -49,11 +50,29 @@ test("signed release config refuses missing update, licence and platform signing
   const base = {
     AVERIDI_DESKTOP_RELEASE_BUILD: "true",
     AVERIDI_DESKTOP_UPDATE_URL: "https://updates.example.invalid/desktop",
-    AVERIDI_DESKTOP_LICENSE_PUBLIC_KEY: "-----BEGIN PUBLIC KEY-----\nplaceholder\n-----END PUBLIC KEY-----"
+    AVERIDI_DESKTOP_LICENSE_PUBLIC_KEY: "-----BEGIN PUBLIC KEY-----\\nplaceholder\\n-----END PUBLIC KEY-----"
   };
   const missingSigner = runConfig(base);
   assert.notEqual(missingSigner.status, 0);
   assert.match(missingSigner.stderr, process.platform === "win32" ? /WIN_CSC_LINK/ : /Developer ID signing/);
+});
+
+test("Windows signed releases require and embed the exact trusted update publisher", () => {
+  if (process.platform !== "win32") return;
+  const base = {
+    AVERIDI_DESKTOP_RELEASE_BUILD: "true",
+    AVERIDI_DESKTOP_UPDATE_URL: "https://updates.example.invalid/desktop",
+    AVERIDI_DESKTOP_LICENSE_PUBLIC_KEY: "-----BEGIN PUBLIC KEY-----\\nplaceholder\\n-----END PUBLIC KEY-----",
+    WIN_CSC_LINK: "configured-windows-signing-certificate",
+    WIN_CSC_KEY_PASSWORD: "configured-signing-password"
+  };
+  const missingPublisher = runConfig(base);
+  assert.notEqual(missingPublisher.status, 0);
+  assert.match(missingPublisher.stderr, /AVERIDI_WINDOWS_PUBLISHER_NAME/);
+
+  const configured = runConfig({ ...base, AVERIDI_WINDOWS_PUBLISHER_NAME: "Averidi Ltd" });
+  assert.equal(configured.status, 0, configured.stderr);
+  assert.deepEqual(JSON.parse(configured.stdout), ["Averidi Ltd"]);
 });
 
 test("desktop installer config rejects malformed version values", () => {
