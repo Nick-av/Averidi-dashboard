@@ -18,7 +18,7 @@ async function privateJson(file){const s=await lstat(file);if(!s.isFile()||s.isS
 export async function runtimeSettings(root){
  const channel=await hostChannel(root);
  const config=settings.parse(await privateJson(path.join(root,'runtime.json')));
- for(const key of Object.keys(config.env))if(!/^DASHBOARD_[A-Z0-9_]+$/.test(key)||/DASHBOARD_(?:MIGRATION|DEV_|TEST_|BROWSER|PG_BIN)/.test(key))throw Error('RELEASE_RUNTIME_KEY_REJECTED');
+ for(const key of Object.keys(config.env))if(!/^DASHBOARD_[A-Z0-9_]+$/.test(key)||/DASHBOARD_(?:MIGRATION|PRISMA_|DEV_|TEST_|BROWSER|PG_BIN)/.test(key))throw Error('RELEASE_RUNTIME_KEY_REJECTED');
  if(config.env.DASHBOARD_RELEASE_CHANNEL!==undefined&&config.env.DASHBOARD_RELEASE_CHANNEL!==channel)throw Error('RELEASE_RUNTIME_CHANNEL_MISMATCH');
  if(channel!=='production'&&config.env.DASHBOARD_RELEASE_CHANNEL!==channel)throw Error('RELEASE_RUNTIME_CHANNEL_REQUIRED');
  validateProductionRuntimeEnv(config.env,root,channel);

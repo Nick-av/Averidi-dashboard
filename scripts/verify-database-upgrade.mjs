@@ -24,7 +24,8 @@ try{
   if(e.isDirectory()&&e.name>='20261022200000_complete_database_domains')continue;
   await cp(path.join('prisma/migrations',e.name),path.join(legacy,e.name),{recursive:true});
  }
- run(['node_modules/prisma/build/index.js','migrate','deploy','--schema',path.join(root,'schema.prisma')]);
+ const rehearsalEnv={...ownerEnv,DASHBOARD_PRISMA_SCHEMA_PATH:path.join(root,'schema.prisma'),DASHBOARD_PRISMA_MIGRATIONS_PATH:legacy};
+ run(['node_modules/prisma/build/index.js','migrate','deploy'],rehearsalEnv);
 
  // Use raw inserts because the current generated client deliberately knows the new fields.
  await db.$executeRaw`INSERT INTO "DashboardWorkspace" (id,name) VALUES ('upgrade_workspace','Preserved workspace')`;

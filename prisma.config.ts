@@ -17,8 +17,12 @@ if (!datasourceUrl) {
   );
 }
 
+const schemaPath = process.env.DASHBOARD_PRISMA_SCHEMA_PATH || "prisma/schema.prisma";
+const migrationsPath = process.env.DASHBOARD_PRISMA_MIGRATIONS_PATH;
+
 export default defineConfig({
-  schema: "prisma/schema.prisma",
+  schema: schemaPath,
+  ...(migrationsPath ? { migrations: { path: migrationsPath } } : {}),
   datasource: {
     url: datasourceUrl
   }
