@@ -157,6 +157,7 @@ test("release builder requires HTTPS feed and enforces code signing", () => {
   if (process.platform === "win32") {
     signingEnv.WIN_CSC_LINK = "test-certificate.pfx";
     signingEnv.WIN_CSC_KEY_PASSWORD = "test-password";
+    signingEnv.AVERIDI_WINDOWS_PUBLISHER_NAME = "Averidi Test Publisher";
   } else {
     signingEnv.CSC_LINK = "test-certificate.p12";
     signingEnv.CSC_KEY_PASSWORD = "test-password";
@@ -164,7 +165,7 @@ test("release builder requires HTTPS feed and enforces code signing", () => {
     signingEnv.APPLE_API_KEY_ID = "TESTKEYID";
     signingEnv.APPLE_API_ISSUER = "test-issuer";
   }
-  const configured = spawnSync(process.execPath, ["-e", "const c=require('./electron-builder.config.cjs'); process.stdout.write(JSON.stringify({publish:c.publish,forceCodeSigning:c.forceCodeSigning,verify:c.win.verifyUpdateCodeSignature}))"], {
+  const configured = spawnSync(process.execPath, ["-e", "const c=require('./electron-builder.config.cjs'); process.stdout.write(JSON.stringify({publish:c.publish,forceCodeSigning:c.forceCodeSigning,verify:c.win.verifyUpdateCodeSignature,publisherName:c.win.publisherName}))"], {
     cwd: process.cwd(),
     env: signingEnv,
     encoding: "utf8"
@@ -175,4 +176,5 @@ test("release builder requires HTTPS feed and enforces code signing", () => {
   assert.equal(result.publish[0].url, "https://updates.example.com/averidi");
   assert.equal(result.forceCodeSigning, true);
   assert.equal(result.verify, true);
+  if (process.platform === "win32") assert.deepEqual(result.publisherName, ["Averidi Test Publisher"]);
 });
