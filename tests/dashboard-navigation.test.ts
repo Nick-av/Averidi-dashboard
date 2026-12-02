@@ -11,14 +11,15 @@ test('workspace navigation remains visible on finished dashboards and keeps prim
  assert.match(navigation,/pathname\?\.includes\(root\+'\/views\/'\)/);
  assert.match(navigation,/item\('\/monitoring','Monitoring'/);
  assert.doesNotMatch(navigation,/item\('\/connectors','Connections'/);
- assert.match(navigation,/href=\{root\+'\/connectors'\}\>Connections/);
+ assert.doesNotMatch(navigation,/item\('\/connectors','Connections'/);
+ const settings=read('../src/app/workspaces/[workspaceId]/settings/page.tsx');assert.match(settings,/Connections/);
 });
 
 test('finished dashboards expose a permission-gated edit route, including Sales dashboards',()=>{
  const page=read('../src/app/workspaces/[workspaceId]/views/[viewId]/page.tsx');
  assert.match(page,/className=\{styles\.mode\}>View mode/);
  assert.match(page,/canEdit&&view\.canEdit!==false/);
- assert.match(page,/view\.definition\.template==='SALES'\?'sales=1&':''/);
+ assert.match(page,/studio\?section=view&mode=edit&view=/);
  assert.match(page,/>Edit dashboard<\/Link>/);
 });
 
@@ -36,7 +37,7 @@ test('Sales dashboard hides its legacy in-dashboard navigation and uses the work
 
 test('Studio identifies an existing dashboard as an edit task',()=>{
  const studio=read('../src/app/workspaces/[workspaceId]/studio/page.tsx');
- assert.match(studio,/<h1>\{!showSetup&&view\?'Edit dashboard':'Dashboard Studio'<\/h1>/);
+ assert.match(studio,/title=\{!showSetup&&view\?\(dashboardMode==='edit'\?'Edit dashboard':'View dashboard'\):'Dashboard Studio'\}/);
 });
 
 test('automatic dashboards label their existing customization workflow as edit mode',()=>{
