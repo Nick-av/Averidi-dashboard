@@ -37,9 +37,33 @@ test("desktop installer config defines versioned Windows and macOS installer tar
   assert.equal(config.nsis.perMachine, false);
   assert.equal(config.nsis.allowToChangeInstallationDirectory, true);
   assert.equal(config.nsis.deleteAppDataOnUninstall, false);
+  assert.equal(config.appId, "com.averidi.dashboard.desktop");
+  assert.equal(config.productName, "Averidi Dashboard");
   assert.deepEqual(config.protocols[0].schemes, ["averidi"]);
   assert.match(config.win.icon, /averidi-dashboard\.ico$/);
   assert.match(config.mac.icon, /averidi-dashboard\.icns$/);
+});
+
+test("preview and development installers have separate application and protocol identities", () => {
+  for (const [channel, version, suffix, scheme] of [
+    ["preview", "1.4.2-rc.1", "preview", "averidi-preview"],
+    ["development", "1.4.2-dev.3", "development", "averidi-development"]
+  ]) {
+    const result = spawnSync(process.execPath, ["-e",
+      'const c=require("./electron-builder.config.cjs"); process.stdout.write(JSON.stringify({appId:c.appId,productName:c.productName,scheme:c.protocols[0].schemes[0]}))'
+    ], {
+      cwd: appDirectory,
+      env: { ...process.env, AVERIDI_DESKTOP_CHANNEL: channel, AVERIDI_DESKTOP_VERSION: version,
+        AVERIDI_DESKTOP_RELEASE_BUILD: "false", AVERIDI_DESKTOP_UPDATE_URL: "", AVERIDI_DESKTOP_LICENSE_PUBLIC_KEY: "" },
+      encoding: "utf8", windowsHide: true
+    });
+    assert.equal(result.status, 0, result.stderr);
+    assert.deepEqual(JSON.parse(result.stdout), {
+      appId: "com.averidi.dashboard.desktop." + suffix,
+      productName: "Averidi Dashboard " + (channel === "preview" ? "Preview" : "Development"),
+      scheme
+    });
+  }
 });
 
 test("signed release config refuses missing update, licence and platform signing credentials", () => {
