@@ -1,21 +1,23 @@
 import {test,after} from 'node:test';
 import assert from 'node:assert/strict';
 import https from 'node:https';
+import {randomUUID} from 'node:crypto';
 import {readFile} from 'node:fs/promises';
 import {generateKeyPair,exportJWK,SignJWT} from 'jose';
 import {dashboardDb as db} from '../src/server/db';
 import {governedWorkspace} from './fixtures/governed-workspace';
-import {GET as diagnostics} from '../src/app/api/admin/v1/workspaces/[workspaceId]/datasets/[datasetId]/diagnostics/route';
+process.env.DASHBOARD_EXTERNAL_INTEGRATIONS_ENABLED='true';
+const {GET:diagnostics}=await import('../src/app/api/admin/v1/workspaces/[workspaceId]/datasets/[datasetId]/diagnostics/route');
+const {GET:jobs}=await import('../src/app/api/admin/v1/jobs/route');
 import {mutateCustomMetric} from '../src/features/custom-metrics/service';
-import {GET as jobs} from '../src/app/api/admin/v1/jobs/route';
 after(()=>db.$disconnect());
 test('privileged mapping, refresh and metric diagnostics inspect scoped metadata with verified admin access',async t=>{
- const f=await governedWorkspace(),keys=['DASHBOARD_ADMIN_OIDC_ISSUER','DASHBOARD_ADMIN_OIDC_AUDIENCE','DASHBOARD_ADMIN_OIDC_JWKS_URL','DASHBOARD_ADMIN_BRIDGE_ENABLED'] as const,prior=keys.map(key=>[key,process.env[key]] as const);
+ const f=await governedWorkspace(),keys=['DASHBOARD_ADMIN_BRIDGE_ISSUER','DASHBOARD_ADMIN_BRIDGE_AUDIENCE','DASHBOARD_ADMIN_BRIDGE_JWKS_URL','DASHBOARD_ADMIN_BRIDGE_ENABLED','DASHBOARD_EXTERNAL_INTEGRATIONS_ENABLED'] as const,prior=keys.map(key=>[key,process.env[key]] as const);
  const {privateKey,publicKey}=await generateKeyPair('RS256'),jwk={...await exportJWK(publicKey),kid:'diagnostics-admin',alg:'RS256'};
  const server=https.createServer({cert:await readFile(process.env.DASHBOARD_TEST_TLS_CERT!),key:await readFile(process.env.DASHBOARD_TEST_TLS_KEY!)},(_req,res)=>{res.setHeader('content-type','application/json');res.end(JSON.stringify({keys:[jwk]}));});
  await new Promise<void>(resolve=>server.listen(0,'127.0.0.1',resolve));const issuer=`https://127.0.0.1:${(server.address() as {port:number}).port}`;
- Object.assign(process.env,{DASHBOARD_ADMIN_OIDC_ISSUER:issuer,DASHBOARD_ADMIN_OIDC_AUDIENCE:'diagnostics-fixture',DASHBOARD_ADMIN_OIDC_JWKS_URL:issuer+'/jwks',DASHBOARD_ADMIN_BRIDGE_ENABLED:'false'});
- const token=async(permission='dashboard:read',tokenUse='access')=>new SignJWT({token_use:tokenUse,dashboard_permissions:[permission]}).setProtectedHeader({alg:'RS256',kid:jwk.kid}).setIssuer(issuer).setAudience('diagnostics-fixture').setSubject('diagnostic-operator').setIssuedAt().setExpirationTime('5m').sign(privateKey);
+ Object.assign(process.env,{DASHBOARD_ADMIN_BRIDGE_ISSUER:issuer,DASHBOARD_ADMIN_BRIDGE_AUDIENCE:'diagnostics-fixture',DASHBOARD_ADMIN_BRIDGE_JWKS_URL:issuer+'/jwks',DASHBOARD_ADMIN_BRIDGE_ENABLED:'true',DASHBOARD_EXTERNAL_INTEGRATIONS_ENABLED:'true'});
+ const token=async(permission='dashboard:read',tokenUse='access')=>new SignJWT({token_use:tokenUse,integration:'averidi-dashboard-admin-v1',dashboard_permissions:[permission]}).setProtectedHeader({alg:'RS256',kid:jwk.kid}).setIssuer(issuer).setAudience('diagnostics-fixture').setSubject('diagnostic-operator').setJti(randomUUID()).setIssuedAt().setExpirationTime('5m').sign(privateKey);
  const readToken=await token();const request=(suffix='',bearer=readToken)=>new Request('https://dashboard.test/dashboard/app/api/admin/v1/workspaces/'+f.workspace.id+'/datasets/'+f.dataset.id+'/diagnostics'+suffix,{headers:{...(bearer?{authorization:'Bearer '+bearer}:{}),'x-dashboard-role':'OWNER'}});
  const params=(workspaceId=f.workspace.id,datasetId=f.dataset.id)=>({params:Promise.resolve({workspaceId,datasetId})});
  const marker='PRIVATE_ROW_PREVIEW_CREDENTIAL_MUST_NOT_APPEAR';
