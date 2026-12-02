@@ -14,7 +14,7 @@ async function walk(directory) {
       files.push(absolute);
       continue;
     }
-    // Downloaded GitHub artifacts are one directory deep. Do not traverse
+    // Averidi native build staging directories are one level deep. Do not traverse
     // packaged .app bundles: they contain framework symlinks unrelated to
     // the top-level installer and updater assets being published.
     if (!entry.isDirectory()) continue;
