@@ -1,5 +1,9 @@
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
+import { mkdtemp, mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
+import { createHash } from "node:crypto";
+import { prepareDesktopReleaseAssets } from "../scripts/desktop-release-assets.mjs";
 import test from "node:test";
 
 const root = new URL("../", import.meta.url);
@@ -99,4 +103,61 @@ test("development startup prints the existing signup link plus sign-in and insta
   assert.match(startup, /Averidi Dashboard: \$\{origin\}\/dashboard\/app\/signup/);
   assert.match(startup, /Dashboard sign-in: \$\{origin\}\/dashboard\/app\/login/);
   assert.match(startup, /Install \/ download: \$\{origin\}\/dashboard\/app\/download/);
+});
+
+test("release assembler merges Windows and both macOS architecture feeds into a checksum-verified Averidi package set", async () => {
+  const tempRoot = await mkdtemp(path.join(os.tmpdir(), "averidi-desktop-assets-"));
+  const input = path.join(tempRoot, "input");
+  const output = path.join(tempRoot, "output");
+  const version = "1.2.3";
+  const digest = (value) => createHash("sha512").update(value).digest("base64");
+  const metadata = (name) => [
+    "version: " + version,
+    "files:",
+    "  - url: " + name,
+    "    sha512: " + digest(name),
+    "path: " + name,
+    "sha512: " + digest(name),
+    "releaseDate: 2026-12-02T00:00:00.000Z",
+    ""
+  ].join("\\n");
+  const put = async (directory, name, value) => {
+    await mkdir(directory, { recursive: true });
+    await writeFile(path.join(directory, name), value);
+  };
+  try {
+    const windows = path.join(input, "windows");
+    const arm = path.join(input, "macos-arm64");
+    const intel = path.join(input, "macos-x64");
+    await put(windows, "Averidi-Dashboard-Windows-x64.exe", "windows-installer");
+    await put(windows, "latest.yml", metadata("Averidi-Dashboard-Windows-x64.exe"));
+    await put(arm, "Averidi-Dashboard-macOS-arm64.dmg", "arm-disk-image");
+    await put(arm, "Averidi-Dashboard-macOS-arm64.zip", "arm-update-archive");
+    await put(arm, "latest-mac.yml", metadata("Averidi-Dashboard-macOS-arm64.zip"));
+    await put(intel, "Averidi-Dashboard-macOS-x64.dmg", "intel-disk-image");
+    await put(intel, "Averidi-Dashboard-macOS-x64.zip", "intel-update-archive");
+    await put(intel, "latest-mac.yml", metadata("Averidi-Dashboard-macOS-x64.zip"));
+
+    const result = await prepareDesktopReleaseAssets({ inputDirectory: input, outputDirectory: output, version });
+    assert.equal(result.version, version);
+    const names = await readdir(output);
+    for (const name of [
+      "Averidi-Dashboard-Windows-x64.exe",
+      "Averidi-Dashboard-macOS-arm64.dmg",
+      "Averidi-Dashboard-macOS-x64.dmg",
+      "Averidi-Dashboard-macOS-arm64.zip",
+      "Averidi-Dashboard-macOS-x64.zip",
+      "latest.yml",
+      "latest-mac.yml",
+      "SHA256SUMS.txt"
+    ]) assert.ok(names.includes(name), name);
+    const macFeed = await readFile(path.join(output, "latest-mac.yml"), "utf8");
+    assert.match(macFeed, /Averidi-Dashboard-macOS-arm64\\.zip/);
+    assert.match(macFeed, /Averidi-Dashboard-macOS-x64\\.zip/);
+    const checksums = await readFile(path.join(output, "SHA256SUMS.txt"), "utf8");
+    assert.match(checksums, /Averidi-Dashboard-Windows-x64\\.exe/);
+    assert.match(checksums, /latest-mac\\.yml/);
+  } finally {
+    await rm(tempRoot, { recursive: true, force: true });
+  }
 });
