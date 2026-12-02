@@ -10,7 +10,7 @@ const url=new URL(requireDashboardDatabaseUrl(process.env.DASHBOARD_MIGRATION_DA
 if(!['localhost','127.0.0.1','[::1]'].includes(url.hostname))throw new Error('Upgrade acceptance requires a loopback development database.');
 const schema='dashboard_upgrade_'+randomUUID().replaceAll('-','');
 url.searchParams.set('schema',schema);
-const ownerEnv={...process.env,CHECKPOINT_DISABLE:'1',DASHBOARD_DATABASE_URL:url.toString(),DASHBOARD_MIGRATION_DATABASE_URL:url.toString()};
+const ownerEnv={...process.env,CHECKPOINT_DISABLE:'1',DASHBOARD_DATABASE_URL:url.toString(),DASHBOARD_MIGRATION_DATABASE_URL:url.toString(),DASHBOARD_DATABASE_CHECK_MODE:'owner'};
 const db=new PrismaClient({datasources:{db:{url:url.toString()}}});
 const root=await mkdtemp(path.join(tmpdir(),'dashboard-upgrade-'));
 function run(args,env=ownerEnv){const r=spawnSync(process.execPath,args,{env,stdio:'inherit'});if(r.error)throw r.error;if(r.status!==0)throw Error('Database upgrade acceptance command failed.');}

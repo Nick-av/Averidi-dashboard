@@ -31,7 +31,7 @@ try{
  const env=Object.fromEntries(Object.entries(process.env).filter(([key])=>!key.startsWith('DASHBOARD_')));
  Object.assign(env,{CHECKPOINT_DISABLE:'1',NEXT_TELEMETRY_DISABLED:'1',DASHBOARD_DATABASE_URL:urls.runtime.toString(),DASHBOARD_RUNTIME_DATABASE_URL:urls.runtime.toString(),DASHBOARD_MIGRATION_DATABASE_URL:urls.owner.toString(),DASHBOARD_STORAGE_ROOT:path.join(reports,'storage'),DASHBOARD_STORAGE_BACKEND:'local',DASHBOARD_STORAGE_WRITE_CHECK:'true',DASHBOARD_VERIFICATION_NO_BUILD_CACHE:'true',DASHBOARD_RELEASE_MODE:'OFF',DASHBOARD_WORKER_ENABLED:'false',DASHBOARD_EXTERNAL_INTEGRATIONS_ENABLED:'false',DASHBOARD_DATA_CONNECTORS_ENABLED:'false',DASHBOARD_BILLING_ENABLED:'false',DASHBOARD_ADMIN_BRIDGE_ENABLED:'false'});
  for(const key of ['DASHBOARD_BROWSER_EXECUTABLE','DASHBOARD_PG_BIN'])if(process.env[key])env[key]=process.env[key];
- const ownerEnv={...env,DASHBOARD_DATABASE_URL:urls.owner.toString()};
+ const ownerEnv={...env,DASHBOARD_DATABASE_URL:urls.owner.toString(),DASHBOARD_DATABASE_CHECK_MODE:'owner'};
  report.source=await sourceFingerprint(root);
  report.revision=process.env.GITHUB_SHA??execFileSync('git',['rev-parse','HEAD'],{cwd:root,encoding:'utf8'}).trim();
  const inventory=await discoverTestInventory(root);report.testFiles=inventory.regression;report.browserFiles=inventory.browser;
