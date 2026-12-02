@@ -19,7 +19,7 @@ test("hosted Dashboard and PWA stay confined to the /dashboard/app route", async
   assert.match(registration, /scope:\s*["']\/dashboard\/app\/["']/);
   assert.match(worker, /const APP_SCOPE = ["']\/dashboard\/app\/["']/);
   assert.match(worker, /if \(!isAllowlistedStaticAsset\(request, url\)\) return;/);
-  assert.match(worker, /All APIs, authenticated\/dynamic documents, customer data and mutations\s+remain network-only/);
+  assert.match(worker, /request\.method !== "GET"/);
 });
 
 test("Dashboard service worker caches only same-origin immutable static assets", async () => {
