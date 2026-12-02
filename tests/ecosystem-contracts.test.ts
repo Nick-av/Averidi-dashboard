@@ -44,7 +44,7 @@ test('published JSON Schema artifact and discovery metadata match runtime Zod va
 });
 test('machine-readable administrative operations cover every implemented route and method',async()=>{
  const actual:string[]=[];
- async function walk(folder:string){for(const item of await readdir(folder,{withFileTypes:true})){const file=path.join(folder,item.name);if(item.isDirectory())await walk(file);else if(item.name==='route.ts'){const source=await readFile(file,'utf8'),url='/api/admin/v1/'+path.relative('src/app/api/admin/v1',path.dirname(file)).split(path.sep).map(p=>p.replace(/^\\[(.+)\\]$/,'{$1}')).join('/');for(const [,method] of source.matchAll(/export (?:async )?function (GET|PUT|POST|PATCH|DELETE)\\(/g))actual.push(method+' '+url);}}}
+ async function walk(folder:string){for(const item of await readdir(folder,{withFileTypes:true})){const file=path.join(folder,item.name);if(item.isDirectory())await walk(file);else if(item.name==='route.ts'){const source=await readFile(file,'utf8'),url='/api/admin/v1/'+path.relative('src/app/api/admin/v1',path.dirname(file)).split(path.sep).map(p=>p.replace(/^\[(.+)\]$/,'{$1}')).join('/');for(const [,method] of source.matchAll(/export (?:async )?function (GET|PUT|POST|PATCH|DELETE)\(/g))actual.push(method+' '+url);}}}
  await walk('src/app/api/admin/v1');
  const expected=adminOperationCatalog.flatMap(op=>Object.keys(op.methods).map(method=>method.toUpperCase()+' '+op.path));assert.deepEqual(actual.sort(),expected.sort());
 });
