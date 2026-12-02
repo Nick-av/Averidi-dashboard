@@ -1099,6 +1099,29 @@
       ],
       "additionalProperties": false
     },
+    "BillingDiscountChange": {
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "string",
+          "pattern": "^[A-Z0-9][A-Z0-9_-]{2,63}$"
+        },
+        "percentageOff": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 99
+        },
+        "active": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "code",
+        "percentageOff",
+        "active"
+      ],
+      "additionalProperties": false
+    },
     "BillingBinding": {
       "type": "object",
       "properties": {
