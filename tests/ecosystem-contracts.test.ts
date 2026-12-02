@@ -6,7 +6,7 @@ import {readFile,readdir} from 'node:fs/promises';
 import path from 'node:path';
 import {EXTERNAL_AVERIDI_INTEGRATION_ENABLED,externalIdentitySchema,subscriptionSummarySchema,navigationSchema,dashboardEventSchema} from '../src/contracts/integration';
 import {adminOperationCatalog} from '../src/contracts/administration';
-import {dashboardContractArtifacts} from '../src/contracts/manifest';
+import {dashboardContractArtifacts,dashboardContractManifest} from '../src/contracts/manifest';
 import {createDashboardContractClient} from '../src/features/ecosystem/client';
 import {createEcosystemApi} from '../src/features/ecosystem/api';
 import {GET as discovery} from '../src/app/api/integrations/v1/contracts/route';
@@ -29,24 +29,55 @@ test('navigation and events cannot escape or silently switch the authorized work
  for(const studio of ['https://evil.test','//evil.test','/dashboard/app/workspaces/workspace_2/studio','/dashboard/app/workspaces/../studio','/dashboard/app/api/auth/login'])assert.equal(navigationSchema.safeParse({...nav,links:{...nav.links,studio}}).success,false);
  assert.equal(dashboardEventSchema.safeParse({contractVersion:'1.0',product:'averidi-dashboard',eventId:crypto.randomUUID(),workspaceId:'workspace_1',occurredAt:new Date().toISOString(),type:'dashboard.workspace.changed.v1',data:{name:'Workspace',token:'secret'}}).success,false);
 });
-test('published JSON Schema artifact and discovery metadata match runtime Zod validators',async()=>{
+test('generated JSON Schema remains identical to the runtime Zod validators',async()=>{
  const artifacts=dashboardContractArtifacts();
  assert.deepEqual(JSON.parse(await readFile('contracts/v1/schemas.json','utf8')),artifacts.schemas);
- const response=discovery(),body=await response.json();
+ assert.equal(Object.keys(artifacts.schemas.$defs).length,18);
+});
+test('native contract manifest preserves security, operation, request, response and integration metadata',()=>{
+ const manifest=dashboardContractManifest;
+ assert.equal(manifest.enabled,false);
+ assert.equal(manifest.contractVersion,'1.0');
+ assert.equal(manifest.canonicalOrigin,'https://www.averidi.com');
+ assert.equal(manifest.applicationBasePath,'/dashboard/app');
+ assert.equal(manifest.securitySchemes.ecosystemBearer.maximumTokenLifetimeSeconds,300);
+ assert.equal(manifest.securitySchemes.ecosystemBearer.workspaceAllowlistRequired,true);
+ assert.deepEqual(manifest.securitySchemes.adminBearer.permissions,['dashboard:read','dashboard:manage']);
+ assert.equal(manifest.operations.integration.length,2);
+ const subscription=manifest.operations.integration.find(x=>x.operationId==='readDashboardSubscription')!;
+ assert.equal(subscription.requiredPermission,'dashboard:subscription:read');
+ assert.equal(subscription.responses['200'].schema,'SubscriptionSummary');
+ assert.ok(subscription.responses['401']&&subscription.responses['403']&&subscription.responses['503']);
+ const admin=manifest.operations.administration;
+ assert.equal(admin.length,adminOperationCatalog.reduce((n,x)=>n+Object.keys(x.methods).length,0));
+ const update=admin.find(x=>x.path==='/api/admin/v1/workspaces/{workspaceId}'&&x.method==='PATCH')!;
+ assert.equal(update.security,'adminBearer');
+ assert.equal(update.requiredPermission,'dashboard:manage');
+ assert.equal(update.requestSchema,'WorkspaceRename');
+ assert.ok(update.parameters.some(x=>x.in==='path'&&x.name==='workspaceId'&&x.required));
+ const list=admin.find(x=>x.path==='/api/admin/v1/workspaces'&&x.method==='GET')!;
+ assert.ok(list.parameters.some(x=>x.name==='limit'&&x.in==='query'));
+ assert.ok(list.parameters.some(x=>x.name==='cursor'&&x.in==='query'));
+ assert.ok(manifest.eventContract.receiverRequirements.length>=5);
+ assert.ok(manifest.identityRequirements.length>=5);
+ assert.ok(manifest.runtimeInvariants.length>=4);
+});
+test('discovery endpoint exposes the native manifest but remains disabled and non-cacheable',async()=>{
+ const response=discovery(),body=await response.json(),artifacts=dashboardContractArtifacts();
  assert.equal(body.enabled,false);
  assert.equal(body.contractVersion,'1.0');
  assert.deepEqual(body.schemas,artifacts.schemas);
- assert.deepEqual(body.operations,artifacts.operations);
- assert.equal(body.operations.administration.length,adminOperationCatalog.length);
- assert.equal(body.operations.integration.length,2);
- assert.ok(Object.keys(body.schemas.$defs).length>0);
+ assert.deepEqual(body.manifest,artifacts.manifest);
  assert.match(response.headers.get('cache-control')!,/no-store/);
+ assert.equal(response.headers.get('x-dashboard-contract-version'),'1.0');
 });
 test('machine-readable administrative operations cover every implemented route and method',async()=>{
  const actual:string[]=[];
  async function walk(folder:string){for(const item of await readdir(folder,{withFileTypes:true})){const file=path.join(folder,item.name);if(item.isDirectory())await walk(file);else if(item.name==='route.ts'){const source=await readFile(file,'utf8'),url='/api/admin/v1/'+path.relative('src/app/api/admin/v1',path.dirname(file)).split(path.sep).map(p=>p.replace(/^\[(.+)\]$/,'{$1}')).join('/');for(const [,method] of source.matchAll(/export (?:async )?function (GET|PUT|POST|PATCH|DELETE)\(/g))actual.push(method+' '+url);}}}
  await walk('src/app/api/admin/v1');
  const expected=adminOperationCatalog.flatMap(op=>Object.keys(op.methods).map(method=>method.toUpperCase()+' '+op.path));assert.deepEqual(actual.sort(),expected.sort());
+ const described=dashboardContractManifest.operations.administration.map(op=>op.method+' '+op.path).sort();
+ assert.deepEqual(described,expected.sort());
 });
 test('production integration gates run before credentials, identity, database and network access',async()=>{
  assert.equal(EXTERNAL_AVERIDI_INTEGRATION_ENABLED,false);
