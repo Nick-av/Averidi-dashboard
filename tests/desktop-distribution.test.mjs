@@ -29,6 +29,9 @@ test("Averidi native release builder requires platform signing and verifies sign
   const builder = await read("scripts/desktop-build-averidi.mjs");
   const packageJson = JSON.parse(await read("package.json"));
   assert.equal(packageJson.scripts["desktop:build:release"], "node scripts/desktop-build-averidi.mjs");
+  assert.match(packageJson.scripts["pack:release"], /electron-builder .*--publish always/);
+  assert.equal(packageJson.author, "Averidi");
+  assert.match(builder, /\["run","pack:release"\]/);
   assert.match(builder, /WIN_CSC_LINK/);
   assert.match(builder, /WIN_CSC_KEY_PASSWORD/);
   assert.match(builder, /AVERIDI_WINDOWS_PUBLISHER_NAME/);
