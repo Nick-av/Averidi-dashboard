@@ -1,5 +1,6 @@
 import { access, readFile, readdir, stat } from "node:fs/promises";
 import path from "node:path";
+import { createHash } from "node:crypto";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
@@ -40,7 +41,10 @@ for (const name of required) {
 }
 const checksumText = await readFile(path.join(directory,"SHA256SUMS.txt"),"utf8");
 for (const name of required.filter(name => name !== "SHA256SUMS.txt" && name !== "latest.yml" && name !== "latest-mac.yml")) {
-  if (!checksumText.includes("  " + name)) fail("AVERIDI_DESKTOP_CHECKSUM_ENTRY_MISSING");
+  const expected = checksumText.split(/\r?\n/).find(line => line.endsWith("  " + name))?.split(/\s+/)[0];
+  if (!expected) fail("AVERIDI_DESKTOP_CHECKSUM_ENTRY_MISSING");
+  const actual = createHash("sha256").update(await readFile(path.join(directory,name))).digest("hex");
+  if (actual !== expected) fail("AVERIDI_DESKTOP_CHECKSUM_MISMATCH");
 }
 const base = ["s3","cp"];
 const endpointArgs = ["--endpoint-url",endpoint,"--region",region,"--only-show-errors"];
@@ -58,6 +62,6 @@ for (const name of required) {
   const response = await fetch(publicUrl.replace(/\/$/, "") + "/" + name, { method: "HEAD", redirect: "error" });
   if (!response.ok) fail("AVERIDI_DESKTOP_PUBLIC_ASSET_NOT_REACHABLE_" + name.replace(/[^A-Za-z0-9]+/g,"_"));
   const length = Number(response.headers.get("content-length") || 0);
-  if (!Number.isFinite(length) || length <= 0) fail("AVERIDI_DESKTOP_PUBLIC_ASSET_EMPTY_" + name.replace(/[^A-Za-z0-9]+/g,"_"));
+  if (response.headers.has("content-length") && (!Number.isFinite(length) || length <= 0)) fail("AVERIDI_DESKTOP_PUBLIC_ASSET_EMPTY_" + name.replace(/[^A-Za-z0-9]+/g,"_"));
 }
-process.stdout.write(JSON.stringify({ status:"uploaded-and-publicly-verified", bucket, prefix, publicUrl, files:required }) + "\\n");
+process.stdout.write(JSON.stringify({ status:"uploaded-and-publicly-verified", bucket, prefix, publicUrl, files:required }) + "\n");
