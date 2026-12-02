@@ -1,13 +1,11 @@
-import prismaInternals from '@prisma/internals';
-const {getDMMF}=prismaInternals;
-import {readFile} from 'node:fs/promises';
+import {Prisma} from '@prisma/client';
 import {createDashboardPrismaClient} from '../src/server/prisma-client.ts';
 import {createHash} from 'node:crypto';
 import * as boundaryModule from '../src/server/data-boundary.ts';
 const {requireDashboardDatabaseUrl}=boundaryModule.default??boundaryModule;
 const db=createDashboardPrismaClient(requireDashboardDatabaseUrl(process.env.DASHBOARD_DATABASE_URL));
 try{
- const dmmf=await getDMMF({datamodel:await readFile('prisma/schema.prisma','utf8')});
+ const dmmf=Prisma.dmmf;
  const result=await db.$transaction(async tx=>{
   const tables=[...dmmf.datamodel.models.map(m=>m.dbName??m.name),'_prisma_migrations'].sort();
   const manifest={};

@@ -1,5 +1,4 @@
-import prismaInternals from '@prisma/internals';
-const {getDMMF}=prismaInternals;
+import {Prisma} from '@prisma/client';
 import {createDashboardPrismaClient} from '../src/server/prisma-client.ts';
 import {readdir,readFile} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
@@ -18,7 +17,7 @@ try{
  if(schemaPermissions[0].can_create!==ownerMode)throw new Error(ownerMode?'RELEASE_DATABASE_OWNER_SCHEMA_CREATE_REJECTED':'RELEASE_DATABASE_RUNTIME_SCHEMA_CREATE_REJECTED');
  const tables=await db.$queryRaw`SELECT table_name AS name FROM information_schema.tables WHERE table_schema=current_schema()`;
  const found=new Set(tables.map(t=>t.name));
- const dmmf=await getDMMF({datamodel:await readFile('prisma/schema.prisma','utf8')});
+ const dmmf=Prisma.dmmf;
  const models=dmmf.datamodel.models;
  for(const model of models)if(!found.has(model.dbName??model.name))throw new Error('RELEASE_DATABASE_TABLE_MISSING');
  if([...found].some(n=>n!=='_prisma_migrations'&&!models.some(m=>(m.dbName??m.name)===n)))throw new Error('RELEASE_DATABASE_UNEXPECTED_TABLE');
