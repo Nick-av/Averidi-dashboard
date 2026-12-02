@@ -1,4 +1,4 @@
-const releaseDownload = "https://www.averidi.com/downloads/desktop";
+const releaseDownload = "https://downloads.averidi.com/desktop";
 const hostedDashboard = "https://www.averidi.com/dashboard/app/";
 
 export const metadata = {
