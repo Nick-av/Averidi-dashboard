@@ -20,5 +20,5 @@ export async function verifyNextBuildOutput(folder){
   const health=appPaths['/api/health/ready/route'];
   if(health!=='app/api/health/ready/route.js')throw Error();
   return {buildId,basePath:'/dashboard/app',readinessRoute:true};
- }catch{throw Error('RELEASE_BUILD_OUTPUT_INCOMPLETE');}
+ }catch(error){throw Error('RELEASE_BUILD_OUTPUT_INCOMPLETE: '+(error instanceof Error?error.message:String(error)));}
 }
