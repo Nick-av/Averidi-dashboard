@@ -2,7 +2,7 @@
 
 ## Ownership and boundaries
 
-Averidi owns desktop builds, signing credentials, release approval and customer distribution. GitHub is used for source control only. The desktop customer download page and updater use `https://downloads.averidi.com/desktop`; no GitHub Releases URL is used for customers.
+Averidi owns desktop builds, signing credentials, release approval and customer distribution. GitHub is used for source control only. The desktop customer download page and updater use isolated Averidi-controlled feeds: production retains `https://downloads.averidi.com/desktop`, preview uses `https://downloads.averidi.com/desktop/preview`, and development uses `https://downloads.averidi.com/desktop/development`. No GitHub Releases URL is used for customers.
 
 The release builder runs on Averidi-controlled native build machines:
 - Windows 11 x64 for the Windows NSIS installer.
@@ -18,7 +18,8 @@ Set the following values in the host's protected secret manager or process envir
 All hosts:
 - `AVERIDI_DESKTOP_LICENSE_PUBLIC_KEY`: PEM-encoded Ed25519 public key only.
 - `AVERIDI_DESKTOP_VERSION`: exact release version, e.g. 1.0.0.
-- `AVERIDI_DESKTOP_UPDATE_URL=https://downloads.averidi.com/desktop`.
+- `AVERIDI_DESKTOP_CHANNEL`: `production`, `preview` or `development`. Use the same channel on all native build hosts and the release coordinator. Production uses stable versions (for example `1.2.3`); preview uses prerelease versions (for example `1.2.3-rc.1`); development uses prerelease versions (for example `1.2.3-dev.4`).
+- `AVERIDI_DESKTOP_UPDATE_URL`: channel-specific HTTPS feed URL. Production: `https://downloads.averidi.com/desktop`; preview: `https://downloads.averidi.com/desktop/preview`; development: `https://downloads.averidi.com/desktop/development`.
 
 Windows:
 - `WIN_CSC_LINK`: path or supported encoded reference to Averidi's Authenticode signing certificate.
@@ -67,9 +68,9 @@ Provision an Averidi-controlled S3-compatible private bucket with a public custo
 On the controlled publisher host set:
 - `AVERIDI_DESKTOP_STORAGE_ENDPOINT`: S3-compatible API endpoint (for Cloudflare R2, the account-specific R2 endpoint).
 - `AVERIDI_DESKTOP_STORAGE_BUCKET`: bucket name.
-- `AVERIDI_DESKTOP_STORAGE_PREFIX=desktop`.
+- `AVERIDI_DESKTOP_STORAGE_PREFIX`: `desktop` for production, `desktop/preview` for preview, or `desktop/development` for development.
 - `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, and `AWS_REGION` (use the provider-required region, often `auto` for R2).
-- `AVERIDI_DESKTOP_PUBLIC_DOWNLOAD_URL=https://downloads.averidi.com/desktop`.
+- `AVERIDI_DESKTOP_CHANNEL` and matching `AVERIDI_DESKTOP_PUBLIC_DOWNLOAD_URL` for the same release channel.
 
 Install and authenticate the AWS CLI in the publisher environment, then run:
 
@@ -77,7 +78,7 @@ Install and authenticate the AWS CLI in the publisher environment, then run:
 npm run desktop:publish:averidi
 ```
 
-The publisher accepts only the fixed installer names and known optional blockmaps, verifies SHA-256 for every staged file, uploads packages first, then checksums and update manifests last, disables caching on the permanent latest-version URLs, and checks public file sizes. It does not create GitHub Releases or expose storage credentials to clients. Configure `downloads.averidi.com` as the bucket's custom domain; the `/desktop/` URL path maps to the `desktop/` object prefix and must be served over HTTPS.
+The publisher accepts only the fixed installer names and known optional blockmaps, verifies SHA-256 for every staged file, uploads packages first, then checksums and update manifests last, disables caching on the channel-specific latest-version URLs, and checks public file sizes. Each channel uses a separate object-storage prefix so preview/development builds cannot replace production manifests. It does not create GitHub Releases or expose storage credentials to clients. Configure `downloads.averidi.com` as the bucket's custom domain; the `/desktop/` URL path maps to the `desktop/` object prefix and must be served over HTTPS.
 
 ## Customer URLs
 
@@ -86,7 +87,7 @@ The publisher accepts only the fixed installer names and known optional blockmap
 - macOS Intel: `https://downloads.averidi.com/desktop/Averidi-Dashboard-macOS-x64.dmg`
 - Checksums: `https://downloads.averidi.com/desktop/SHA256SUMS.txt`
 
-The download page links to these permanent Averidi URLs. The desktop auto-updater reads the signed build's generic update feed from the same base URL. Keep the file names and metadata format stable; publish the new installer files before publishing `latest.yml` and `latest-mac.yml`.
+The download page links to these permanent Averidi URLs. The desktop auto-updater reads only the feed embedded for that build's channel. Preview/development builds opt into prerelease versions; production builds do not. Keep the file names and metadata format stable within each channel; publish installer files before publishing `latest.yml` and `latest-mac.yml`.
 
 ## Local development and test builds
 
