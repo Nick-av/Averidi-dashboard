@@ -59,11 +59,14 @@ jobs:
         env:
           WINDOWS_CERTIFICATE: ${{ secrets.WIN_CSC_LINK }}
           WINDOWS_CERTIFICATE_PASSWORD: ${{ secrets.WIN_CSC_KEY_PASSWORD }}
+          WINDOWS_PUBLISHER_NAME: ${{ vars.AVERIDI_WINDOWS_PUBLISHER_NAME }}
         run: |
           if ([string]::IsNullOrWhiteSpace($env:WINDOWS_CERTIFICATE)) { throw 'WIN_CSC_LINK secret is required.' }
           if ([string]::IsNullOrWhiteSpace($env:WINDOWS_CERTIFICATE_PASSWORD)) { throw 'WIN_CSC_KEY_PASSWORD secret is required.' }
+          if ([string]::IsNullOrWhiteSpace($env:WINDOWS_PUBLISHER_NAME)) { throw 'AVERIDI_WINDOWS_PUBLISHER_NAME repository variable is required.' }
           "WIN_CSC_LINK=$env:WINDOWS_CERTIFICATE" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
           "WIN_CSC_KEY_PASSWORD=$env:WINDOWS_CERTIFICATE_PASSWORD" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          "AVERIDI_WINDOWS_PUBLISHER_NAME=$env:WINDOWS_PUBLISHER_NAME" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
       - name: Prepare macOS Developer ID and notarization credentials
         if: runner.os == 'macOS'
         shell: bash
@@ -100,6 +103,14 @@ jobs:
           $signature = Get-AuthenticodeSignature $installer.FullName
           if ($signature.Status -ne 'Valid' -or -not $signature.SignerCertificate) {
             throw "Windows installer signature is invalid: $($signature.Status)"
+          }
+          $certificate = $signature.SignerCertificate
+          $commonName = $certificate.GetNameInfo([System.Security.Cryptography.X509Certificates.X509NameType]::SimpleName, $false)
+          $expectedPublisher = $env:AVERIDI_WINDOWS_PUBLISHER_NAME
+          if (-not ([string]::Equals($expectedPublisher, $certificate.Subject, [System.StringComparison]::OrdinalIgnoreCase) -or
+              [string]::Equals($expectedPublisher, $commonName, [System.StringComparison]::OrdinalIgnoreCase) -or
+              [string]::Equals($expectedPublisher, ('CN=' + $commonName), [System.StringComparison]::OrdinalIgnoreCase))) {
+            throw 'Windows installer signer does not match AVERIDI_WINDOWS_PUBLISHER_NAME.'
           }
       - name: Verify macOS signatures and notarization ticket
         if: runner.os == 'macOS'
