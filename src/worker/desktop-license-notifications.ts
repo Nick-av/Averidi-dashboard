@@ -19,7 +19,7 @@ function senderConfiguration() {
       origin.pathname !== "/" || origin.search || origin.hash) {
     throw new Error("DESKTOP_LICENSE_EMAIL_CONFIGURATION_INVALID");
   }
-  if (!/^([^<>]+<)?[^\\s<>@]+@[^\\s<>@]+\\.[^\\s<>@]+>?$/.test(from)) {
+  if (!/^([^<>]+<)?[^\s<>@]+@[^\s<>@]+\.[^\s<>@]+>?$/.test(from)) {
     throw new Error("DESKTOP_LICENSE_EMAIL_CONFIGURATION_INVALID");
   }
   return {apiKey, from};
@@ -45,7 +45,7 @@ function notificationMessage(event: string, planCode: string, expiresAt: Date, o
       "To arrange renewal, contact support@averidi.com.",
       "",
       "Averidi Dashboard Support"
-    ].join("\\n")
+    ].join("\n")
   };
 }
 
