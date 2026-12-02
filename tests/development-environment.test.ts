@@ -10,7 +10,7 @@ test('development runtime uses only its restricted database and removes inherite
  const runtime=developmentRuntime(settings,'/tmp/dashboard-environment',{PATH:'/usr/bin',DASHBOARD_MIGRATION_DATABASE_URL:'postgresql://production-owner:secret@production.invalid/main',DATABASE_URL:'foreign',DASHBOARD_RELEASE_MODE:'GENERAL',DASHBOARD_WORKER_ENABLED:'false',DASHBOARD_BILLING_ENABLED:'true',DASHBOARD_EXTERNAL_INTEGRATIONS_ENABLED:'true',DASHBOARD_DATA_CONNECTORS_ENABLED:'true',DASHBOARD_OIDC_ISSUER:'https://foreign.invalid',COMPOSE_FILE:'foreign.yaml',COMPOSE_PROJECT_NAME:'foreign'});
  assert.equal(runtime.DASHBOARD_MIGRATION_DATABASE_URL,'');assert.equal(runtime.DATABASE_URL,undefined);assert.equal(runtime.COMPOSE_FILE,undefined);assert.equal(runtime.COMPOSE_PROJECT_NAME,undefined);
  for(const key of ['DASHBOARD_BILLING_ENABLED','DASHBOARD_EXTERNAL_INTEGRATIONS_ENABLED','DASHBOARD_DATA_CONNECTORS_ENABLED','DASHBOARD_ADMIN_BRIDGE_ENABLED'])assert.equal(runtime[key],'false');
- assert.equal(runtime.DASHBOARD_RELEASE_MODE,'OFF');assert.equal(runtime.DASHBOARD_WORKER_ENABLED,'true');assert.equal(runtime.DASHBOARD_OIDC_ISSUER,'');assert.equal(runtime.DASHBOARD_DATABASE_URL,settings.databaseUrl);assert.ok(!JSON.stringify(runtime).includes('production-owner'));
+ assert.equal(runtime.DASHBOARD_RELEASE_MODE,'OFF');assert.equal(runtime.DASHBOARD_WORKER_ENABLED,'true');assert.equal(runtime.DASHBOARD_OIDC_ISSUER,undefined);assert.equal(runtime.DASHBOARD_DATABASE_URL,settings.databaseUrl);assert.ok(!JSON.stringify(runtime).includes('production-owner'));
  assert.throws(()=>cleanDevelopmentEnvironment({NODE_TLS_REJECT_UNAUTHORIZED:'0'}));
 });
 test('development configuration refuses external, owner, shared or test databases and malformed secrets',()=>{
