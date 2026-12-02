@@ -32,12 +32,10 @@ test("desktop licence notification outbox delivers once, retries failures and cl
     });
     licenseRecordId = license.id;
     await dashboardDb.dashboardDesktopLicenseNotification.createMany({
-      data: ["EXPIRY_7_DAYS", "EXPIRY_3_DAYS", "EXPIRY_24_HOURS"].map(event => ({
-        licenseRecordId: license.id,
-        event,
-        scheduledAt: now,
-        nextAttemptAt: now
-      }))
+      data: ["EXPIRY_7_DAYS", "EXPIRY_3_DAYS", "EXPIRY_24_HOURS"].map((event, index) => {
+        const scheduledAt = new Date(now.getTime() - (3 - index) * 1000);
+        return {licenseRecordId: license.id, event, scheduledAt, nextAttemptAt: scheduledAt};
+      })
     });
 
     process.env.DASHBOARD_EMAIL_API_KEY = "re_test_desktop_license";
