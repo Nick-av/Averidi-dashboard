@@ -29,9 +29,16 @@ To work with the complete extracted Git ancestry directly, clone the bundle into
 git clone -b feature/independent-dashboard docs/history/averidi-dashboard.bundle ../dashboard-history
 ```
 
-## Remaining application work
+## Application work since extraction
 
-The extraction preserves the existing implementation; it does not complete the roadmap. In particular, worker code references `leaseToken`, `leaseExpiresAt`, `availableAt` and `lastError`, which are added by migration SQL but are absent from the source Prisma model. Customer upload/job creation, live metric display, broader legacy feature migration and payment-provider integration remain incomplete. Application CI must report these failures honestly rather than bypassing its checks.
+The remaining-work paragraph from the original extraction is historical and no longer describes the current `app-creation` branch. The previously identified implementation gaps have since been addressed in the application code:
+
+- The `DashboardJob` Prisma model now includes `leaseToken`, `leaseExpiresAt`, `availableAt` and `lastError`, matching the worker lifecycle fields used by the database migrations.
+- Customer dataset upload and job creation are implemented through the workspace dataset and job API routes.
+- Live metric data is served through the workspace view-data API used by the Dashboard views.
+- Customer billing includes Stripe and PayPal provider flows, plan mappings and webhook handling. The hosted release validator now requires both provider configurations and matching test/sandbox or live modes before billing can be enabled.
+
+The extracted 130-file baseline remains preserved byte-for-byte. This does not by itself establish acceptance on a real hosted staging environment: production database, email, object storage, monitoring destinations, payment provider credentials and desktop signing/update infrastructure still require their real environment configuration. The frozen source commit is the extraction boundary; parity with any later changes made in the former source repository must be assessed separately rather than assumed.
 
 ## Remote publication
 
