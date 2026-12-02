@@ -9,7 +9,7 @@ test('automatic dashboards explain missing metrics, invalid values and temporary
  assert.match(dashboard,/>Metrics not shown</);
  assert.match(dashboard,/<strong>Data needed:<\/strong>/);
  assert.match(dashboard,/<strong>Why it matters:<\/strong>/);
- assert.match(dashboard,/<strong>How to fix it:<\/strong>/);
+ assert.match(dashboard,/<strong>What would you like to do\?<\/strong>/);
  assert.match(dashboard,/Review data and field meanings in Studio/);
  assert.match(dashboard,/invalidValuesExcluded/);
  assert.match(dashboard,/DATASET_UNAVAILABLE/);
