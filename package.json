@@ -86,6 +86,7 @@
     "test:database-runtime-role": "node --import tsx --test tests/database-runtime-role.test.ts",
     "test:analysis-engine": "node --import tsx --test tests/analysis-engine.test.ts",
     "test:desktop-functionality": "node --import tsx --test tests/desktop-functionality.test.ts",
+    "test:desktop-distribution": "node --test tests/desktop-distribution.test.mjs",
     "test:cross-delivery": "node --import tsx --test tests/cross-delivery-consistency.test.ts tests/analysis-engine.test.ts && node --test tests/pwa-service-worker.test.mjs tests/pwa-installation.test.mjs tests/pwa-connectivity.test.mjs",
     "verify:cross-delivery": "npm run test:cross-delivery && npm run test:bi-browser && npm run test:desktop-functionality",
     "test:bi-workflow": "node --import tsx --test tests/bi-workflow.test.ts",
