@@ -1,7 +1,8 @@
 import {test,after} from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash,randomUUID} from 'node:crypto';
-import {PrismaClient} from '@prisma/client';
+import {createDashboardPrismaClient} from '../src/server/prisma-client';
+import {requireDashboardDatabaseUrl} from '../src/server/data-boundary';
 import {NextRequest} from 'next/server';
 import {dashboardDb as db} from '../src/server/db';
 import {dashboardRateLimitSettings,dashboardRateLimitNetwork,dashboardRateLimitPolicy,consumeDashboardRateLimit,checkDashboardRequestRate} from '../src/server/rate-limit';
@@ -27,7 +28,7 @@ test('all API namespaces share limits while auth and availability exceptions are
  for(const p of ['/workspaces/w/studio','/api/health','/api/health/ready','/api/auth/logout','/api/auth/logout-all'])assert.equal(dashboardRateLimitPolicy(p),null);
 });
 test('atomic budgets serialize concurrent consumers across independent database clients',async()=>{
- const k=key(),other=new PrismaClient({datasources:{db:{url:process.env.DASHBOARD_DATABASE_URL}}});
+ const k=key(),other=createDashboardPrismaClient(requireDashboardDatabaseUrl(process.env.DASHBOARD_DATABASE_URL));
  try{const results=await Promise.all(Array.from({length:24},(_,i)=>consumeDashboardRateLimit(k,7,i%2?db:other)));assert.equal(results.filter(r=>r.allowed).length,7);assert.ok(results.every(r=>r.retryAfter>=1&&r.retryAfter<=60&&r.reset>0));assert.equal((await db.dashboardRequestBucket.findUniqueOrThrow({where:{key:k}})).count,8);assert.equal((await consumeDashboardRateLimit(key(),7,db)).allowed,true);}
  finally{await other.$disconnect();}
 });

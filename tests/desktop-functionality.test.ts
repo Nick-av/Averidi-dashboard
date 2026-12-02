@@ -5,6 +5,7 @@ import { mkdtemp, rm, stat } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { startDesktopApplication } from "../desktop/app/orchestrator.mjs";
+import { createDashboardPrismaClient } from "../src/server/prisma-client";
 import { crossDeliveryScenario } from "./fixtures/cross-delivery-scenario";
 
 const root = process.cwd();
@@ -309,8 +310,7 @@ test("desktop completes the Dashboard workflow and recovers local data with inte
 
     const recovery = await runtime.restoreBackup(backupPath, backupKey);
     assert.equal(recovery.status, "RESTORED");
-    const { PrismaClient } = await import("@prisma/client");
-    const recovered = new PrismaClient({ datasources: { db: { url: databaseUrl } } });
+    const recovered = createDashboardPrismaClient(databaseUrl);
     try {
       const recoveredView = await recovered.dashboardView.findUnique({ where: { id: viewId } });
       assert.ok(recoveredView, "offline recovery must restore the dashboard record");
@@ -332,7 +332,7 @@ test("desktop completes the Dashboard workflow and recovers local data with inte
     // uploaded source, generated analysis and edited dashboard survive a full restart.
     encryptedSecrets = undefined;
     await start();
-    const reopened = new PrismaClient({ datasources: { db: { url: databaseUrl } } });
+    const reopened = createDashboardPrismaClient(databaseUrl);
     try {
       const restoredWorkspace = await reopened.dashboardWorkspace.findUnique({ where: { id: workspaceId } });
       const restoredVersion = await reopened.dashboardDatasetVersion.findFirst({
