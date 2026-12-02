@@ -12,7 +12,8 @@ try{
  if(identity[0]?.name!==decodeURIComponent(new URL(url).pathname.slice(1)))throw new Error('RELEASE_DATABASE_IDENTITY_REJECTED');
  if(ownerMode&&(!runtimeUrl||runtimeUrl.hostname!==new URL(url).hostname||runtimeUrl.port!==new URL(url).port||runtimeUrl.pathname!==new URL(url).pathname||decodeURIComponent(runtimeUrl.username)===identity[0]?.role))throw new Error('RELEASE_DATABASE_ROLE_SEPARATION_REJECTED');
  const schemaPermissions=await db.$queryRaw`SELECT has_schema_privilege(current_user,current_schema(),'USAGE') AS can_use,has_schema_privilege(current_user,current_schema(),'CREATE') AS can_create`;
- if(schemaPermissions.length!==1||schemaPermissions[0].can_use!==true||schemaPermissions[0].can_create!==ownerMode)throw new Error('RELEASE_DATABASE_SCHEMA_PERMISSIONS_REJECTED');
+ if(schemaPermissions.length!==1||schemaPermissions[0].can_use!==true)throw new Error('RELEASE_DATABASE_SCHEMA_USAGE_REJECTED');
+ if(schemaPermissions[0].can_create!==ownerMode)throw new Error(ownerMode?'RELEASE_DATABASE_OWNER_SCHEMA_CREATE_REJECTED':'RELEASE_DATABASE_RUNTIME_SCHEMA_CREATE_REJECTED');
  const tables=await db.$queryRaw`SELECT table_name AS name FROM information_schema.tables WHERE table_schema=current_schema()`;
  const found=new Set(tables.map(t=>t.name));
  const models=Prisma.dmmf.datamodel.models;
