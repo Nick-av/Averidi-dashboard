@@ -37,7 +37,7 @@ const [payloadText, privateKey] = await Promise.all([
 ]);
 const payload = JSON.parse(payloadText);
 const token = signDesktopLicensePayload(payload, privateKey);
-const schedule = desktopLicenseNotificationSchedule(payload.expiresAt, payload.issuedAt);
+const schedule = desktopLicenseNotificationSchedule(payload.expiresAt, new Date());
 const directory = path.dirname(outputPath);
 await mkdir(directory, { recursive: true, mode: 0o700 });
 const temporary = outputPath + ".tmp-" + process.pid;
@@ -61,6 +61,10 @@ try {
     await tx.dashboardDesktopLicense.updateMany({
       where: {installationId: payload.installationId, status: "ACTIVE"},
       data: {status: "SUPERSEDED"}
+    });
+    await tx.dashboardDesktopLicenseNotification.updateMany({
+      where: {license: {installationId: payload.installationId, status: "SUPERSEDED"}, status: "PENDING"},
+      data: {status: "CANCELLED", lastErrorCode: "LICENSE_SUPERSEDED"}
     });
     const record = await tx.dashboardDesktopLicense.create({
       data: {
