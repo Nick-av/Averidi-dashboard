@@ -1,4 +1,4 @@
-import { copyFile, mkdir, readFile, readdir, stat, writeFile } from "node:fs/promises";
+import { copyFile, mkdir, readFile, readdir, rm, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -79,13 +79,26 @@ export async function prepareDesktopReleaseAssets({ inputDirectory, outputDirect
   if (byName.get("latest-mac.yml")?.length !== 2) fail("DESKTOP_RELEASE_MAC_UPDATE_METADATA_COUNT_INVALID");
 
   const windowsMetadata = metadataParts(await readFile(byName.get("latest.yml")[0], "utf8"), version, "DESKTOP_RELEASE_WINDOWS_METADATA");
+  if (!windowsMetadata.entries.some(line => line.includes("Averidi-Dashboard-Windows-x64.exe"))) {
+    fail("DESKTOP_RELEASE_WINDOWS_INSTALLER_NOT_REFERENCED");
+  }
   const macMetadataFiles = await Promise.all(byName.get("latest-mac.yml").map(file => readFile(file, "utf8")));
   const macMetadata = macMetadataFiles.map(value => metadataParts(value, version, "DESKTOP_RELEASE_MAC_METADATA"));
   const macEntries = macMetadata.flatMap(value => value.entries);
   const uniqueMacUrls = new Set(macEntries.map(entry => entry.find(line => /^\s+-\s+url:/.test(line))));
-  if (uniqueMacUrls.size !== macEntries.length || macEntries.length < 2) fail("DESKTOP_RELEASE_MAC_METADATA_ARCHITECTURES_INCOMPLETE");
+  if (uniqueMacUrls.size !== macEntries.length || macEntries.length < 2 ||
+      !macEntries.some(line => line.includes("Averidi-Dashboard-macOS-arm64.zip")) ||
+      !macEntries.some(line => line.includes("Averidi-Dashboard-macOS-x64.zip"))) {
+    fail("DESKTOP_RELEASE_MAC_METADATA_ARCHITECTURES_INCOMPLETE");
+  }
 
-  await mkdir(outputDirectory, { recursive: true });
+  const resolvedInput = path.resolve(inputDirectory);
+  const resolvedOutput = path.resolve(outputDirectory);
+  if (resolvedInput === resolvedOutput || resolvedInput.startsWith(resolvedOutput + path.sep)) {
+    fail("DESKTOP_RELEASE_OUTPUT_PATH_UNSAFE");
+  }
+  await rm(resolvedOutput, { recursive: true, force: true });
+  await mkdir(resolvedOutput, { recursive: true });
   const selected = new Set(required.filter(name => name !== "latest.yml"));
   selected.add("latest.yml");
   selected.add("latest-mac.yml");
@@ -97,7 +110,7 @@ export async function prepareDesktopReleaseAssets({ inputDirectory, outputDirect
     if (name === "latest-mac.yml") continue;
     const candidates = byName.get(name) || [];
     if (candidates.length !== 1) fail("DESKTOP_RELEASE_ASSET_DUPLICATE_OR_MISSING_" + name.replace(/[^A-Za-z0-9]+/g, "_"));
-    await copyFile(candidates[0], path.join(outputDirectory, name));
+    await copyFile(candidates[0], path.join(resolvedOutput, name));
   }
 
   const mergedMac = [
@@ -108,22 +121,22 @@ export async function prepareDesktopReleaseAssets({ inputDirectory, outputDirect
     "sha512: " + macMetadata[0].firstSha512,
     macMetadata.find(value => value.releaseDate)?.releaseDate || ""
   ].filter(Boolean).join("\n") + "\n";
-  await writeFile(path.join(outputDirectory, "latest-mac.yml"), mergedMac, { mode: 0o644 });
+  await writeFile(path.join(resolvedOutput, "latest-mac.yml"), mergedMac, { mode: 0o644 });
 
   const outputFiles = await readdir(outputDirectory);
   for (const name of outputFiles) {
-    const info = await stat(path.join(outputDirectory, name));
+    const info = await stat(path.join(resolvedOutput, name));
     if (!info.isFile() || info.size === 0) fail("DESKTOP_RELEASE_EMPTY_ASSET_" + name);
   }
   const checksumNames = outputFiles.filter(name => name !== "SHA256SUMS.txt").sort();
   const { createHash } = await import("node:crypto");
   const checksums = [];
   for (const name of checksumNames) {
-    const bytes = await readFile(path.join(outputDirectory, name));
+    const bytes = await readFile(path.join(resolvedOutput, name));
     checksums.push(createHash("sha256").update(bytes).digest("hex") + "  " + name);
   }
-  await writeFile(path.join(outputDirectory, "SHA256SUMS.txt"), checksums.join("\n") + "\n", { mode: 0o644 });
-  return { version, assetCount: checksumNames.length + 1, outputDirectory };
+  await writeFile(path.join(resolvedOutput, "SHA256SUMS.txt"), checksums.join("\n") + "\n", { mode: 0o644 });
+  return { version, assetCount: checksumNames.length + 1, outputDirectory: resolvedOutput };
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
