@@ -11,6 +11,10 @@ The release builder runs on Averidi-controlled native build machines:
 
 Each host must use Node.js 22 and the checked-in lockfiles. Do not cross-build macOS releases from Windows or Linux. Use the same exact semantic version on all three hosts.
 
+## GitHub environment protection
+
+The signed-release workflow targets the GitHub environment matching the selected channel. Before using it, create/configure the `development`, `preview` and `production` repository environments, assign only the corresponding channel secrets and variables, and restrict deployment branches. Configure required reviewers for the `production` environment so a production signing/publish job cannot proceed without explicit approval. Referencing an environment in workflow YAML does not create reviewer protection by itself.
+
 ## Build and sign
 
 Set the following values in the host's protected secret manager or process environment. Do not commit them, put them in a checked-in .env file, or paste private keys into source control.

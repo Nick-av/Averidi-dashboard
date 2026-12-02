@@ -14,6 +14,8 @@ Keep application development and customer releases independent from the Averidi 
 
 A commit is promoted through the channels only after the relevant verification gate passes. A failed development or preview release must never update production.
 
+**GitHub environment protection is a separate required setup.** The workflow's `environment: development|preview|production` declaration selects an environment but does not automatically create approval rules. Before enabling releases, configure the three repository environments with channel-specific variables/secrets and deployment branch restrictions. Configure required reviewers for `production` (and preview if desired); do not rely on the workflow YAML alone to provide an approval gate.
+
 ## Hosted web application and PWA
 
 The hosted app and installed PWA are the same hosted application. A PWA installation is not a separately packaged copy of the application: it loads the application from its deployment origin and receives updates when that deployment is updated.
