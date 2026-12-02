@@ -43,7 +43,7 @@ try{
  }
  await db.$executeRawUnsafe(`GRANT USAGE,SELECT ON ALL SEQUENCES IN SCHEMA ${quoteIdentifier(schema)} TO ${quoteIdentifier(runtimeRole)}`);
  const runtimeUrl=new URL(url);runtimeUrl.username=runtimeRole;runtimeUrl.password=runtimePassword;
- const runtimeEnv={...ownerEnv,DASHBOARD_DATABASE_URL:runtimeUrl.toString(),DASHBOARD_RUNTIME_DATABASE_URL:runtimeUrl.toString()};
+ const runtimeEnv={...ownerEnv,DASHBOARD_DATABASE_URL:runtimeUrl.toString(),DASHBOARD_RUNTIME_DATABASE_URL:runtimeUrl.toString(),DASHBOARD_DATABASE_CHECK_MODE:'runtime'};
  const dataset=await db.dashboardDataset.findUniqueOrThrow({where:{id:'upgrade_dataset'},include:{activeVersion:true,source:true}});
  if(dataset.name!=='Preserved dataset'||dataset.source?.id!=='upgrade_source'||dataset.activeVersion?.checksum!=='preserved-checksum'||dataset.activeVersion?.fileSize!==BigInt(10)||JSON.stringify(dataset.activeVersion?.profile)!==JSON.stringify({fields:{amount:{type:'number'}}}))throw Error('Existing Dashboard data changed during upgrade.');
  const [capacity]=await db.$queryRaw`SELECT dashboard_quota_usage('upgrade_workspace') AS usage`;
