@@ -1,13 +1,9 @@
 import {randomUUID} from 'node:crypto';
-import {z} from 'zod';
+import {billingDiscountChangeSchema} from './contracts';
 import {setAuditActor} from '../audit/context';
 import {dashboardDb as db} from '../../server/db';
 import {stripeCouponSnapshot,stripePromotionSnapshot,selfServiceStripeTransport,type SelfServiceTransport} from './self-service-provider';
-const inputSchema=z.object({
- code:z.string().trim().toUpperCase().regex(/^[A-Z0-9][A-Z0-9_-]{2,63}$/),
- percentageOff:z.number().int().min(1).max(99),
- active:z.boolean(),
-}).strict();
+const inputSchema=billingDiscountChangeSchema;
 export async function saveBillingDiscount(input:unknown,actor:{issuer:string;subject:string},transport:SelfServiceTransport=selfServiceStripeTransport){
  const parsed=inputSchema.safeParse(input);if(!parsed.success)throw Error('INVALID_BILLING_DISCOUNT');
  const value=parsed.data;
