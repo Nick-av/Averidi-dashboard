@@ -36,8 +36,16 @@ jobs:
       - name: Capture desktop dependency audit
         working-directory: desktop/app
         run: npm audit --json --ignore-scripts > ../../.local/dependency-audit/desktop.json || true
+      - uses: actions/upload-artifact@v7
+        with:
+          name: desktop-dependency-audit
+          path: .local/dependency-audit/*.json
+          if-no-files-found: error
+          retention-days: 1
       - name: Commit desktop lockfile
         run: |
+          git fetch origin "$GITHUB_REF_NAME"
+          git rebase FETCH_HEAD
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git add desktop/app/package-lock.json
@@ -47,9 +55,3 @@ jobs:
             git commit -m 'Lock desktop installer dependency tree'
             git push origin "HEAD:${GITHUB_REF_NAME}"
           fi
-      - uses: actions/upload-artifact@v7
-        with:
-          name: desktop-dependency-audit
-          path: .local/dependency-audit/*.json
-          if-no-files-found: error
-          retention-days: 1
