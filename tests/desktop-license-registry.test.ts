@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {randomUUID} from "node:crypto";
 import {dashboardDb} from "../src/server/db";
 import {dispatchDueDesktopLicenseNotifications} from "../src/worker/desktop-license-notifications";
+import {workspaceDashboardEntitlement} from "../src/features/subscriptions/entitlements";
 
 test("desktop licence notification outbox delivers once, retries failures and claims concurrently", async () => {
   const originalFetch = globalThis.fetch;
@@ -92,5 +93,46 @@ test("desktop licence notification outbox delivers once, retries failures and cl
     if (licenseRecordId) await dashboardDb.dashboardDesktopLicense.deleteMany({where: {id: licenseRecordId}});
     await dashboardDb.dashboardUser.delete({where: {id: user.id}});
     await dashboardDb.$disconnect();
+  }
+});
+
+
+test("desktop trial expiry is shared by all local workspace members", async () => {
+  const prior = {
+    desktop: process.env.DASHBOARD_DESKTOP_MODE,
+    licensePath: process.env.DASHBOARD_DESKTOP_LICENSE_PATH,
+    publicKey: process.env.AVERIDI_DESKTOP_LICENSE_PUBLIC_KEY,
+    installationId: process.env.DASHBOARD_DESKTOP_INSTALLATION_ID
+  };
+  process.env.DASHBOARD_DESKTOP_MODE = "true";
+  delete process.env.DASHBOARD_DESKTOP_LICENSE_PATH;
+  delete process.env.AVERIDI_DESKTOP_LICENSE_PUBLIC_KEY;
+  delete process.env.DASHBOARD_DESKTOP_INSTALLATION_ID;
+  const id = randomUUID();
+  const user = await dashboardDb.dashboardUser.create({data:{externalSubject:"desktop-trial-owner:"+id}});
+  const laterMember = await dashboardDb.dashboardUser.create({data:{externalSubject:"desktop-trial-member:"+id}});
+  const trialStartedAt = new Date(Date.now() - 35 * 86400000);
+  const workspace = await dashboardDb.dashboardWorkspace.create({
+    data:{
+      name:"Expired desktop trial "+id,
+      trialStartedAt,
+      memberships:{create:{userId:laterMember.id,role:"OWNER"}}
+    },
+    select:{id:true}
+  });
+  try {
+    const entitlement = await workspaceDashboardEntitlement(
+      {userId:laterMember.id,issuer:"dashboard-local",subject:laterMember.id},
+      workspace.id
+    );
+    assert.equal(entitlement?.active,false);
+    assert.equal(entitlement?.planCode,null);
+  } finally {
+    await dashboardDb.dashboardWorkspace.delete({where:{id:workspace.id}});
+    await dashboardDb.dashboardUser.deleteMany({where:{id:{in:[user.id,laterMember.id]}}});
+    if(prior.desktop===undefined)delete process.env.DASHBOARD_DESKTOP_MODE;else process.env.DASHBOARD_DESKTOP_MODE=prior.desktop;
+    if(prior.licensePath===undefined)delete process.env.DASHBOARD_DESKTOP_LICENSE_PATH;else process.env.DASHBOARD_DESKTOP_LICENSE_PATH=prior.licensePath;
+    if(prior.publicKey===undefined)delete process.env.AVERIDI_DESKTOP_LICENSE_PUBLIC_KEY;else process.env.AVERIDI_DESKTOP_LICENSE_PUBLIC_KEY=prior.publicKey;
+    if(prior.installationId===undefined)delete process.env.DASHBOARD_DESKTOP_INSTALLATION_ID;else process.env.DASHBOARD_DESKTOP_INSTALLATION_ID=prior.installationId;
   }
 });
