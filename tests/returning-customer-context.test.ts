@@ -10,7 +10,7 @@ test('successful local sign-in restores only the authenticated user’s saved wo
  assert.match(login,/averidi-dashboard-context:/);
  assert.match(login,/saved\.workspaceId/);
  assert.match(login,/saved\.viewId/);
- assert.match(login,/a-zA-Z0-9_-\{1,128\}/);
+ assert.match(login,/\^\[a-zA-Z0-9_-\]\{1,128\}\$/);
  assert.match(login,/restored\|\|'\/dashboard\/app\/workspaces'/);
 });
 
@@ -28,6 +28,6 @@ test('opening a dashboard or dataset remembers the context without replacing wor
  const data=read('../src/app/workspaces/[workspaceId]/data/page.tsx');
  assert.match(dashboard,/api\/auth\/me/);
  assert.match(dashboard,/recentViewIds/);
- assert.match(data,/searchParams\.get\('dataset'\)/);
+ assert.match(data,/new URLSearchParams\(window\.location\.search\)\.get\('dataset'\)/);
  assert.match(data,/api\/auth\/me/);
 });
