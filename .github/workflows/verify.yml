@@ -55,6 +55,15 @@ jobs:
           echo 'DASHBOARD_PG_BIN=/usr/lib/postgresql/17/bin' >> "$GITHUB_ENV"
       - name: Install the locked Playwright Chromium browser and native dependencies
         run: npx playwright install --with-deps chromium webkit
+      - name: Generate the current contract schema artifact for regeneration review
+        run: npm run contracts:generate
+      - name: Retain generated contract schema artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: generated-contract-schemas-${{ github.sha }}
+          path: contracts/v1/schemas.json
+          if-no-files-found: error
+          retention-days: 1
       - name: Run combined independent development acceptance
         run: npm run verify:development-infrastructure -- --existing-test-database
       - name: Retain verification results on success or failure
