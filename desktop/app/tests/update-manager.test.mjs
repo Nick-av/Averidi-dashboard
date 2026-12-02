@@ -45,7 +45,7 @@ test("isolates development, preview and production update feeds", () => {
 });
 
 test("accepts only HTTPS update feeds without embedded credentials or query tokens", () => {
-  assert.equal(validateUpdateFeedUrl("https://updates.example.com/averidi").toString(), "https://updates.example.com/averidi");
+  assert.equal(validateUpdateFeedUrl("https://downloads.averidi.com/desktop").toString(), "https://updates.example.com/averidi");
   for (const url of [
     "http://updates.example.com/averidi",
     "https://user:pass@updates.example.com/feed",
