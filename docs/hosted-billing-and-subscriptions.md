@@ -244,7 +244,13 @@ Invoice money is stored as exact Decimal major currency units using explicit cur
 
 The Dashboard billing page remains part of the existing application. No separate website billing implementation or second subscription authority is introduced by this item.
 
-## 10. Development and hosted-staging verification
+## 10. Hosted production runtime configuration
+
+The release supervisor accepts billing only when `DASHBOARD_BILLING_ENABLED=true` is accompanied by a valid Stripe mode (`test` or `live`), matching `sk_`/`rk_` secret key and `whsec_` webhook secret. Set `DASHBOARD_BILLING_SELF_SERVICE_ENABLED=true` only when billing is enabled. PayPal can be activated by supplying its mode, client ID, client secret and webhook ID together; partial PayPal configuration is rejected. Credentials belong only in the protected host `runtime.json` or approved secret injection mechanism, never in source control or browser-visible variables. Use test credentials for staging; live credentials require separately authorized production provisioning.
+
+The release validator does not create Stripe products/prices, PayPal plans, webhook registrations or merchant accounts. Those provider-side resources must be created and their IDs configured through the existing protected Dashboard workflows. Passing configuration validation does not certify a live provider account.
+
+## 11. Development and hosted-staging verification
 
 ### Existing development verification commands
 
