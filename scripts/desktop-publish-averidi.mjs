@@ -54,4 +54,10 @@ upload("SHA256SUMS.txt");
 // Publish update manifests last so clients never see metadata for files not yet uploaded.
 upload("latest-mac.yml");
 upload("latest.yml");
-process.stdout.write(JSON.stringify({ status:"uploaded", bucket, prefix, publicUrl, files:required }) + "\n");
+for (const name of required) {
+  const response = await fetch(publicUrl.replace(/\/$/, "") + "/" + name, { method: "HEAD", redirect: "error" });
+  if (!response.ok) fail("AVERIDI_DESKTOP_PUBLIC_ASSET_NOT_REACHABLE_" + name.replace(/[^A-Za-z0-9]+/g,"_"));
+  const length = Number(response.headers.get("content-length") || 0);
+  if (!Number.isFinite(length) || length <= 0) fail("AVERIDI_DESKTOP_PUBLIC_ASSET_EMPTY_" + name.replace(/[^A-Za-z0-9]+/g,"_"));
+}
+process.stdout.write(JSON.stringify({ status:"uploaded-and-publicly-verified", bucket, prefix, publicUrl, files:required }) + "\\n");
