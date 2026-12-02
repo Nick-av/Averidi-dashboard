@@ -55,7 +55,7 @@ function metadataParts(content, expectedVersion, code) {
   const firstUrl = entries[0].find(line => /^\s+-\s+url:/.test(line)).replace(/^\s+-\s+url:\s*/, "");
   const firstSha512 = entries[0].find(line => /^\s+sha512:/.test(line)).trim().replace(/^sha512:\s*/, "");
   const releaseDate = lines.find(line => /^releaseDate:\s*/.test(line));
-  return { version, entries: entries.flat(), firstUrl, firstSha512, releaseDate };
+  return { version, entries, firstUrl, firstSha512, releaseDate };
 }
 
 export async function prepareDesktopReleaseAssets({ inputDirectory, outputDirectory, version }) {
@@ -84,7 +84,7 @@ export async function prepareDesktopReleaseAssets({ inputDirectory, outputDirect
   if (byName.get("latest-mac.yml")?.length !== 2) fail("DESKTOP_RELEASE_MAC_UPDATE_METADATA_COUNT_INVALID");
 
   const windowsMetadata = metadataParts(await readFile(byName.get("latest.yml")[0], "utf8"), version, "DESKTOP_RELEASE_WINDOWS_METADATA");
-  if (!windowsMetadata.entries.some(line => line.includes("Averidi-Dashboard-Windows-x64.exe"))) {
+  if (!windowsMetadata.entries.some(entry => entry.some(line => line.includes("Averidi-Dashboard-Windows-x64.exe")))) {
     fail("DESKTOP_RELEASE_WINDOWS_INSTALLER_NOT_REFERENCED");
   }
   const macMetadataFiles = await Promise.all(byName.get("latest-mac.yml").map(file => readFile(file, "utf8")));
@@ -121,7 +121,7 @@ export async function prepareDesktopReleaseAssets({ inputDirectory, outputDirect
   const mergedMac = [
     macMetadata[0].version,
     "files:",
-    ...macEntries,
+    ...macEntries.flat(),
     "path: " + macMetadata[0].firstUrl,
     "sha512: " + macMetadata[0].firstSha512,
     macMetadata.find(value => value.releaseDate)?.releaseDate || ""
