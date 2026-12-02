@@ -1,4 +1,4 @@
-import {PrismaClient} from '@prisma/client';
+import {createDashboardPrismaClient} from '../src/server/prisma-client.ts';
 import {mkdtemp,cp,readFile,writeFile,readdir,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import path from 'node:path';
@@ -11,7 +11,7 @@ if(!['localhost','127.0.0.1','[::1]'].includes(url.hostname))throw new Error('Up
 const schema='dashboard_upgrade_'+randomUUID().replaceAll('-','');
 url.searchParams.set('schema',schema);
 const ownerEnv={...process.env,CHECKPOINT_DISABLE:'1',DASHBOARD_DATABASE_URL:url.toString(),DASHBOARD_MIGRATION_DATABASE_URL:url.toString()};
-const db=new PrismaClient({datasources:{db:{url:url.toString()}}});
+const db=createDashboardPrismaClient(url.toString());
 const root=await mkdtemp(path.join(tmpdir(),'dashboard-upgrade-'));
 function run(args,env=ownerEnv){const r=spawnSync(process.execPath,args,{env,stdio:'inherit'});if(r.error)throw r.error;if(r.status!==0)throw Error('Database upgrade acceptance command failed.');}
 const runtimeRole='dashboard_upgrade_runtime_'+randomUUID().replaceAll('-','');
@@ -54,7 +54,7 @@ try{
  if(!quotaRejected)throw Error('Upgraded quota admission did not enforce the preserved dataset capacity.');
  run(['--import','tsx','scripts/check-database.mjs','--owner'],runtimeEnv);
  run(['--import','tsx','scripts/check-database.mjs'],runtimeEnv);
- run(['node_modules/prisma/build/index.js','migrate','diff','--from-url',url.toString(),'--to-schema-datamodel','prisma/schema.prisma','--exit-code']);
+ run(['node_modules/prisma/build/index.js','migrate','diff','--from-config-datasource','--to-schema','prisma/schema.prisma','--exit-code']);
  console.log('Dashboard prior migration chain upgraded without data loss or schema drift.');
 }finally{
  try{await db.$executeRawUnsafe(`DROP SCHEMA IF EXISTS "${schema}" CASCADE`);await db.$executeRawUnsafe(`DROP ROLE IF EXISTS ${quoteIdentifier(runtimeRole)}`);}finally{await db.$disconnect();await rm(root,{recursive:true,force:true});}

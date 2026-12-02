@@ -1,4 +1,4 @@
-import {PrismaClient} from '@prisma/client';
+import {createDashboardPrismaClient} from '../src/server/prisma-client.ts';
 import * as boundaryModule from '../src/server/data-boundary.ts';
 const {requireDashboardDatabaseUrl}=boundaryModule.default??boundaryModule;
 const app=new URL(requireDashboardDatabaseUrl(process.env.DASHBOARD_DATABASE_URL));
@@ -7,7 +7,7 @@ const schema=app.searchParams.get('schema')??'public';
 if(app.hostname!==migration.hostname||app.port!==migration.port||app.pathname!==migration.pathname||schema!==(migration.searchParams.get('schema')??'public')||app.username===migration.username)throw new Error('Separate runtime and migration roles must target the same dedicated Dashboard database and schema.');
 const quote=s=>'"'+s.replaceAll('"','""')+'"';
 const role=decodeURIComponent(app.username);
-const db=new PrismaClient({datasources:{db:{url:migration.toString()}}});
+const db=createDashboardPrismaClient(migration.toString());
 try{
  const roles=await db.$queryRaw`SELECT rolsuper,rolcreatedb,rolcreaterole,rolreplication,rolbypassrls FROM pg_roles WHERE rolname=${role}`;
  if(roles.length!==1||Object.values(roles[0]).some(Boolean))throw new Error('Dashboard runtime role must exist without elevated privileges.');

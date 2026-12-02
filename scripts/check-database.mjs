@@ -1,4 +1,5 @@
-import {Prisma,PrismaClient} from '@prisma/client';
+import {Prisma} from '@prisma/client';
+import {createDashboardPrismaClient} from '../src/server/prisma-client.ts';
 import {readdir,readFile} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
 import * as boundaryModule from '../src/server/data-boundary.ts';
@@ -6,7 +7,7 @@ const {requireDashboardDatabaseUrl}=boundaryModule.default??boundaryModule;
 const ownerMode=process.env.DASHBOARD_DATABASE_CHECK_MODE==='owner'||process.argv.includes('--owner');
 const url=requireDashboardDatabaseUrl(ownerMode?process.env.DASHBOARD_MIGRATION_DATABASE_URL:process.env.DASHBOARD_DATABASE_URL);
 const runtimeUrl=ownerMode?new URL(requireDashboardDatabaseUrl(process.env.DASHBOARD_RUNTIME_DATABASE_URL)):null;
-const db=new PrismaClient({datasources:{db:{url}}});
+const db=createDashboardPrismaClient(url);
 try{
  const identity=await db.$queryRaw`SELECT current_database() AS name,current_user AS role`;
  if(identity[0]?.name!==decodeURIComponent(new URL(url).pathname.slice(1)))throw new Error('RELEASE_DATABASE_IDENTITY_REJECTED');

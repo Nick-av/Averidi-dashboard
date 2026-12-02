@@ -4,7 +4,6 @@ generator client {
 
 datasource db {
   provider = "postgresql"
-  url      = env("DASHBOARD_DATABASE_URL")
 }
 
 // New independent schema. Not connected to the website User/Service/Subscription models.

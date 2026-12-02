@@ -1,4 +1,4 @@
-import {PrismaClient} from '@prisma/client';
+import {createDashboardPrismaClient} from '../src/server/prisma-client.ts';
 import {spawnSync} from 'node:child_process';
 import {mkdtemp,rm,mkdir,writeFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
@@ -8,7 +8,7 @@ import {verificationDatabases} from './verification/contracts.mjs';
 import * as fixtureModule from '../tests/fixtures/database-domains.ts';
 const {databaseDomainFixture}=fixtureModule.default??fixtureModule;
 const {runtime,owner}=verificationDatabases(process.env.DASHBOARD_DATABASE_URL,process.env.DASHBOARD_MIGRATION_DATABASE_URL);
-const db=new PrismaClient({datasources:{db:{url:owner.toString()}}});
+const db=createDashboardPrismaClient(owner.toString());
 const folder=await mkdtemp(path.join(tmpdir(),'dashboard-database-recovery-')),target='dashboard_restore_'+randomUUID().replaceAll('-','');
 let created=false,fixture;
 const baseEnv={...process.env,PGPASSWORD:decodeURIComponent(owner.password),PGCONNECT_TIMEOUT:'5'};

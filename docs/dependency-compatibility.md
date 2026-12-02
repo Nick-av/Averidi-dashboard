@@ -1,25 +1,30 @@
 # Dependency compatibility decisions for application handoff
 
-## Applied updates
+## Prisma ORM 7.10.1
 
-- `jose` 6.2.18 and `exceljs-hardened` 5.1.1 were already incorporated into `dashboard_apps` with the matching lockfile update.
-- GitHub Actions `checkout`, `setup-node` and `upload-artifact` v7 updates are already present in the branch.
-- TypeScript 7.0.2 is being introduced as the native `tsc` compiler, with TypeScript 6.0.2 retained through the official `@typescript/typescript6` compatibility package for code that still imports the compiler API. The root `typescript` dependency is an npm alias to the TypeScript 6 API package; `@typescript/native` is an alias to TypeScript 7. This avoids treating TypeScript 7's version-only package root as the legacy compiler API.
+The branch now upgrades `prisma` and `@prisma/client` together to 7.10.1 and uses the matching PostgreSQL driver adapter:
 
-## Deferred: Prisma 7.10.1
+- `@prisma/adapter-pg` 7.10.1
+- `pg` 8.16.3
+- `dotenv` 16.6.1
+- A shared Dashboard Prisma-client factory keeps runtime, migration, recovery and acceptance connections on the same adapter and connection-pool settings.
 
-The available Dependabot branch updates the Prisma CLI to 7.10.1 but leaves `@prisma/client` at 6.19.3. That is not a coordinated major-version update.
+The schema continues using the legacy `prisma-client-js` generator for the smallest compatible import change; the provider remains supported in Prisma 7 but is deprecated for future migration. The database URL has moved out of `schema.prisma` into `prisma.config.ts`. The config explicitly loads `.env.local` and `.env`, and uses the migration URL for CLI operations when supplied.
 
-The current application schema still declares the PostgreSQL datasource URL in `prisma/schema.prisma`, and there is no checked-in `prisma.config.ts`. A Prisma 7 migration must coordinate the CLI, client, datasource/configuration changes, generated client output and every database/migration workflow. It must be rehearsed against the existing migrations and runtime database role before adoption. This release-readiness pass therefore keeps Prisma CLI and client aligned at 6.19.3; it does not alter schema, migrations or application data access.
+The adapter factory explicitly reads the PostgreSQL `schema` parameter and applies it both to PrismaPg's schema option and PostgreSQL's `search_path`. This is required for isolated schema-based acceptance/recovery workflows and raw SQL functions. It also preserves the existing 5-second connection timeout and 10-connection pool ceiling.
 
-## Deferred: OpenTelemetry API 1.10.0
+The Prisma 7 upgrade must pass the isolated database migration rehearsal, schema drift check, runtime-role checks, recovery tests, typecheck and full hosted/desktop acceptance before release. No schema migration or customer data change is included in this dependency upgrade.
 
-The Dependabot branch updates only `@opentelemetry/api` to 1.10.0. The current lockfile's installed OpenTelemetry packages declare peer ranges ending below 1.10.0, including `@opentelemetry/core`, `resources`, `sdk-logs`, `sdk-metrics` and trace SDK packages. The Dependabot branch also carries unrelated older lockfile entries, so importing its lockfile wholesale would undo other approved dependency updates.
+## OpenTelemetry
 
-Do not apply the API-only bump. Upgrade the OpenTelemetry API and its related SDK/core packages as one compatible set, then run tracing, instrumentation, build and security verification. Until that coordinated update is available, retain the current API version.
+- `@vercel/otel` is updated to 2.3.0.
+- The current Vercel wrapper and its OpenTelemetry SDK 2.x peer set are retained.
+- `@opentelemetry/api` remains at 1.9.1 intentionally. OpenTelemetry SDK 2.x packages declare peer ranges below 1.10.0; moving the API alone to 1.10.0 would create an incompatible dependency tree. The SDK 3.x line is a separate breaking migration and is not mixed into this application update until the Vercel wrapper supports it and the instrumentation is verified as a coordinated set.
 
-## Acceptance
+## Other applied dependency updates
 
-The TypeScript 7/6 side-by-side setup must pass the repository type-check, Next.js build, custom-permission AST test, desktop tests and full verification workflows before it is treated as accepted. If any supported tool still requires the old compiler API and cannot use the compatibility package, revert the TypeScript 7 change rather than changing application/engine code to accommodate it.
+- `jose` 6.2.18 and `exceljs-hardened` 5.1.1.
+- GitHub Actions `checkout`, `setup-node` and `upload-artifact` v7 updates.
+- TypeScript 7.0.2 with TypeScript 6.0.2 retained through the compatibility package for existing compiler-API consumers.
 
-No dependency update in this document authorizes changes to the dashboard engine, Prisma schema, migrations or customer data.
+No dependency update authorizes changes to the dashboard engine, Prisma data models, migration history or customer data.

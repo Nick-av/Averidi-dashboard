@@ -1,8 +1,9 @@
-import {Prisma,PrismaClient} from '@prisma/client';
+import {Prisma} from '@prisma/client';
+import {createDashboardPrismaClient} from '../src/server/prisma-client.ts';
 import {createHash} from 'node:crypto';
 import * as boundaryModule from '../src/server/data-boundary.ts';
 const {requireDashboardDatabaseUrl}=boundaryModule.default??boundaryModule;
-const db=new PrismaClient({datasources:{db:{url:requireDashboardDatabaseUrl(process.env.DASHBOARD_DATABASE_URL)}}});
+const db=createDashboardPrismaClient(requireDashboardDatabaseUrl(process.env.DASHBOARD_DATABASE_URL));
 try{
  const result=await db.$transaction(async tx=>{
   const tables=[...Prisma.dmmf.datamodel.models.map(m=>m.dbName??m.name),'_prisma_migrations'].sort();
