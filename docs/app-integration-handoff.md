@@ -51,9 +51,7 @@ The dashboard calculation, interpretation, metric, ingestion and generation engi
 
 ## Independent application releases
 
-Application releases must remain independent from marketing website releases. Hosted release artifacts and private host roots carry an immutable `development`, `preview` or `production` channel; the host rejects cross-channel installs and non-production runtime templates require matching database and storage identifiers. Desktop releases use separate channel URLs and publishing prefixes.
-
-Application releases must remain independent from marketing website releases:
+Keep the application release cycle independent from marketing website releases. Hosted release artifacts and private host roots carry an immutable `development`, `preview` or `production` channel; the host rejects cross-channel installs and requires non-production runtime templates to use matching origins, database names and storage identifiers. Desktop releases use separate channel URLs and publishing prefixes:
 - Hosted/PWA: development, preview and production deployment environments; the installed PWA receives hosted updates through the service worker.
 - Offline desktop: separate development, preview and production update feeds, with native signed Windows/macOS builds and channel-specific manifests.
 - Website changes must not be required to publish an application patch.

@@ -55,7 +55,7 @@ try{
   {id:'database-recovery',args:['--import','tsx','scripts/verify-database-recovery.mjs'],env:{...env,DASHBOARD_DATABASE_RECOVERY_REPORT:path.join(reports,'database-recovery.json')}},
   {id:'clean-build-output',args:['scripts/clean-verification-build.mjs']},
   {id:'route-types',args:['node_modules/next/dist/bin/next','typegen']},
-  {id:'typescript',args:['node_modules/typescript/bin/tsc','--noEmit']},
+  {id:'typescript',args:['node_modules/@typescript/native/bin/tsc','--noEmit']},
   {id:'build',args:['node_modules/next/dist/bin/next','build']},
   {id:'account-erasure-browser',args:['--import','tsx','scripts/test-account-erasure-browser.mjs'],env:{...env,DASHBOARD_ERASURE_A11Y_REPORT:path.join(reports,'account-erasure-accessibility.json')}},
   {id:'authentication-browser',args:['scripts/test-auth-worker.mjs',...inventory.browser],env:{...env,DASHBOARD_TEST_REPORT_DIRECTORY:path.join(reports,'authentication-browser')},tap:true},

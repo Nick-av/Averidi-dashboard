@@ -11,7 +11,7 @@
     "dev": "next dev --hostname 0.0.0.0",
     "build": "prisma generate --schema prisma/schema.prisma && next build",
     "start": "next start",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "node node_modules/@typescript/native/bin/tsc --noEmit",
     "db:generate": "prisma generate --schema prisma/schema.prisma",
     "db:validate": "prisma validate --schema prisma/schema.prisma",
     "test:ingestion": "node --import tsx --test tests/ingestion.test.ts",
