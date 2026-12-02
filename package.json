@@ -195,7 +195,8 @@
     "test:performance-runtime": "node --import tsx --test tests/performance-runtime.test.ts",
     "test:performance-startup": "node scripts/test-performance-startup.mjs",
     "test:desktop-license-lifecycle": "node --test desktop/licensing/tests/license.test.mjs desktop/licensing/tests/clock.test.mjs tests/desktop-license-lifecycle.test.mjs",
-    "verify:desktop-license": "npm run db:validate && npm run db:generate && npm run test:desktop-license-lifecycle && npm run typecheck"
+    "verify:desktop-license": "npm run db:validate && npm run db:generate && npm run test:desktop-license-lifecycle && npm run typecheck",
+    "test:desktop-license-registry": "node --import tsx --test tests/desktop-license-registry.test.ts"
   },
   "dependencies": {
     "@duckdb/node-api": "1.4.5-r.1",

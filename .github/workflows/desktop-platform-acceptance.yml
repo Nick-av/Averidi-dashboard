@@ -193,3 +193,42 @@ jobs:
           path: desktop/app/artifacts/*
           if-no-files-found: error
           retention-days: 7
+
+  desktop-license-registry:
+    name: Desktop licence registry and email outbox integration
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    services:
+      dashboard-postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: dashboard
+          POSTGRES_PASSWORD: desktop-license-test
+          POSTGRES_DB: desktop_license_test
+        ports:
+          - 5434:5432
+        options: >-
+          --health-cmd "pg_isready -U dashboard -d desktop_license_test"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    env:
+      DASHBOARD_DATABASE_URL: postgresql://dashboard:desktop-license-test@127.0.0.1:5434/desktop_license_test?schema=public
+      DASHBOARD_MIGRATION_DATABASE_URL: postgresql://dashboard:desktop-license-test@127.0.0.1:5434/desktop_license_test?schema=public
+      DASHBOARD_EMAIL_API_KEY: re_test_desktop_license
+      DASHBOARD_EMAIL_FROM: Averidi Dashboard <support@averidi.com>
+      DASHBOARD_PUBLIC_URL: https://app.averidi.com
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+      - name: Install locked application dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Validate and deploy the complete Dashboard schema
+        run: npm run db:validate && npm run db:generate && npm run db:deploy
+      - name: Exercise desktop licence registry, idempotency and retry delivery
+        run: npm run test:desktop-license-registry
+      - name: Type-check the hosted notification worker
+        run: npm run typecheck
