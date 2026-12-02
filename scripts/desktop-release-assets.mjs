@@ -94,7 +94,7 @@ export async function prepareDesktopReleaseAssets({ inputDirectory, outputDirect
 
   const resolvedInput = path.resolve(inputDirectory);
   const resolvedOutput = path.resolve(outputDirectory);
-  if (resolvedInput === resolvedOutput || resolvedInput.startsWith(resolvedOutput + path.sep)) {
+  if (resolvedInput === resolvedOutput || resolvedInput.startsWith(resolvedOutput + path.sep) || resolvedOutput.startsWith(resolvedInput + path.sep)) {
     fail("DESKTOP_RELEASE_OUTPUT_PATH_UNSAFE");
   }
   await rm(resolvedOutput, { recursive: true, force: true });
