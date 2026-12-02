@@ -5,8 +5,7 @@
   "env": {
     "DASHBOARD_RELEASE_CHANNEL": "preview",
     "DASHBOARD_DATABASE_URL": "postgresql://dashboard_runtime:REPLACE_WITH_STAGING_RUNTIME_PASSWORD@127.0.0.1:5432/averidi_dashboard_staging?schema=public",
-    "DASHBOARD_STORAGE_BACKEND": "local",
-    "DASHBOARD_STORAGE_ROOT": "/var/lib/averidi-dashboard-staging-data",
+    "DASHBOARD_STORAGE_BACKEND": "object",
     "DASHBOARD_PUBLIC_URL": "https://dashboard-staging.example.invalid",
     "DASHBOARD_PUBLIC_ORIGIN": "https://dashboard-staging.example.invalid",
     "DASHBOARD_SESSION_SECRET": "REPLACE_WITH_64_LOWERCASE_HEX_CHARACTERS",
@@ -25,6 +24,11 @@
     "DASHBOARD_RATE_LIMIT_API_PER_MINUTE": "600",
     "DASHBOARD_RATE_LIMIT_AUTH_PER_MINUTE": "30",
     "DASHBOARD_WORKER_POLL_MS": "1000",
-    "DASHBOARD_WORKER_JOB_TIMEOUT_MS": "600000"
+    "DASHBOARD_WORKER_JOB_TIMEOUT_MS": "600000",
+    "DASHBOARD_OBJECT_ENDPOINT": "https://object-storage.example.invalid",
+    "DASHBOARD_OBJECT_BUCKET": "averidi-dashboard-preview-files",
+    "DASHBOARD_OBJECT_REGION": "REPLACE_WITH_PROVIDER_REGION",
+    "DASHBOARD_OBJECT_ACCESS_KEY_ID": "REPLACE_WITH_PREVIEW_ACCESS_KEY_ID",
+    "DASHBOARD_OBJECT_SECRET_ACCESS_KEY": "REPLACE_WITH_PREVIEW_SECRET_ACCESS_KEY"
   }
 }

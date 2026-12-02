@@ -20,17 +20,17 @@ A commit is promoted through the channels only after the relevant verification g
 
 The hosted app and installed PWA are the same hosted application. A PWA installation is not a separately packaged copy of the application: it loads the application from its deployment origin and receives updates when that deployment is updated.
 
-Use three distinct deployment environments and distinct origins. The final hostnames are intentionally not specified until Averidi selects and provisions its hosting provider and DNS:
+Use three distinct deployment environments and distinct origins. The customer-facing production origin is the existing canonical `https://www.averidi.com`, with the Dashboard served under `/dashboard/app/`. Development and preview origins must be separately provisioned with DNS and TLS before use:
 
 - Development origin: reserved for developer builds.
 - Preview origin: reserved for acceptance testing.
-- Production origin: the customer-facing application origin.
+- Production origin: `https://www.averidi.com`.
 
 Separate origins are required, not merely different URL paths. Browser service-worker registrations and Cache Storage are origin-scoped; separate origins prevent a development or preview worker/cache from controlling or replacing the production PWA. Keep the existing Dashboard service-worker scope restricted to `/dashboard/app/`.
 
 Each environment must have independent:
 - Database and migration credentials.
-- Customer file-storage bucket/prefix and backup destination.
+- Customer file-storage bucket and backup destination. The runtime examples use distinct S3-compatible object-storage buckets for development, preview and production; the provider endpoint and access keys remain placeholders until Averidi selects/provisions the storage provider.
 - Session, encryption, email and integration secrets.
 - Billing mode and provider credentials (test/sandbox outside production).
 - Environment-specific public URL/origin and operational monitoring.

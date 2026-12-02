@@ -26,12 +26,12 @@ export async function runtimeSettings(root){
  return {...config,channel,env};
 }
 export function validateProductionRuntimeEnv(env,hostDirectory,channel=env.DASHBOARD_RELEASE_CHANNEL??'production'){
- const required=["DASHBOARD_DATABASE_URL","DASHBOARD_STORAGE_BACKEND","DASHBOARD_STORAGE_ROOT","DASHBOARD_PUBLIC_URL","DASHBOARD_PUBLIC_ORIGIN","DASHBOARD_SESSION_SECRET","DASHBOARD_SESSION_VERSION","DASHBOARD_EMAIL_API_KEY","DASHBOARD_EMAIL_FROM","DASHBOARD_STORAGE_BACKUP_KEY","DASHBOARD_RELEASE_MODE","DASHBOARD_EXTERNAL_INTEGRATIONS_ENABLED","DASHBOARD_ADMIN_BRIDGE_ENABLED","DASHBOARD_BILLING_ENABLED","DASHBOARD_BILLING_SELF_SERVICE_ENABLED","DASHBOARD_DATA_CONNECTORS_ENABLED"];
+ const required=["DASHBOARD_DATABASE_URL","DASHBOARD_STORAGE_BACKEND","DASHBOARD_PUBLIC_URL","DASHBOARD_PUBLIC_ORIGIN","DASHBOARD_SESSION_SECRET","DASHBOARD_SESSION_VERSION","DASHBOARD_EMAIL_API_KEY","DASHBOARD_EMAIL_FROM","DASHBOARD_STORAGE_BACKUP_KEY","DASHBOARD_RELEASE_MODE","DASHBOARD_EXTERNAL_INTEGRATIONS_ENABLED","DASHBOARD_ADMIN_BRIDGE_ENABLED","DASHBOARD_BILLING_ENABLED","DASHBOARD_BILLING_SELF_SERVICE_ENABLED","DASHBOARD_DATA_CONNECTORS_ENABLED"];
  if(required.some(key=>typeof env[key]!=="string"||!env[key].trim()))throw Error("RELEASE_REQUIRED_SETTING_MISSING");
  if(!['development','preview','production'].includes(channel)||(env.DASHBOARD_RELEASE_CHANNEL!==undefined&&env.DASHBOARD_RELEASE_CHANNEL!==channel)||(channel!=='production'&&env.DASHBOARD_RELEASE_CHANNEL!==channel))throw Error('RELEASE_RUNTIME_CHANNEL_MISMATCH');
  const publicUrl=new URL(env.DASHBOARD_PUBLIC_URL),origin=new URL(env.DASHBOARD_PUBLIC_ORIGIN);
  const validOrigin=url=>url.protocol==="https:"&&!!url.hostname&&!url.username&&!url.password&&url.pathname==="/"&&!url.search&&!url.hash;
- if(!validOrigin(publicUrl)||!validOrigin(origin)||publicUrl.origin!==origin.origin)throw Error("RELEASE_PUBLIC_ORIGIN_REJECTED");
+ if(!validOrigin(publicUrl)||!validOrigin(origin)||publicUrl.origin!==origin.origin||(channel==="production"&&(origin.hostname.endsWith(".invalid")||origin.hostname.endsWith(".example"))))throw Error("RELEASE_PUBLIC_ORIGIN_REJECTED");
  if(!/^[a-f0-9]{64}$/.test(env.DASHBOARD_SESSION_SECRET)||!/^[a-f0-9]{64}$/.test(env.DASHBOARD_STORAGE_BACKUP_KEY))throw Error("RELEASE_SECRET_FORMAT_REJECTED");
  if(!/^[1-9][0-9]*$/.test(env.DASHBOARD_SESSION_VERSION))throw Error("RELEASE_SESSION_VERSION_REJECTED");
  if(!/^re_[A-Za-z0-9_]+$/.test(env.DASHBOARD_EMAIL_API_KEY)||env.DASHBOARD_EMAIL_API_KEY.includes("REPLACE"))throw Error("RELEASE_EMAIL_CREDENTIAL_REJECTED");
@@ -62,11 +62,14 @@ export function validateProductionRuntimeEnv(env,hostDirectory,channel=env.DASHB
  }
  if(!["local","object"].includes(env.DASHBOARD_STORAGE_BACKEND))throw Error("RELEASE_STORAGE_BACKEND_REJECTED");
  if(env.DASHBOARD_STORAGE_BACKEND==="local"){
+  if(typeof env.DASHBOARD_STORAGE_ROOT!=="string"||!env.DASHBOARD_STORAGE_ROOT.trim())throw Error("RELEASE_STORAGE_REJECTED");
   const storage=path.resolve(env.DASHBOARD_STORAGE_ROOT);
   if(!path.isAbsolute(env.DASHBOARD_STORAGE_ROOT)||within(storage,hostDirectory)||storage===path.parse(storage).root)throw Error("RELEASE_STORAGE_REJECTED");
  }else{
   const endpoint=new URL(env.DASHBOARD_OBJECT_ENDPOINT??"");
-  if(endpoint.protocol!=="https:"||!env.DASHBOARD_OBJECT_BUCKET||!env.DASHBOARD_OBJECT_REGION||!env.DASHBOARD_OBJECT_ACCESS_KEY_ID||!env.DASHBOARD_OBJECT_SECRET_ACCESS_KEY)throw Error("RELEASE_OBJECT_STORAGE_CONFIG_REJECTED");
+  const objectValues=[env.DASHBOARD_OBJECT_BUCKET,env.DASHBOARD_OBJECT_REGION,env.DASHBOARD_OBJECT_ACCESS_KEY_ID,env.DASHBOARD_OBJECT_SECRET_ACCESS_KEY];
+  if(endpoint.protocol!=="https:"||!endpoint.hostname||endpoint.hostname.endsWith(".invalid")||endpoint.username||endpoint.password||endpoint.search||endpoint.hash||
+      objectValues.some(value=>typeof value!=="string"||!value.trim()||value.includes("REPLACE")))throw Error("RELEASE_OBJECT_STORAGE_CONFIG_REJECTED");
  }
  const database=new URL(env.DASHBOARD_DATABASE_URL);
  if(!["postgres:","postgresql:"].includes(database.protocol)||!database.hostname||!database.username||!database.password||database.password.includes("REPLACE")||database.pathname.length<2||/^(averidi|averidi_dev|sales_solutions|analyst|postgres|template0|template1)$/i.test(decodeURIComponent(database.pathname.slice(1))))throw Error("RELEASE_DATABASE_REJECTED");
