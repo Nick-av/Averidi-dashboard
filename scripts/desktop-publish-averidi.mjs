@@ -22,7 +22,7 @@ if (!bucket || !endpoint || !process.env.AWS_ACCESS_KEY_ID || !process.env.AWS_S
   fail("AVERIDI_DESKTOP_OBJECT_STORAGE_CREDENTIALS_REQUIRED");
 }
 const url = new URL(publicUrl);
-if (url.protocol !== "https:" || url.hostname !== "downloads.averidi.com" || url.pathname.replace(/\\/$/,"") !== "/desktop" || url.search || url.hash) fail("AVERIDI_DESKTOP_PUBLIC_URL_INVALID");
+if (url.protocol !== "https:" || url.hostname !== "downloads.averidi.com" || url.pathname.replace(/\/$/,"") !== "/desktop" || url.search || url.hash) fail("AVERIDI_DESKTOP_PUBLIC_URL_INVALID");
 const endpointUrl = new URL(endpoint);
 if (endpointUrl.protocol !== "https:" || endpointUrl.username || endpointUrl.password) fail("AVERIDI_DESKTOP_STORAGE_ENDPOINT_INVALID");
 if (prefix !== "desktop") fail("AVERIDI_DESKTOP_STORAGE_PREFIX_INVALID");
@@ -57,7 +57,7 @@ for (const name of required) {
 }
 const checksumText = await readFile(path.join(directory,"SHA256SUMS.txt"),"utf8");
 for (const name of fileNames.filter(name => name !== "SHA256SUMS.txt")) {
-  const expected = checksumText.split(/\\r?\\n/).find(line => line.endsWith("  " + name))?.split(/\\s+/)[0];
+  const expected = checksumText.split(/\r?\n/).find(line => line.endsWith("  " + name))?.split(/\s+/)[0];
   if (!expected) fail("AVERIDI_DESKTOP_CHECKSUM_ENTRY_MISSING");
   const actual = createHash("sha256").update(await readFile(path.join(directory,name))).digest("hex");
   if (actual !== expected) fail("AVERIDI_DESKTOP_CHECKSUM_MISMATCH");
@@ -73,7 +73,7 @@ upload("SHA256SUMS.txt");
 upload("latest-mac.yml");
 upload("latest.yml");
 for (const name of fileNames) {
-  const response = await fetch(publicUrl.replace(/\\/$/, "") + "/" + name, { method: "HEAD", redirect: "error" });
+  const response = await fetch(publicUrl.replace(/\/$/, "") + "/" + name, { method: "HEAD", redirect: "error" });
   if (!response.ok) fail("AVERIDI_DESKTOP_PUBLIC_ASSET_NOT_REACHABLE_" + name.replace(/[^A-Za-z0-9]+/g,"_"));
   const lengthHeader = response.headers.get("content-length");
   if (lengthHeader !== null && Number(lengthHeader) !== (await stat(path.join(directory,name))).size) {
