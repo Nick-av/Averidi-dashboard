@@ -72,7 +72,7 @@ test("does not activate a license for another installation or an expired license
       token: issue({ installationId: randomUUID() }), filePath, installationId, publicKey, now
     }), /DESKTOP_LICENSE_LICENSE_FOR_DIFFERENT_INSTALLATION/);
     await assert.rejects(() => activateDesktopLicense({
-      token: issue({ expiresAt: new Date("2026-11-30T00:00:00Z"), offlineUntil: new Date("2026-11-30T00:00:00Z") }),
+      token: issue({ expiresAt: new Date("2026-11-27T00:00:00Z"), offlineUntil: new Date("2026-11-30T00:00:00Z") }),
       filePath, installationId, publicKey, now
     }), /DESKTOP_LICENSE_EXPIRED/);
   } finally { await rm(root, { recursive: true, force: true }); }
