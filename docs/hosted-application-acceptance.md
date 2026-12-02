@@ -84,13 +84,11 @@ Do not start customer acceptance until every prerequisite below is evidenced.
 
 ### 4.4 Billing gate — known blocker
 
-The current release supervisor deliberately rejects `DASHBOARD_BILLING_ENABLED=true` and `DASHBOARD_BILLING_SELF_SERVICE_ENABLED=true` through its release configuration validator. The current hosted production-preparation configuration therefore keeps both disabled.
+The release supervisor supports billing when its provider configuration is complete. Billing remains disabled in development and CI by default. When `DASHBOARD_BILLING_ENABLED=true`, the release validator requires a valid Stripe secret/webhook pair and a complete PayPal client/webhook configuration; it also requires Stripe `test` to pair with PayPal `sandbox`, or Stripe `live` to pair with PayPal `live`. A partial provider setup or mixed test/live configuration is rejected before the hosted services start.
 
-The repository's local customer-billing browser test uses a synthetic local Stripe fixture; it does not bypass or validate the hosted release supervisor. The existing PayPal tests likewise do not establish real hosted PayPal acceptance.
+The repository's local customer-billing browser test uses a synthetic Stripe fixture; it does not establish real hosted Stripe/PayPal acceptance. Hosted staging must use dedicated Stripe test credentials, PayPal sandbox credentials, sandbox plans/products and staging webhook endpoints. Never use live payment credentials for acceptance.
 
-Do not bypass the release validator, alter flags manually, or claim hosted billing acceptance. To test provider checkout/webhooks in hosted staging, a separately reviewed and approved change must first define a safe staging-only activation contract and regression tests while preserving disabled-by-default and production safety. Then configure dedicated Stripe and PayPal sandbox credentials, sandbox plans/products and webhook endpoints in staging. Never use live payment credentials for acceptance.
-
-Until that approved staging activation exists, billing-related hosted checks are limited to verifying that billing remains safely disabled and that the customer UI does not falsely imply purchases are available. The billing part of item 14 remains outstanding.
+Do not bypass the release validator or claim hosted billing acceptance from local fixtures. The hosted billing part of item 14 remains outstanding until real staging provider credentials and endpoints are configured and the customer checkout/webhook journey is exercised there.
 
 ## 5. Hosted customer acceptance scenarios
 

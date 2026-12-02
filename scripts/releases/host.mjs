@@ -45,6 +45,8 @@ export function validateProductionRuntimeEnv(env,hostDirectory){
  const paypalKeys=["DASHBOARD_BILLING_PAYPAL_MODE","DASHBOARD_BILLING_PAYPAL_CLIENT_ID","DASHBOARD_BILLING_PAYPAL_CLIENT_SECRET","DASHBOARD_BILLING_PAYPAL_WEBHOOK_ID"];
  const paypalConfigured=paypalKeys.some(key=>(env[key]??"").trim()!=="");
  if(paypalConfigured&&(!["sandbox","live"].includes(env.DASHBOARD_BILLING_PAYPAL_MODE??"")||(env.DASHBOARD_BILLING_PAYPAL_CLIENT_ID??"").length<10||(env.DASHBOARD_BILLING_PAYPAL_CLIENT_ID??"").length>256||(env.DASHBOARD_BILLING_PAYPAL_CLIENT_SECRET??"").length<16||(env.DASHBOARD_BILLING_PAYPAL_CLIENT_SECRET??"").length>256||!/^([A-Z0-9-]{8,128})$/.test(env.DASHBOARD_BILLING_PAYPAL_WEBHOOK_ID??"")))throw Error("RELEASE_PAYPAL_CONFIGURATION_REJECTED");
+ if(env.DASHBOARD_BILLING_ENABLED==="true"&&!paypalConfigured)throw Error("RELEASE_PAYPAL_CONFIGURATION_REQUIRED");
+ if(env.DASHBOARD_BILLING_ENABLED==="true"&&env.DASHBOARD_BILLING_PAYPAL_MODE!==(env.DASHBOARD_BILLING_STRIPE_MODE==="test"?"sandbox":"live"))throw Error("RELEASE_BILLING_PROVIDER_MODE_MISMATCH");
  if(env.DASHBOARD_DATA_CONNECTORS_ENABLED==="true"&&!/^[a-fA-F0-9]{64}$/.test(env.DASHBOARD_CONNECTOR_ENCRYPTION_KEY??""))throw Error("RELEASE_CONNECTOR_ENCRYPTION_KEY_REJECTED");
  for(const provider of ["GOOGLE_SHEETS","SHOPIFY","STRIPE","QUICKBOOKS","HUBSPOT","SQUARE","XERO"]){
   const client=env["DASHBOARD_CONNECTOR_"+provider+"_CLIENT_ID"]??"",secret=env["DASHBOARD_CONNECTOR_"+provider+"_CLIENT_SECRET"]??"";

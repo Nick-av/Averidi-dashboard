@@ -71,6 +71,8 @@ The following is a **template only**. Replace every placeholder with values prov
 }
 ```
 
+The release validator requires complete Stripe and PayPal configuration whenever `DASHBOARD_BILLING_ENABLED` is `true`. Stripe `test` must be paired with PayPal `sandbox`; Stripe `live` must be paired with PayPal `live`. Partial or mixed-mode configuration is rejected before the web and worker processes start. Keep both billing flags `false` until the corresponding dedicated provider credentials, products/plans and webhook endpoints have been provisioned for the target environment.
+
 The template uses the object-storage option to illustrate the supported remote backend. If the production decision is private local filesystem storage instead, set `DASHBOARD_STORAGE_BACKEND` to `local`, remove the `DASHBOARD_OBJECT_*` entries, and set `DASHBOARD_STORAGE_ROOT` to a durable absolute private directory outside the host/release directory. Do not use an ephemeral release directory. The release validator requires a non-empty `DASHBOARD_STORAGE_ROOT` setting for either backend.
 
 The internal port `3000` is an example operator-selected loopback port, not a public port. The reverse proxy must route to that port on loopback only. Change it only in coordination with the host and reverse-proxy configuration.
