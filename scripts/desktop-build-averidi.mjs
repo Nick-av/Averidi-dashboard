@@ -84,7 +84,7 @@ try {
   run(npm, ["ci","--no-audit","--no-fund"], root, env);
   run(npm, ["run","build"], root, env);
   run(npm, ["ci","--no-audit","--no-fund"], desktop, env);
-  run(npm, ["run","pack"], desktop, env);
+  run(npm, ["run","pack:release"], desktop, env);
   const fs = await import("node:fs/promises");
   const entries = await fs.readdir(path.join(desktop,"artifacts"), { withFileTypes: true });
   if (process.platform === "win32") {
