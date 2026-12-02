@@ -45,6 +45,9 @@ test("Averidi native release builder requires platform signing and verifies sign
   assert.match(builder, /AVERIDI_APPLE_TEAM_ID/);
   assert.match(builder, /Identifier=com\.averidi\.dashboard\.desktop/);
   assert.match(builder, /pack:release/);
+  assert.match(builder, /AVERIDI_APPLE_TEAM_ID/);
+  assert.match(builder, /Identifier=com\.averidi\.dashboard\.desktop/);
+  assert.match(builder, /pack:release/);
   assert.match(builder, /APPLE_API_KEY_ID/);
   assert.match(builder, /APPLE_API_ISSUER/);
   assert.match(builder, /Get-AuthenticodeSignature/);
@@ -78,6 +81,9 @@ test("Averidi release assembly and publishing validate assets before exposing up
   assert.match(publisher, /createHash\("sha256"\)/);
   assert.match(publisher, /method: "HEAD"/);
   assert.match(publisher, /uploaded-and-publicly-verified/);
+  assert.match(publisher, /AVERIDI_DESKTOP_PUBLISH_UNEXPECTED_ASSET/);
+  assert.match(publisher, /no-cache, no-store, must-revalidate/);
+  assert.match(publisher, /PUBLIC_ASSET_SIZE_MISMATCH/);
   assert.match(publisher, /AVERIDI_DESKTOP_PUBLISH_UNEXPECTED_ASSET/);
   assert.match(publisher, /no-cache, no-store, must-revalidate/);
   assert.match(publisher, /PUBLIC_ASSET_SIZE_MISMATCH/);
