@@ -2,7 +2,7 @@ import {PrismaClient} from '@prisma/client';
 import {mkdtemp,cp,readFile,writeFile,readdir,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import path from 'node:path';
-import {randomUUID} from 'node:crypto';
+import {randomBytes,randomUUID} from 'node:crypto';
 import {spawnSync} from 'node:child_process';
 import * as boundaryModule from '../src/server/data-boundary.ts';
 const {requireDashboardDatabaseUrl}=boundaryModule.default??boundaryModule;
@@ -10,10 +10,10 @@ const url=new URL(requireDashboardDatabaseUrl(process.env.DASHBOARD_MIGRATION_DA
 if(!['localhost','127.0.0.1','[::1]'].includes(url.hostname))throw new Error('Upgrade acceptance requires a loopback development database.');
 const schema='dashboard_upgrade_'+randomUUID().replaceAll('-','');
 url.searchParams.set('schema',schema);
-const env={...process.env,CHECKPOINT_DISABLE:'1',DASHBOARD_DATABASE_URL:url.toString(),DASHBOARD_MIGRATION_DATABASE_URL:url.toString()};
+const ownerEnv={...process.env,CHECKPOINT_DISABLE:'1',DASHBOARD_DATABASE_URL:url.toString(),DASHBOARD_MIGRATION_DATABASE_URL:url.toString()};
 const db=new PrismaClient({datasources:{db:{url:url.toString()}}});
 const root=await mkdtemp(path.join(tmpdir(),'dashboard-upgrade-'));
-function run(args){const r=spawnSync(process.execPath,args,{env,stdio:'inherit'});if(r.error)throw r.error;if(r.status!==0)throw Error('Database upgrade acceptance command failed.');}
+function run(args,env=ownerEnv){const r=spawnSync(process.execPath,args,{env,stdio:'inherit'});if(r.error)throw r.error;if(r.status!==0)throw Error('Database upgrade acceptance command failed.');}
 try{
  await db.$executeRawUnsafe(`CREATE SCHEMA "${schema}"`);
  await writeFile(path.join(root,'schema.prisma'),await readFile('prisma/schema.prisma'));
@@ -23,6 +23,19 @@ try{
   await cp(path.join('prisma/migrations',e.name),path.join(legacy,e.name),{recursive:true});
  }
  run(['node_modules/prisma/build/index.js','migrate','deploy','--schema',path.join(root,'schema.prisma')]);
+ const runtimeRole='dashboard_upgrade_runtime_'+randomUUID().replaceAll('-','');
+ const runtimePassword=randomBytes(32).toString('base64url');
+ const quoteIdentifier=value=>'\"'+value.replaceAll('\"','\"\"')+'\"';
+ await db.$executeRawUnsafe(`CREATE ROLE ${quoteIdentifier(runtimeRole)} LOGIN PASSWORD '${runtimePassword}' NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS`);
+ await db.$executeRawUnsafe(`GRANT USAGE ON SCHEMA ${quoteIdentifier(schema)} TO ${quoteIdentifier(runtimeRole)}`);
+ const schemaTables=await db.$queryRaw`SELECT table_name FROM information_schema.tables WHERE table_schema=${schema}`;
+ for(const table of schemaTables){
+  const permissions=table.table_name==='_prisma_migrations'?'SELECT':'SELECT,INSERT,UPDATE,DELETE';
+  await db.$executeRawUnsafe(`GRANT ${permissions} ON TABLE ${quoteIdentifier(schema)}.${quoteIdentifier(table.table_name)} TO ${quoteIdentifier(runtimeRole)}`);
+ }
+ await db.$executeRawUnsafe(`GRANT USAGE,SELECT ON ALL SEQUENCES IN SCHEMA ${quoteIdentifier(schema)} TO ${quoteIdentifier(runtimeRole)}`);
+ const runtimeUrl=new URL(url);runtimeUrl.username=runtimeRole;runtimeUrl.password=runtimePassword;
+ const runtimeEnv={...ownerEnv,DASHBOARD_DATABASE_URL:runtimeUrl.toString(),DASHBOARD_RUNTIME_DATABASE_URL:runtimeUrl.toString()};
  // Use raw inserts because the current generated client deliberately knows the new fields.
  await db.$executeRaw`INSERT INTO "DashboardWorkspace" (id,name) VALUES ('upgrade_workspace','Preserved workspace')`;
  await db.$executeRaw`INSERT INTO "DashboardDataSource" (id,"workspaceId",kind,name,status,"updatedAt") VALUES ('upgrade_source','upgrade_workspace','FILE','Preserved source','CONNECTED',CURRENT_TIMESTAMP)`;
@@ -38,7 +51,8 @@ try{
  await db.dashboardSubscription.create({data:{workspaceId:'upgrade_workspace',billingPlanId:plan.id,planCode:plan.code,status:'ACTIVE',currentPeriodEnd:new Date(Date.now()+86400000)}});
  let quotaRejected=false;try{await db.dashboardDataset.create({data:{workspaceId:'upgrade_workspace',name:'Must be refused'}});}catch(error){quotaRejected=String(error).includes('DASHBOARD_QUOTA_EXCEEDED:datasets');}
  if(!quotaRejected)throw Error('Upgraded quota admission did not enforce the preserved dataset capacity.');
- run(['--import','tsx','scripts/check-database.mjs','--owner']);
+ run(['--import','tsx','scripts/check-database.mjs','--owner'],runtimeEnv);
+ run(['--import','tsx','scripts/check-database.mjs'],runtimeEnv);
  run(['node_modules/prisma/build/index.js','migrate','diff','--from-url',url.toString(),'--to-schema-datamodel','prisma/schema.prisma','--exit-code']);
  console.log('Dashboard prior migration chain upgraded without data loss or schema drift.');
 }finally{
