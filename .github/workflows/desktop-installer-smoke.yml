@@ -100,6 +100,8 @@ jobs:
         run: npm run pack
         env:
           AVERIDI_DESKTOP_RELEASE_BUILD: "false"
+      - name: Verify customer installation and download distribution
+        run: npm run test:desktop-distribution
       - name: Verify shared ingestion, KPI calculations and dashboard editing
         run: |
           npm run test:ingestion
