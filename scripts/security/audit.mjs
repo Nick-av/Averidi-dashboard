@@ -12,11 +12,22 @@ export function summarizeAudit(input){
  return {version:1,product:'averidi-dashboard',checkedAt:new Date().toISOString(),status:findings.some(f=>['high','critical'].includes(f.severity))?'BLOCKED':'PASSED',blockingSeverities:['high','critical'],findings};
 }
 export async function runDependencyAudit(destination='.local/security/dependency-audit.json'){
- const result=spawnSync(process.platform==='win32'?'npm.cmd':'npm',['audit','--json','--ignore-scripts'],{encoding:'utf8',timeout:120000,maxBuffer:16*1024*1024,shell:process.platform==='win32'});
- let report;
- try{if(result.error||result.signal||result.status===null||result.status>1)throw Error('DEPENDENCY_AUDIT_UNAVAILABLE');report=summarizeAudit(JSON.parse(result.stdout));}
- catch{report={version:1,product:'averidi-dashboard',checkedAt:new Date().toISOString(),status:'ERROR',reason:'DEPENDENCY_AUDIT_UNAVAILABLE'};}
- await mkdir(path.dirname(destination),{recursive:true});await writeFile(destination,JSON.stringify(report,null,2)+'\n');
- console.log(JSON.stringify({status:report.status,findings:'findings' in report?report.findings.length:null,report:destination}));return report.status==='PASSED'?0:1;
+ const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'../..');
+ const targets=[{workspace:'application',cwd:root},{workspace:'desktop-app',cwd:path.join(root,'desktop/app')}];
+ const results=[];
+ for(const target of targets){
+  const result=spawnSync(process.platform==='win32'?'npm.cmd':'npm',['audit','--json','--ignore-scripts'],{cwd:target.cwd,encoding:'utf8',timeout:180000,maxBuffer:16*1024*1024,shell:process.platform==='win32'});
+  try{
+   if(result.error||result.signal||result.status===null||result.status>1)throw Error('DEPENDENCY_AUDIT_UNAVAILABLE');
+   results.push({workspace:target.workspace,report:summarizeAudit(JSON.parse(result.stdout))});
+  }catch{
+   results.push({workspace:target.workspace,report:{status:'ERROR',findings:[]}});
+  }
+ }
+ const findings=results.flatMap(x=>x.report.findings.map(f=>({...f,workspace:x.workspace})));
+ const status=results.some(x=>x.report.status==='ERROR')?'ERROR':findings.some(f=>['high','critical'].includes(f.severity))?'BLOCKED':'PASSED';
+ const report={version:2,product:'averidi-dashboard',checkedAt:new Date().toISOString(),status,blockingSeverities:['high','critical'],workspaces:results.map(x=>({workspace:x.workspace,status:x.report.status,findings:x.report.findings.length})),findings};
+ await mkdir(path.dirname(destination),{recursive:true});await writeFile(destination,JSON.stringify(report,null,2)+'\\n');
+ console.log(JSON.stringify({status,workspaces:report.workspaces,findings:findings.length,report:destination}));return status==='PASSED'?0:1;
 }
 if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url))void runDependencyAudit(process.argv[2]).then(code=>{process.exitCode=code;}).catch(()=>{console.error('DEPENDENCY_AUDIT_UNAVAILABLE');process.exitCode=1;});
