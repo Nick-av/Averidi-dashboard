@@ -17,7 +17,7 @@ function issue(overrides = {}) {
     issuedAt: new Date("2026-11-01T00:00:00.000Z"),
     notBefore: new Date("2026-11-01T00:00:00.000Z"),
     expiresAt: new Date("2026-12-31T00:00:00.000Z"),
-    offlineUntil: new Date("2027-01-31T00:00:00.000Z"),
+    offlineUntil: new Date("2027-01-03T00:00:00.000Z"),
     entitlements: { dashboardAccess: true, quotas: {} },
     ...overrides
   });
@@ -29,8 +29,8 @@ test("validates signed installation-bound licenses while offline", () => {
   assert.equal(evaluateDesktopLicense(token, { installationId, publicKey, now }).status, "ACTIVE");
   assert.equal(evaluateDesktopLicense(token, { installationId: randomUUID(), publicKey, now }).status, "LICENSE_FOR_DIFFERENT_INSTALLATION");
   assert.equal(evaluateDesktopLicense(token, { installationId, publicKey, now: new Date("2026-12-31T00:00:00Z") }).status, "OFFLINE_GRACE");
-  assert.equal(evaluateDesktopLicense(token, { installationId, publicKey, now: new Date("2027-01-15T00:00:00Z") }).status, "OFFLINE_GRACE");
-  assert.equal(evaluateDesktopLicense(token, { installationId, publicKey, now: new Date("2027-02-01T00:00:00Z") }).status, "EXPIRED");
+  assert.equal(evaluateDesktopLicense(token, { installationId, publicKey, now: new Date("2027-01-03T00:00:00Z") }).status, "OFFLINE_GRACE");
+  assert.equal(evaluateDesktopLicense(token, { installationId, publicKey, now: new Date("2027-01-03T00:00:00.001Z") }).status, "EXPIRED");
 });
 
 test("rejects altered payloads, bad signatures and unsupported claims", () => {
@@ -77,3 +77,5 @@ test("does not activate a license for another installation or an expired license
     }), /DESKTOP_LICENSE_EXPIRED/);
   } finally { await rm(root, { recursive: true, force: true }); }
 });
+
+test("defaults expiring licences to an exact 72-hour offline grace and rejects longer overrides", () => { const payload = createDesktopLicensePayload({ installationId, planCode: "BASIC", issuedAt: now, notBefore: now, expiresAt: new Date("2026-12-31T00:00:00.000Z"), entitlements: { dashboardAccess: true, quotas: {} } }); assert.equal(payload.offlineUntil, "2027-01-03T00:00:00.000Z"); assert.throws(() => signDesktopLicensePayload({ ...payload, offlineUntil: "2027-01-04T00:00:00.000Z" }, privateKey), /DESKTOP_LICENSE_PAYLOAD_INVALID/); });
