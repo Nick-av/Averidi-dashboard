@@ -10,7 +10,7 @@ const bucket = process.env.AVERIDI_DESKTOP_STORAGE_BUCKET?.trim();
 const endpoint = process.env.AVERIDI_DESKTOP_STORAGE_ENDPOINT?.trim();
 const prefix = (process.env.AVERIDI_DESKTOP_STORAGE_PREFIX || "downloads/desktop").replace(/^\/+|\/+$/g,"");
 const region = process.env.AWS_REGION || "auto";
-const publicUrl = process.env.AVERIDI_DESKTOP_PUBLIC_DOWNLOAD_URL || "https://www.averidi.com/downloads/desktop";
+const publicUrl = process.env.AVERIDI_DESKTOP_PUBLIC_DOWNLOAD_URL || "https://downloads.averidi.com/desktop";
 
 function fail(code) { throw new Error(code); }
 function run(args) {
@@ -22,7 +22,7 @@ if (!bucket || !endpoint || !process.env.AWS_ACCESS_KEY_ID || !process.env.AWS_S
   fail("AVERIDI_DESKTOP_OBJECT_STORAGE_CREDENTIALS_REQUIRED");
 }
 const url = new URL(publicUrl);
-if (url.protocol !== "https:" || url.hostname !== "www.averidi.com" || url.search || url.hash) fail("AVERIDI_DESKTOP_PUBLIC_URL_INVALID");
+if (url.protocol !== "https:" || url.hostname !== "downloads.averidi.com" || url.search || url.hash) fail("AVERIDI_DESKTOP_PUBLIC_URL_INVALID");
 const required = [
   "Averidi-Dashboard-Windows-x64.exe",
   "Averidi-Dashboard-macOS-arm64.dmg",
