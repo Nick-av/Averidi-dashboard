@@ -1,5 +1,4 @@
-const releaseDownload = "https://github.com/Nick-av/Averidi-dashboard/releases/latest/download";
-const latestRelease = "https://github.com/Nick-av/Averidi-dashboard/releases/latest";
+const releaseDownload = "https://www.averidi.com/downloads/desktop";
 const hostedDashboard = "https://www.averidi.com/dashboard/app/";
 
 export const metadata = {
@@ -62,8 +61,8 @@ export default function DownloadPage() {
             </article>
           ))}
         </div>
-        <p className="av-muted" style={{ marginTop: 18 }}>Desktop installers are published after the signed release workflow completes. If a download is not available yet, check the latest release below.</p>
-        <p><a href={`${releaseDownload}/SHA256SUMS.txt`}>Verify installer SHA-256 checksums</a> · <a href={latestRelease} target="_blank" rel="noopener noreferrer">Release notes and all downloads</a></p>
+        <p className="av-muted" style={{ marginTop: 18 }}>Official installers are published by Averidi. Desktop packages are signed before distribution.</p>
+        <p><a href={`${releaseDownload}/SHA256SUMS.txt`}>Verify installer SHA-256 checksums</a></p>
       </section>
     </main>
   );
