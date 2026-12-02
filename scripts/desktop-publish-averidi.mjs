@@ -40,7 +40,7 @@ for (const name of required) {
   if (!info.isFile() || info.size === 0) fail("AVERIDI_DESKTOP_PUBLISH_ASSET_EMPTY");
 }
 const checksumText = await readFile(path.join(directory,"SHA256SUMS.txt"),"utf8");
-for (const name of required.filter(name => name !== "SHA256SUMS.txt" && name !== "latest.yml" && name !== "latest-mac.yml")) {
+for (const name of required.filter(name => name !== "SHA256SUMS.txt")) {
   const expected = checksumText.split(/\r?\n/).find(line => line.endsWith("  " + name))?.split(/\s+/)[0];
   if (!expected) fail("AVERIDI_DESKTOP_CHECKSUM_ENTRY_MISSING");
   const actual = createHash("sha256").update(await readFile(path.join(directory,name))).digest("hex");
