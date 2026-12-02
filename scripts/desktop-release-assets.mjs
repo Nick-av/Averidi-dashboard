@@ -91,9 +91,9 @@ export async function prepareDesktopReleaseAssets({ inputDirectory, outputDirect
   const macMetadata = macMetadataFiles.map(value => metadataParts(value, version, "DESKTOP_RELEASE_MAC_METADATA"));
   const macEntries = macMetadata.flatMap(value => value.entries);
   const uniqueMacUrls = new Set(macEntries.map(entry => entry.find(line => /^\s+-\s+url:/.test(line))));
-  if (uniqueMacUrls.size !== macEntries.length || macEntries.length < 2 ||
-      !macEntries.some(line => line.includes("Averidi-Dashboard-macOS-arm64.zip")) ||
-      !macEntries.some(line => line.includes("Averidi-Dashboard-macOS-x64.zip"))) {
+  if (uniqueMacUrls.size !== macEntries.length || macEntries.length !== 2 ||
+      !macEntries.some(entry => entry.some(line => line.includes("Averidi-Dashboard-macOS-arm64.zip"))) ||
+      !macEntries.some(entry => entry.some(line => line.includes("Averidi-Dashboard-macOS-x64.zip")))) {
     fail("DESKTOP_RELEASE_MAC_METADATA_ARCHITECTURES_INCOMPLETE");
   }
 
