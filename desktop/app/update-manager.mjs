@@ -210,7 +210,7 @@ export function createDesktopUpdateManager({
     autoUpdater.autoInstallOnAppQuit = false;
     autoUpdater.allowDowngrade = false;
     // Prerelease versions are built only for isolated development/preview feeds.
-    autoUpdater.allowPrerelease = /-/.test(app.getVersion?.() || "");
+    autoUpdater.allowPrerelease = /^\d+\.\d+\.\d+-/.test(app.getVersion?.() || "");
     autoUpdater.forceDevUpdateConfig = false;
     autoUpdater.on("checking-for-update", onChecking);
     autoUpdater.on("update-available", onAvailable);
