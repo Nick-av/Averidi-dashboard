@@ -27,7 +27,7 @@ export async function runDependencyAudit(destination='.local/security/dependency
  const findings=results.flatMap(x=>x.report.findings.map(f=>({...f,workspace:x.workspace})));
  const status=results.some(x=>x.report.status==='ERROR')?'ERROR':findings.some(f=>['high','critical'].includes(f.severity))?'BLOCKED':'PASSED';
  const report={version:2,product:'averidi-dashboard',checkedAt:new Date().toISOString(),status,blockingSeverities:['high','critical'],workspaces:results.map(x=>({workspace:x.workspace,status:x.report.status,findings:x.report.findings.length})),findings};
- await mkdir(path.dirname(destination),{recursive:true});await writeFile(destination,JSON.stringify(report,null,2)+'\\n');
+ await mkdir(path.dirname(destination),{recursive:true});await writeFile(destination,JSON.stringify(report,null,2)+'\n');
  console.log(JSON.stringify({status,workspaces:report.workspaces,findings:findings.length,report:destination}));return status==='PASSED'?0:1;
 }
 if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url))void runDependencyAudit(process.argv[2]).then(code=>{process.exitCode=code;}).catch(()=>{console.error('DEPENDENCY_AUDIT_UNAVAILABLE');process.exitCode=1;});
