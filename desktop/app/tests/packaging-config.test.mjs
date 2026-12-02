@@ -49,7 +49,7 @@ test("signed release config refuses missing update, licence and platform signing
 
   const base = {
     AVERIDI_DESKTOP_RELEASE_BUILD: "true",
-    AVERIDI_DESKTOP_UPDATE_URL: "https://updates.example.invalid/desktop",
+    AVERIDI_DESKTOP_UPDATE_URL: "https://downloads.averidi.com/desktop",
     AVERIDI_DESKTOP_LICENSE_PUBLIC_KEY: "-----BEGIN PUBLIC KEY-----\nplaceholder\n-----END PUBLIC KEY-----"
   };
   const missingSigner = runConfig(base);
@@ -61,7 +61,7 @@ test("Windows signed releases require and embed the exact trusted update publish
   if (process.platform !== "win32") return;
   const base = {
     AVERIDI_DESKTOP_RELEASE_BUILD: "true",
-    AVERIDI_DESKTOP_UPDATE_URL: "https://updates.example.invalid/desktop",
+    AVERIDI_DESKTOP_UPDATE_URL: "https://downloads.averidi.com/desktop",
     AVERIDI_DESKTOP_LICENSE_PUBLIC_KEY: "-----BEGIN PUBLIC KEY-----\nplaceholder\n-----END PUBLIC KEY-----",
     WIN_CSC_LINK: "configured-windows-signing-certificate",
     WIN_CSC_KEY_PASSWORD: "configured-signing-password"
