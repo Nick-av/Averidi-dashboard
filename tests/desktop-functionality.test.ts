@@ -35,6 +35,7 @@ function waitFor(description: string, read: () => Promise<unknown>, timeoutMs = 
 }
 
 test("desktop completes the Dashboard workflow and recovers local data with internet disconnected", {
+  skip: process.platform !== "win32" && process.platform !== "darwin",
   timeout: 900_000
 }, async () => {
   const dataRoot = await mkdtemp(path.join(os.tmpdir(), "averidi-desktop-functionality-"));
@@ -145,7 +146,7 @@ test("desktop completes the Dashboard workflow and recovers local data with inte
       where: { id: userId },
       data: { externalSubject: "desktop-functionality|" + userId }
     });
-    const workspace = await db.dashboardWorkspace.create({ data: { name: "Desktop acceptance workflow" } });
+    const workspace = await db.dashboardWorkspace.create({ data: { name: "Desktop acceptance workflow", trialStartedAt: user.createdAt } });
     workspaceId = workspace.id;
     const otherWorkspace = await db.dashboardWorkspace.create({ data: { name: "Isolated other workspace" } });
     const actor = { userId, issuer: "desktop-functionality", subject: userId };
