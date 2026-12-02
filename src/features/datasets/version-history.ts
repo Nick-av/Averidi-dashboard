@@ -40,7 +40,7 @@ export function datasetVersionChangeLabel(mode:string,summary:DatasetVersionSumm
  if(mode==="APPEND"){
   const added=summaryNumber(summary,"addedRows"),skipped=summaryNumber(summary,"duplicateRowsSkipped");
   if(added!==null)parts.push(`${added.toLocaleString()} ${notReady?"to add":"added"}`);
-  if(skipped!==null)parts.push(`${skipped.toLocaleString()} identical duplicates ${notReady?"would be skipped":"skipped"}`);
+  if(skipped!==null)parts.push(`${skipped.toLocaleString()} identical duplicates ${notReady?"will be skipped":"skipped"}`);
   const detail=parts.join(" · ")||"Records appended";
   return failed?`Not applied: ${detail}`:detail;
  }
