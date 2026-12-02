@@ -67,6 +67,8 @@ jobs:
       - name: Fetch checksum-pinned PostgreSQL 18.7 backup utilities
         run: node ../backup/fetch-tools.mjs
       - name: Check desktop shell, database and licence module syntax
-        run: node --check ../backup/fetch-tools.mjs && node --check generate-icons.mjs && node --check prepare-release.mjs && node --check main.cjs && node --check orchestrator.mjs && node --check protocol-proxy.mjs && node --check update-manager.mjs && node --check update-feed.cjs && node --check windows-update-signature.mjs && node --check electron-builder.config.cjs && node --check ../database/local-postgres.mjs && node --check ../backup/recovery.mjs && node --check ../licensing/license.mjs && node --check ../licensing/clock.mjs && node --check ../licensing/issue-license.mjs && node --check ../licensing/prepare-public-key.mjs
+        run: node --check ../backup/fetch-tools.mjs && node --check generate-icons.mjs && node --check prepare-release.mjs && node --check main.cjs && node --check orchestrator.mjs && node --check protocol-proxy.mjs && node --check update-manager.mjs && node --check update-feed.cjs && node --check windows-update-signature.mjs && node --check electron-builder.config.cjs && node --check ../database/local-postgres.mjs && node --check ../backup/recovery.mjs && node --check ../licensing/license.mjs && node --check ../licensing/lifecycle.mjs && node --check ../licensing/clock.mjs && node --check ../licensing/issue-license.mjs && node --check ../licensing/prepare-public-key.mjs
       - name: Test desktop startup, secure protocol, offline licensing, online updates and backup recovery
         run: npm test
+      - name: Test desktop licence expiry boundaries and notification lifecycle
+        run: node --test ../licensing/tests/license.test.mjs ../licensing/tests/clock.test.mjs ../../tests/desktop-license-lifecycle.test.mjs
