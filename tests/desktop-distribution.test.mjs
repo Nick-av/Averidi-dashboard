@@ -39,7 +39,7 @@ test("Averidi native release builder requires platform signing and verifies sign
   assert.match(builder, /CSC_LINK/);
   assert.match(builder, /CSC_KEY_PASSWORD/);
   assert.match(builder, /AVERIDI_APPLE_TEAM_ID/);
-  assert.match(builder, /Identifier=com\\.averidi\\.dashboard\\.desktop/);
+  assert.match(builder, /Identifier=com\.averidi\.dashboard\.desktop/);
   assert.match(builder, /pack:release/);
   assert.match(builder, /APPLE_API_KEY_ID/);
   assert.match(builder, /APPLE_API_ISSUER/);
