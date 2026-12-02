@@ -1,7 +1,7 @@
 import {z} from 'zod';
 // Dashboard-owned wire contracts. Never import another Averidi application's implementation.
 export const DASHBOARD_CONTRACT_VERSION='1.0' as const;
-export const EXTERNAL_AVERIDI_INTEGRATION_ENABLED=false as const;
+export const EXTERNAL_AVERIDI_INTEGRATION_ENABLED=process.env.DASHBOARD_EXTERNAL_INTEGRATIONS_ENABLED==='true';
 export const DASHBOARD_INTEGRATION_BASE_PATH='/dashboard/app/api/integrations/v1' as const;
 export const dashboardResourceId=z.string().regex(/^[A-Za-z0-9_-]{1,128}$/);
 export const httpsIssuer=z.string().max(2048).url().refine(value=>{const u=new URL(value);return u.protocol==='https:'&&!u.username&&!u.password&&!u.hash&&!u.search;},'Expected an HTTPS issuer without credentials/query/fragment');
