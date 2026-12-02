@@ -1,8 +1,8 @@
 name: Refresh dependency lockfile
 
 on:
-  push:
-    branches: [dashboard_apps]
+  pull_request:
+    branches: [dependency-lock-runner]
     paths:
       - "package.json"
 
@@ -21,7 +21,8 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: dashboard_apps
+          repository: ${{ github.event.pull_request.head.repo.full_name }}
+          ref: ${{ github.event.pull_request.head.ref }}
           fetch-depth: 0
       - uses: actions/setup-node@v7
         with:
@@ -43,4 +44,4 @@ jobs:
             exit 0
           fi
           git commit -m "chore(deps): regenerate lockfile for dashboard_apps"
-          git push origin HEAD:dashboard_apps
+          git push origin "HEAD:${GITHUB_HEAD_REF}"
