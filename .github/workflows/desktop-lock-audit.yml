@@ -1,0 +1,55 @@
+name: Desktop dependency lock and audit
+
+on:
+  push:
+    branches: [app-creation]
+    paths:
+      - ".github/workflows/desktop-lock-audit.yml"
+
+permissions:
+  contents: write
+
+jobs:
+  lock-and-audit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+          cache: npm
+      - name: Install root dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Generate deterministic desktop dependency lock
+        working-directory: desktop/app
+        run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+      - name: Install locked desktop dependencies
+        working-directory: desktop/app
+        run: npm ci --no-audit --no-fund
+      - name: Capture root dependency audit
+        run: |
+          mkdir -p .local/dependency-audit
+          npm audit --json --ignore-scripts > .local/dependency-audit/root.json || true
+      - name: Capture desktop dependency audit
+        working-directory: desktop/app
+        run: npm audit --json --ignore-scripts > ../../.local/dependency-audit/desktop.json || true
+      - name: Commit desktop lockfile
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add desktop/app/package-lock.json
+          if git diff --cached --quiet; then
+            echo 'Desktop lockfile is already current.'
+          else
+            git commit -m 'Lock desktop installer dependency tree'
+            git push origin "HEAD:${GITHUB_REF_NAME}"
+          fi
+      - uses: actions/upload-artifact@v7
+        with:
+          name: desktop-dependency-audit
+          path: .local/dependency-audit/*.json
+          if-no-files-found: error
+          retention-days: 1
