@@ -1,0 +1,95 @@
+# Averidi Desktop release operations
+
+## Ownership and boundaries
+
+Averidi owns desktop builds, signing credentials, release approval and customer distribution. GitHub is used for source control only. The desktop customer download page and updater use `https://www.averidi.com/downloads/desktop`; no GitHub Releases URL is used for customers.
+
+The release builder runs on Averidi-controlled native build machines:
+- Windows 11 x64 for the Windows NSIS installer.
+- macOS Apple Silicon for the arm64 installer.
+- macOS Intel for the x64 installer.
+
+Each host must use Node.js 22 and the checked-in lockfiles. Do not cross-build macOS releases from Windows or Linux. Use the same exact semantic version on all three hosts.
+
+## Build and sign
+
+Set the following values in the host's protected secret manager or process environment. Do not commit them, put them in a checked-in .env file, or paste private keys into source control.
+
+All hosts:
+- `AVERIDI_DESKTOP_LICENSE_PUBLIC_KEY`: PEM-encoded Ed25519 public key only.
+- `AVERIDI_DESKTOP_VERSION`: exact release version, e.g. 1.0.0.
+- `AVERIDI_DESKTOP_UPDATE_URL=https://www.averidi.com/downloads/desktop`.
+
+Windows:
+- `WIN_CSC_LINK`: path or supported encoded reference to Averidi's Authenticode signing certificate.
+- `WIN_CSC_KEY_PASSWORD`: certificate password.
+- `AVERIDI_WINDOWS_PUBLISHER_NAME`: exact verified publisher identity.
+
+Each macOS host:
+- `CSC_LINK`: path or supported encoded reference to Averidi's Developer ID Application certificate.
+- `CSC_KEY_PASSWORD`: certificate password.
+- `APPLE_API_KEY_ID`, `APPLE_API_ISSUER`, and either `APPLE_API_KEY` (protected path to the .p8 file) or `APPLE_API_KEY_CONTENT` (secret-manager injected content). The latter is written to a temporary mode-0600 file and removed after the build.
+- Apple Developer ID signing and Apple notarization access must be active for Averidi's developer account.
+
+Run from the repository root on each native machine:
+
+```sh
+npm run desktop:build:release -- 1.0.0
+```
+
+The script installs from lockfiles, builds the existing Dashboard runtime, packages the Electron app, and verifies the platform signature/notarization. Output is in `desktop/app/artifacts`. Copy each host's output into a separate staging subdirectory; do not overwrite the two architecture-specific `latest-mac.yml` inputs.
+
+## Assemble the release
+
+On the Averidi release coordinator, place the three native build outputs under one input directory, for example:
+
+```text
+.averidi-release-input/
+  windows/
+  macos-arm64/
+  macos-x64/
+```
+
+Then run:
+
+```sh
+npm run desktop:assemble-release -- .averidi-release-input 1.0.0
+```
+
+This produces `release-assets/`, validates all required platform artifacts and updater manifests, combines the two macOS update manifests, and generates SHA-256 checksums.
+
+## Publish through Averidi storage
+
+Provision an Averidi-controlled S3-compatible private bucket with a public custom-domain mapping for `www.averidi.com/downloads/desktop`. The bucket must not be anonymously writable. The publishing identity should have write access only to the desktop download prefix. Configure CORS only if the updater/CDN requires it; Electron's generic updater downloads over HTTPS and normally does not require browser CORS.
+
+On the controlled publisher host set:
+- `AVERIDI_DESKTOP_STORAGE_ENDPOINT`: S3-compatible API endpoint (for Cloudflare R2, the account-specific R2 endpoint).
+- `AVERIDI_DESKTOP_STORAGE_BUCKET`: bucket name.
+- `AVERIDI_DESKTOP_STORAGE_PREFIX=downloads/desktop`.
+- `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, and `AWS_REGION` (use the provider-required region, often `auto` for R2).
+- `AVERIDI_DESKTOP_PUBLIC_DOWNLOAD_URL=https://www.averidi.com/downloads/desktop`.
+
+Install and authenticate the AWS CLI in the publisher environment, then run:
+
+```sh
+npm run desktop:publish:averidi
+```
+
+The publisher uploads packages first, then checksums and update manifests last. It does not create GitHub Releases or expose storage credentials to clients. The custom domain/CDN must map the public URL path to the same bucket prefix and serve HTTPS.
+
+## Customer URLs
+
+- Windows: `https://www.averidi.com/downloads/desktop/Averidi-Dashboard-Windows-x64.exe`
+- macOS Apple Silicon: `https://www.averidi.com/downloads/desktop/Averidi-Dashboard-macOS-arm64.dmg`
+- macOS Intel: `https://www.averidi.com/downloads/desktop/Averidi-Dashboard-macOS-x64.dmg`
+- Checksums: `https://www.averidi.com/downloads/desktop/SHA256SUMS.txt`
+
+The download page links to these permanent Averidi URLs. The desktop auto-updater reads the signed build's generic update feed from the same base URL. Keep the file names and metadata format stable; publish the new installer files before publishing `latest.yml` and `latest-mac.yml`.
+
+## Local development and test builds
+
+For an unsigned local development build, use the existing `npm run pack:dir` from `desktop/app` after building the Dashboard and setting `AVERIDI_NODE_EXECUTABLE` to the local Node 22 executable. Do not use unsigned builds for customer distribution. Local builds do not upload anything.
+
+## External provisioning still required
+
+Code cannot create Averidi's legal signing identity or production credentials. Before production release, Averidi must provision and securely store the Windows Authenticode certificate, Apple Developer ID certificate and notarization API key, Ed25519 licence key pair, and narrowly scoped object-storage credentials. Only the public Ed25519 key is embedded in the app. Keep the private licence-signing key separate from desktop code-signing certificates.
