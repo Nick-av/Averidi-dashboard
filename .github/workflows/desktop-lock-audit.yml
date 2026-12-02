@@ -31,6 +31,8 @@ jobs:
       - name: Install locked desktop dependencies
         working-directory: desktop/app
         run: npm ci --no-audit --no-fund
+      - name: Inspect resolved Effect dependency
+        run: npm ls effect --all || true
       - name: Capture root dependency audit
         run: |
           mkdir -p .local/dependency-audit
@@ -41,19 +43,22 @@ jobs:
       - uses: actions/upload-artifact@v7
         with:
           name: desktop-dependency-audit
-          path: .local/dependency-audit/*.json
+          path: |
+            .local/dependency-audit/*.json
+            package-lock.json
+            desktop/app/package-lock.json
           if-no-files-found: error
           retention-days: 1
       - name: Commit desktop lockfile
         run: |
-          git fetch origin "$GITHUB_REF_NAME"
-          git rebase FETCH_HEAD
           git config user.name 'github-actions[bot]'
-          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git config user.email '41898282+users.noreply.github.com'
           git add package-lock.json desktop/app/package-lock.json
           if git diff --cached --quiet; then
-            echo 'Desktop lockfile is already current.'
+            echo 'Root and desktop lockfiles are already current.'
           else
-            git commit -m 'Lock desktop installer dependency tree'
+            git commit -m 'Lock application and desktop dependency trees'
+            git fetch origin "$GITHUB_REF_NAME"
+            git rebase FETCH_HEAD
             git push origin "HEAD:${GITHUB_REF_NAME}"
           fi
