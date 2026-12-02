@@ -15,6 +15,7 @@ test("public installation page distinguishes hosted access, PWA installation and
   assert.match(page, /Averidi-Dashboard-Windows-x64\.exe/);
   assert.match(page, /Averidi-Dashboard-macOS-arm64\.dmg/);
   assert.match(page, /Averidi-Dashboard-macOS-x64\.dmg/);
+  assert.match(page, /downloads\.averidi\.com\/desktop/);
   assert.match(page, /SHA256SUMS\.txt/);
 });
 
@@ -24,30 +25,56 @@ test("official installer asset names are stable and architecture-specific", asyn
   assert.match(config, /artifactName: "Averidi-Dashboard-macOS-\$\{arch\}\.\$\{ext\}"/);
 });
 
-test("Averidi release scripts verify native installers before publishing through Averidi storage", async () => {
-  const workflow = await read(".github/workflows/desktop-release-build.yml");
-  const assetAssembler = await read("scripts/desktop-release-assets.mjs");
-  assert.match(workflow, /AVERIDI_DESKTOP_RELEASE_BUILD: "true"/);
-  assert.match(workflow, /Verify Windows Authenticode signatures/);
-  assert.match(workflow, /Verify macOS signatures and notarization ticket/);
-  assert.match(workflow, /publish-release:/);
-  assert.match(workflow, /needs: signed-installer/);
-  assert.match(workflow, /contents: write/);
-  assert.match(workflow, /actions\/download-artifact@v7/);
-  assert.match(workflow, /desktop-release-assets\.mjs/);
-  assert.match(workflow, /github\.server_url/);
+test("Averidi native release builder requires platform signing and verifies signed outputs", async () => {
+  const builder = await read("scripts/desktop-build-averidi.mjs");
+  const packageJson = JSON.parse(await read("package.json"));
+  assert.equal(packageJson.scripts["desktop:build:release"], "node scripts/desktop-build-averidi.mjs");
+  assert.match(builder, /WIN_CSC_LINK/);
+  assert.match(builder, /WIN_CSC_KEY_PASSWORD/);
+  assert.match(builder, /AVERIDI_WINDOWS_PUBLISHER_NAME/);
+  assert.match(builder, /CSC_LINK/);
+  assert.match(builder, /CSC_KEY_PASSWORD/);
+  assert.match(builder, /APPLE_API_KEY_ID/);
+  assert.match(builder, /APPLE_API_ISSUER/);
+  assert.match(builder, /Get-AuthenticodeSignature/);
+  assert.match(builder, /codesign/);
+  assert.match(builder, /spctl/);
+  assert.match(builder, /stapler/);
+  assert.match(builder, /downloads\.averidi\.com/);
+});
+
+test("Averidi release assembly and publishing validate assets before exposing update manifests", async () => {
+  const assembler = await read("scripts/desktop-release-assets.mjs");
+  const publisher = await read("scripts/desktop-publish-averidi.mjs");
+  const operations = await read("desktop/RELEASE_OPERATIONS.md");
+  const packageJson = JSON.parse(await read("package.json"));
+  assert.equal(packageJson.scripts["desktop:assemble-release"], "node scripts/desktop-release-assets.mjs");
+  assert.equal(packageJson.scripts["desktop:publish:averidi"], "node scripts/desktop-publish-averidi.mjs");
   for (const asset of [
     "Averidi-Dashboard-Windows-x64.exe",
     "Averidi-Dashboard-macOS-arm64.dmg",
     "Averidi-Dashboard-macOS-x64.dmg",
     "Averidi-Dashboard-macOS-arm64.zip",
     "Averidi-Dashboard-macOS-x64.zip"
-  ]) assert.ok(assetAssembler.includes(asset), asset);
-  assert.match(assetAssembler, /SHA256SUMS\.txt/);
-  assert.match(assetAssembler, /latest-mac\.yml/);
-  assert.match(workflow, /gh release create/);
-  assert.match(workflow, /refs\/heads\/main/);
-  assert.doesNotMatch(workflow, /refs\/heads\/app-creation/);
+  ]) {
+    assert.ok(assembler.includes(asset), asset);
+    assert.ok(publisher.includes(asset), asset);
+  }
+  assert.match(assembler, /SHA256SUMS\.txt/);
+  assert.match(assembler, /latest-mac\.yml/);
+  assert.match(publisher, /AVERIDI_DESKTOP_STORAGE_BUCKET/);
+  assert.match(publisher, /AVERIDI_DESKTOP_STORAGE_ENDPOINT/);
+  assert.match(publisher, /createHash\("sha256"\)/);
+  assert.match(publisher, /method: "HEAD"/);
+  assert.match(publisher, /uploaded-and-publicly-verified/);
+  assert.ok(publisher.indexOf('upload("latest-mac.yml")') < publisher.indexOf('upload("latest.yml")'));
+  assert.match(operations, /GitHub is used for source control only/);
+  assert.match(operations, /downloads\.averidi\.com/);
+  assert.doesNotMatch(publisher, /gh release create|github\.com\/.*releases/);
+});
+
+test("GitHub-hosted desktop release publishing is not part of the Averidi release path", async () => {
+  await assert.rejects(read(".github/workflows/desktop-release-build.yml"), { code: "ENOENT" });
 });
 
 test("sign-in and registration pages expose the installation and download page", async () => {
