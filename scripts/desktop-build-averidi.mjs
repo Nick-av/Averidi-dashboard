@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const desktop = path.join(root, "desktop", "app");
 const version = process.argv[2] || process.env.AVERIDI_DESKTOP_VERSION || "";
-const publicUrl = process.env.AVERIDI_DESKTOP_UPDATE_URL || "https://www.averidi.com/downloads/desktop";
+const publicUrl = process.env.AVERIDI_DESKTOP_UPDATE_URL || "https://downloads.averidi.com/desktop";
 
 function fail(code) { throw new Error(code); }
 function run(command, args, cwd, env) {
@@ -32,7 +32,7 @@ function verifyMac(appPath, dmgPath) {
 
 if (!/^\d+\.\d+\.\d+$/.test(version)) fail("DESKTOP_RELEASE_VERSION_INVALID");
 const url = new URL(publicUrl);
-if (url.protocol !== "https:" || url.hostname !== "www.averidi.com" || url.search || url.hash || url.username || url.password) {
+if (url.protocol !== "https:" || url.hostname !== "downloads.averidi.com" || url.search || url.hash || url.username || url.password) {
   fail("DESKTOP_RELEASE_UPDATE_URL_MUST_USE_AVERIDI_HTTPS_DOMAIN");
 }
 if (process.versions.node.split(".")[0] !== "22") fail("DESKTOP_RELEASE_REQUIRES_NODE_22");
