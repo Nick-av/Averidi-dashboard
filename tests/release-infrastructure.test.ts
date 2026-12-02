@@ -62,6 +62,8 @@ test('production configuration enables billing and connectors only with valid pr
   assert.throws(()=>validateProductionRuntimeEnv({...base,...stripe,DASHBOARD_BILLING_STRIPE_WEBHOOK_SECRET:'missing'},f.root),/RELEASE_STRIPE_CONFIGURATION_REJECTED/);
   const paypal={DASHBOARD_BILLING_PAYPAL_MODE:'sandbox',DASHBOARD_BILLING_PAYPAL_CLIENT_ID:'client_identifier_123',DASHBOARD_BILLING_PAYPAL_CLIENT_SECRET:'client_secret_value_123',DASHBOARD_BILLING_PAYPAL_WEBHOOK_ID:'WEBHOOK-12345678'};
   assert.equal(validateProductionRuntimeEnv({...base,...stripe,...paypal},f.root).releaseMode,'OFF');
+  assert.throws(()=>validateProductionRuntimeEnv({...base,...stripe,...paypal,DASHBOARD_BILLING_PAYPAL_CLIENT_ID:'REPLACE_WITH_CLIENT_ID'},f.root),/RELEASE_PAYPAL_CONFIGURATION_REJECTED/);
+  assert.throws(()=>validateProductionRuntimeEnv({...base,...stripe,...paypal,DASHBOARD_BILLING_PAYPAL_CLIENT_SECRET:'REPLACE_WITH_CLIENT_SECRET'},f.root),/RELEASE_PAYPAL_CONFIGURATION_REJECTED/);
   assert.throws(()=>validateProductionRuntimeEnv({...base,...stripe,...paypal,DASHBOARD_BILLING_PAYPAL_MODE:'live'},f.root),/RELEASE_BILLING_PROVIDER_MODE_MISMATCH/);
   const liveStripe={...stripe,DASHBOARD_BILLING_STRIPE_MODE:'live',DASHBOARD_BILLING_STRIPE_SECRET_KEY:'sk_live_12345678'};
   const livePaypal={...paypal,DASHBOARD_BILLING_PAYPAL_MODE:'live'};
