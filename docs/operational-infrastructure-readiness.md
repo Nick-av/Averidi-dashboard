@@ -1,7 +1,7 @@
 # Operational infrastructure readiness — implementation-plan item 13
 
 **Repository:** `Nick-av/Averidi-dashboard`  
-**Branch:** `app-creation`  
+**Branch:** `dashboard_apps`  
 **Scope:** operational logging, error reporting, monitoring, health checks, backups and recovery procedures for the hosted application.
 
 ## 1. Implementation decision
