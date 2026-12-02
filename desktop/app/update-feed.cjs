@@ -12,4 +12,28 @@ function validateUpdateFeedUrl(value) {
   return url.toString().replace(/\/$/, "");
 }
 
-module.exports = { validateUpdateFeedUrl };
+
+const CHANNELS = Object.freeze({
+  development: Object.freeze({ path: "/desktop/development", storagePrefix: "desktop/development", prerelease: true }),
+  preview: Object.freeze({ path: "/desktop/preview", storagePrefix: "desktop/preview", prerelease: true }),
+  // Preserve the existing production feed URL for already-installed customers.
+  production: Object.freeze({ path: "/desktop", storagePrefix: "desktop", prerelease: false })
+});
+function normalizeDesktopChannel(value = "production") {
+  if (!Object.prototype.hasOwnProperty.call(CHANNELS, value)) throw new Error("DESKTOP_UPDATE_CHANNEL_INVALID");
+  return value;
+}
+function desktopChannelConfig(value = "production") {
+  const channel = normalizeDesktopChannel(value);
+  return Object.freeze({ name: channel, ...CHANNELS[channel], updateUrl: "https://downloads.averidi.com" + CHANNELS[channel].path });
+}
+function validateDesktopChannelFeedUrl(value, channel = "production") {
+  const url = new URL(validateUpdateFeedUrl(value));
+  const expected = desktopChannelConfig(channel);
+  if (url.origin !== "https://downloads.averidi.com" || url.pathname.replace(/\/$/, "") !== expected.path) {
+    throw new Error("DESKTOP_UPDATE_FEED_CHANNEL_MISMATCH");
+  }
+  return url.toString().replace(/\/$/, "");
+}
+
+module.exports = { validateUpdateFeedUrl, normalizeDesktopChannel, desktopChannelConfig, validateDesktopChannelFeedUrl };
