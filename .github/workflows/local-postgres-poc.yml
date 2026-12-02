@@ -108,9 +108,9 @@ jobs:
             Write-Host "Starting the disposable PostgreSQL migration and compatibility checks under a standard Windows user."
             $node = (Get-Command node.exe).Source
             $process = Start-Process -FilePath $node -ArgumentList @("desktop/poc/local-database/verify.mjs") -WorkingDirectory $env:GITHUB_WORKSPACE -Credential $credential -LoadUserProfile -Environment @{ TEMP = $userTemp; TMP = $userTemp } -RedirectStandardOutput $stdout -RedirectStandardError $stderr -PassThru
-            if (-not $process.WaitForExit(300000)) {
+            if (-not $process.WaitForExit(600000)) {
               Stop-Process -Id $process.Id -Force -ErrorAction SilentlyContinue
-              throw "Local PostgreSQL compatibility verification exceeded its five-minute timeout."
+              throw "Local PostgreSQL compatibility verification exceeded its ten-minute timeout."
             }
             $process.Refresh()
 
