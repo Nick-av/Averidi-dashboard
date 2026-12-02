@@ -79,10 +79,10 @@ The repository deliberately contains no production signing key. Until the releas
 
 The installed desktop application uses the pinned `electron-updater` runtime and electron-builder's generic HTTPS update provider.
 
-- Packaged Windows NSIS and macOS DMG/ZIP builds read their update feed from the generated `resources/app-update.yml`. The feed is configured at build time; no update host is hard-coded in the application.
-- Set `AVERIDI_DESKTOP_UPDATE_URL` to the HTTPS base URL for the official update feed. The configuration rejects plain HTTP, loopback hosts, embedded credentials, query strings and fragments.
+- Packaged Windows NSIS and macOS DMG/ZIP builds read their update feed from the generated `resources/app-update.yml`. The signed production workflow configures this URL to the public GitHub Releases latest-download endpoint for this repository.
+- `AVERIDI_DESKTOP_UPDATE_URL` remains a build-time setting validated as public HTTPS; the production release workflow derives it from `github.server_url` and `github.repository`, so no separate update-host secret or manual feed setup is required.
 - Windows signed releases must set `AVERIDI_WINDOWS_PUBLISHER_NAME` to the exact publisher name reported by the release certificate (the certificate subject or its simple common name). This value is embedded in the Windows updater configuration and is required so downloaded updates are checked against the same publisher that signed the installed application.
-- A packaged release build must set `AVERIDI_DESKTOP_RELEASE_BUILD=true`. The builder then requires the update feed and `forceCodeSigning`; Windows update signature verification is explicitly enabled. macOS automatic updates require a signed application.
+- A packaged release build must set `AVERIDI_DESKTOP_RELEASE_BUILD=true`. The builder then requires the derived update-feed URL and `forceCodeSigning`; Windows update signature verification is explicitly enabled. macOS automatic updates require a signed application.
 - The updater checks 30 seconds after startup and every six hours while the application is running. Users can also select **Check for Updates** from the native application menu.
 - Updates are not downloaded without user approval. Download progress is reflected in the application menu. Once the updater has verified the downloaded package, the user can restart immediately or install later.
 - Updates are never installed silently while the customer is working. The updater installs only after an explicit restart; the desktop runtime then starts the new application version and applies its normal guarded database migrations. The updater does not delete or reset the customer's database or local storage.
