@@ -52,3 +52,10 @@ test("sign-in and registration pages expose the installation and download page",
   assert.match(login, /href="\/download">Install or download Averidi Dashboard/);
   assert.match(signup, /href="\/download">Install or download Averidi Dashboard/);
 });
+
+test("development startup prints the existing signup link plus sign-in and install/download links", async () => {
+  const startup = await read("scripts/averidi-start.mjs");
+  assert.match(startup, /Averidi Dashboard: \$\{origin\}\/dashboard\/app\/signup/);
+  assert.match(startup, /Dashboard sign-in: \$\{origin\}\/dashboard\/app\/login/);
+  assert.match(startup, /Install \/ download: \$\{origin\}\/dashboard\/app\/download/);
+});
