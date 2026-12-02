@@ -46,13 +46,33 @@ test('runtime credentials remain outside builds; unsafe environment keys, other-
  const f=await fixture();try{
   const host=path.join(f.root,'host');await initializeHost(host);const file=path.join(host,'runtime.json'),settings={port:39001,env:validEnv(path.join(f.root,'storage'))};
   await writeFile(file,JSON.stringify(settings),{mode:0o600});const config=await runtimeSettings(host);assert.equal(config.env.DASHBOARD_RELEASE_MODE,'OFF');assert.equal(config.env.DASHBOARD_MIGRATION_DATABASE_URL,'');assert.equal(config.env.DASHBOARD_WORKER_ENABLED,'true');assert.equal(Reflect.get(config.env,'DATABASE_URL'),undefined);assert.equal(Reflect.get(config.env,'NODE_OPTIONS'),undefined);
-  for(const extra of [{NODE_OPTIONS:'--require evil'},{DASHBOARD_MIGRATION_DATABASE_URL:'postgresql://owner:secret@db/dashboard'},{DASHBOARD_EXTERNAL_INTEGRATIONS_ENABLED:'true'},{DASHBOARD_DATABASE_URL:'postgresql://website:secret@db/sales_solutions'},{DASHBOARD_STORAGE_ROOT:path.join(host,'releases','uploads')},{DASHBOARD_SESSION_SECRET:'short'},{DASHBOARD_PUBLIC_ORIGIN:'http://dashboard.example.test'},{DASHBOARD_BILLING_ENABLED:'true'},{DASHBOARD_EMAIL_API_KEY:'missing'}]){await writeFile(file,JSON.stringify({...settings,env:{...settings.env,...extra}}));await assert.rejects(runtimeSettings(host),/RELEASE_/);}
+  for(const extra of [{NODE_OPTIONS:'--require evil'},{DASHBOARD_MIGRATION_DATABASE_URL:'postgresql://owner:secret@db/dashboard'},{DASHBOARD_EXTERNAL_INTEGRATIONS_ENABLED:'true'},{DASHBOARD_DATABASE_URL:'postgresql://website:secret@db/sales_solutions'},{DASHBOARD_STORAGE_ROOT:path.join(host,'releases','uploads')},{DASHBOARD_SESSION_SECRET:'short'},{DASHBOARD_PUBLIC_ORIGIN:'http://dashboard.example.test'},{DASHBOARD_BILLING_ENABLED:'true'},{DASHBOARD_DATA_CONNECTORS_ENABLED:'true'},{DASHBOARD_EMAIL_API_KEY:'missing'}]){await writeFile(file,JSON.stringify({...settings,env:{...settings.env,...extra}}));await assert.rejects(runtimeSettings(host),/RELEASE_/);}
   await writeFile(file,JSON.stringify(settings));await chmod(file,0o644);await assert.rejects(runtimeSettings(host),/PRIVATE_CONFIG/);
   await assert.rejects(releaseHost(host,new AbortController().signal),/HOST_LOCK_REQUIRED/);
  }finally{await f.cleanup();}
 });
 
-test('production configuration requires HTTPS origin, independent strong keys, sender, dedicated database roles and disabled integrations',async()=>{
+test('production configuration enables billing and connectors only with valid provider credentials and independent secrets',async()=>{
+ const f=await fixture();try{
+  const base=validEnv(path.join(f.root,'storage'));
+  const stripe={DASHBOARD_BILLING_ENABLED:'true',DASHBOARD_BILLING_SELF_SERVICE_ENABLED:'true',DASHBOARD_BILLING_STRIPE_MODE:'test',DASHBOARD_BILLING_STRIPE_SECRET_KEY:'sk_test_12345678',DASHBOARD_BILLING_STRIPE_WEBHOOK_SECRET:'whsec_1234567890123456'};
+  assert.equal(validateProductionRuntimeEnv({...base,...stripe},f.root).releaseMode,'OFF');
+  assert.throws(()=>validateProductionRuntimeEnv({...base,DASHBOARD_BILLING_SELF_SERVICE_ENABLED:'true'},f.root),/RELEASE_BILLING_DEPENDENCY_REQUIRED/);
+  assert.throws(()=>validateProductionRuntimeEnv({...base,...stripe,DASHBOARD_BILLING_STRIPE_SECRET_KEY:'sk_live_12345678'},f.root),/RELEASE_STRIPE_CONFIGURATION_REJECTED/);
+  assert.throws(()=>validateProductionRuntimeEnv({...base,...stripe,DASHBOARD_BILLING_STRIPE_WEBHOOK_SECRET:'missing'},f.root),/RELEASE_STRIPE_CONFIGURATION_REJECTED/);
+  const paypal={DASHBOARD_BILLING_PAYPAL_MODE:'sandbox',DASHBOARD_BILLING_PAYPAL_CLIENT_ID:'client_identifier_123',DASHBOARD_BILLING_PAYPAL_CLIENT_SECRET:'client_secret_value_123',DASHBOARD_BILLING_PAYPAL_WEBHOOK_ID:'WEBHOOK-12345678'};
+  assert.equal(validateProductionRuntimeEnv({...base,...stripe,...paypal},f.root).releaseMode,'OFF');
+  assert.throws(()=>validateProductionRuntimeEnv({...base,...stripe,...paypal,DASHBOARD_BILLING_PAYPAL_WEBHOOK_ID:''},f.root),/RELEASE_PAYPAL_CONFIGURATION_REJECTED/);
+  const connectors={DASHBOARD_DATA_CONNECTORS_ENABLED:'true',DASHBOARD_CONNECTOR_ENCRYPTION_KEY:'c'.repeat(64)};
+  assert.equal(validateProductionRuntimeEnv({...base,...connectors},f.root).releaseMode,'OFF');
+  assert.throws(()=>validateProductionRuntimeEnv({...base,DASHBOARD_DATA_CONNECTORS_ENABLED:'true'},f.root),/RELEASE_CONNECTOR_ENCRYPTION_KEY_REJECTED/);
+  assert.throws(()=>validateProductionRuntimeEnv({...base,...connectors,DASHBOARD_CONNECTOR_SHOPIFY_CLIENT_ID:'client-only'},f.root),/RELEASE_CONNECTOR_CREDENTIAL_PAIR_REJECTED/);
+  assert.throws(()=>validateProductionRuntimeEnv({...base,...connectors,DASHBOARD_CONNECTOR_WOOCOMMERCE_ORIGINS:'http://insecure.example'},f.root),/RELEASE_WOOCOMMERCE_ORIGINS_REJECTED/);
+  assert.throws(()=>validateProductionRuntimeEnv({...base,DASHBOARD_EXTERNAL_INTEGRATIONS_ENABLED:'true'},f.root),/RELEASE_CROSS_PRODUCT_INTEGRATION_DISABLED/);
+ }finally{await f.cleanup();}
+});
+
+test('production configuration requires HTTPS origin, independent strong keys, sender, dedicated database roles and isolated integration settings',async()=>{
  const f=await fixture();try{
   const env=validEnv(path.join(f.root,'storage'));
   assert.equal(validateProductionRuntimeEnv(env,f.root).releaseMode,'OFF');
