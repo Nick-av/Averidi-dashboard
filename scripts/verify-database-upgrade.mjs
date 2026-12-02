@@ -58,3 +58,4 @@ try{
  console.log('Dashboard prior migration chain upgraded without data loss or schema drift.');
 }finally{
  try{await db.$executeRawUnsafe(`DROP SCHEMA IF EXISTS "${schema}" CASCADE`);await db.$executeRawUnsafe(`DROP ROLE IF EXISTS ${quoteIdentifier(runtimeRole)}`);}finally{await db.$disconnect();await rm(root,{recursive:true,force:true});}
+}
