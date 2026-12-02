@@ -39,10 +39,10 @@ test('standalone signup, verification, session, trial workspace, isolation and r
   const user=await db.dashboardUser.findUniqueOrThrow({where:{email}});ids.push(user.id);
   assert.equal(user.emailVerifiedAt,null);
   assert.equal((await call('/api/auth/password-login',login,{email,password})).status,403);
-  const firstToken=new URL(emails[0].text.split('\\n').at(-1)!).searchParams.get('token');
+  const firstToken=new URL(emails[0].text.split('\n').at(-1)!).searchParams.get('token');
   assert.ok(firstToken);assert.ok(emails[0].text.includes(origin+'/dashboard/app/verify?'));
   assert.equal((await call('/api/auth/resend-verification',resendVerification,{email})).status,200);
-  const token=new URL(emails.at(-1)!.text.split('\\n').at(-1)!).searchParams.get('token');
+  const token=new URL(emails.at(-1)!.text.split('\n').at(-1)!).searchParams.get('token');
   assert.ok(token);assert.notEqual(token,firstToken);
   assert.equal((await call('/api/auth/verify',verify,{token:firstToken})).status,400,'Resending invalidates the previous verification link');
   assert.equal((await call('/api/auth/verify',verify,{token})).status,200);
