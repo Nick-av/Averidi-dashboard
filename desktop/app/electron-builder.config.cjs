@@ -2,20 +2,18 @@
 
 const path = require("node:path");
 const packageJson = require("./package.json");
-const { validateDesktopChannelFeedUrl } = require("./update-feed.cjs");
+const { validateDesktopChannelFeedUrl, validateDesktopReleaseVersion } = require("./update-feed.cjs");
 
 const releaseBuild = process.env.AVERIDI_DESKTOP_RELEASE_BUILD === "true";
 const configuredUrl = process.env.AVERIDI_DESKTOP_UPDATE_URL;
 const channel = process.env.AVERIDI_DESKTOP_CHANNEL || "production";
 const version = process.env.AVERIDI_DESKTOP_VERSION || packageJson.version;
-const validVersion = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/;
 const windowsPublisherName = process.env.AVERIDI_WINDOWS_PUBLISHER_NAME?.trim();
 const build = structuredClone(packageJson.build);
 const iconDirectory = path.join(__dirname, "build", "icons");
 
-if (!validVersion.test(version)) throw new Error("AVERIDI_DESKTOP_VERSION must be a valid semantic version.");
 if (!["development", "preview", "production"].includes(channel)) throw new Error("AVERIDI_DESKTOP_CHANNEL_INVALID");
-if ((channel === "production") !== !version.includes("-")) throw new Error("DESKTOP_RELEASE_VERSION_CHANNEL_MISMATCH");
+validateDesktopReleaseVersion(version, channel);
 if (releaseBuild && !process.env.AVERIDI_DESKTOP_VERSION) {
   throw new Error("AVERIDI_DESKTOP_VERSION is required for a signed desktop release.");
 }
