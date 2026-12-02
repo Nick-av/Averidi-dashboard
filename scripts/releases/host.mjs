@@ -71,6 +71,10 @@ export function validateProductionRuntimeEnv(env,hostDirectory,channel=env.DASHB
  const database=new URL(env.DASHBOARD_DATABASE_URL);
  if(!["postgres:","postgresql:"].includes(database.protocol)||!database.hostname||!database.username||!database.password||database.password.includes("REPLACE")||database.pathname.length<2||/^(averidi|averidi_dev|sales_solutions|analyst|postgres|template0|template1)$/i.test(decodeURIComponent(database.pathname.slice(1))))throw Error("RELEASE_DATABASE_REJECTED");
  const databaseName=decodeURIComponent(database.pathname.slice(1));
+ const hostName=origin.hostname.toLowerCase();
+ const originPattern=channel==='development'?/(?:^|[.-])(?:dev|development)(?:[.-]|$)/:/(?:^|[.-])(?:preview|staging)(?:[.-]|$)/;
+ if(channel!=='production'&&!originPattern.test(hostName))throw Error('RELEASE_CHANNEL_ORIGIN_ISOLATION_REJECTED');
+ if(channel==='production'&&env.DASHBOARD_RELEASE_CHANNEL==='production'&&/(?:^|[.-])(?:dev|development|preview|staging)(?:[.-]|$)/i.test(hostName))throw Error('RELEASE_CHANNEL_ORIGIN_ISOLATION_REJECTED');
  const storageIdentity=env.DASHBOARD_STORAGE_BACKEND==='local'?path.resolve(env.DASHBOARD_STORAGE_ROOT):env.DASHBOARD_OBJECT_BUCKET;
  const channelPattern=channel==='development'?/(?:^|[-_])(?:dev|development)(?:[-_]|$)/:/(?:^|[-_])(?:preview|staging)(?:[-_]|$)/;
  if(channel!=='production'&&(!channelPattern.test(databaseName.toLowerCase())||!channelPattern.test(storageIdentity.toLowerCase())))throw Error('RELEASE_CHANNEL_DATA_ISOLATION_REJECTED');

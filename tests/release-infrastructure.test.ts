@@ -127,9 +127,10 @@ test('hosted release artifacts and host roots are isolated by release channel',a
  }finally{await f.cleanup();}
 });
 test('non-production hosted runtime requires channel-matched database and storage',()=>{
- const development={...validEnv('/var/lib/averidi-dashboard-development-data'),DASHBOARD_DATABASE_URL:'postgresql://dashboard_runtime:test@127.0.0.1:5432/averidi_dashboard_development',DASHBOARD_RELEASE_CHANNEL:'development'};
+ const development={...validEnv('/var/lib/averidi-dashboard-development-data'),DASHBOARD_DATABASE_URL:'postgresql://dashboard_runtime:test@127.0.0.1:5432/averidi_dashboard_development',DASHBOARD_PUBLIC_URL:'https://dashboard-development.example.invalid',DASHBOARD_PUBLIC_ORIGIN:'https://dashboard-development.example.invalid',DASHBOARD_RELEASE_CHANNEL:'development'};
  assert.equal(validateProductionRuntimeEnv(development,'/var/lib/averidi-host','development').channel,'development');
  assert.throws(()=>validateProductionRuntimeEnv({...development,DASHBOARD_DATABASE_URL:'postgresql://dashboard_runtime:test@127.0.0.1:5432/averidi_dashboard_prod'},'/var/lib/averidi-host','development'),/RELEASE_CHANNEL_DATA_ISOLATION_REJECTED/);
  assert.throws(()=>validateProductionRuntimeEnv({...development,DASHBOARD_STORAGE_ROOT:'/var/lib/averidi-dashboard-data'},'/var/lib/averidi-host','development'),/RELEASE_CHANNEL_DATA_ISOLATION_REJECTED/);
+ assert.throws(()=>validateProductionRuntimeEnv({...development,DASHBOARD_PUBLIC_URL:'https://dashboard.example.invalid',DASHBOARD_PUBLIC_ORIGIN:'https://dashboard.example.invalid'},'/var/lib/averidi-host','development'),/RELEASE_CHANNEL_ORIGIN_ISOLATION_REJECTED/);
  assert.throws(()=>validateProductionRuntimeEnv(development,'/var/lib/averidi-host','preview'),/RELEASE_RUNTIME_CHANNEL_MISMATCH/);
 });
