@@ -1,0 +1,137 @@
+import { copyFile, mkdir, readFile, readdir, stat, writeFile } from "node:fs/promises";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+function fail(code) {
+  throw new Error(code);
+}
+
+async function walk(directory) {
+  const files = [];
+  async function visit(current) {
+    for (const entry of await readdir(current, { withFileTypes: true })) {
+      const absolute = path.join(current, entry.name);
+      if (entry.isDirectory()) await visit(absolute);
+      else if (entry.isFile()) files.push(absolute);
+      else fail("DESKTOP_RELEASE_UNEXPECTED_ARTIFACT_ENTRY");
+    }
+  }
+  await visit(directory);
+  return files;
+}
+
+function metadataParts(content, expectedVersion, code) {
+  const lines = content.replace(/\r\n/g, "\n").split("\n");
+  const version = lines.find(line => /^version:\s*/.test(line));
+  if (!version || version.slice("version:".length).trim().replace(/^['"]|['"]$/g, "") !== expectedVersion) {
+    fail(code + "_VERSION_MISMATCH");
+  }
+  const filesIndex = lines.findIndex(line => line === "files:");
+  if (filesIndex < 0) fail(code + "_FILES_MISSING");
+  let end = filesIndex + 1;
+  while (end < lines.length && (lines[end] === "" || /^\s/.test(lines[end]))) end++;
+  const fileLines = lines.slice(filesIndex + 1, end);
+  if (!fileLines.some(line => /^\s+-\s+url:\s*\S/.test(line))) fail(code + "_FILE_ENTRIES_MISSING");
+  const entries = [];
+  let current = [];
+  for (const line of fileLines) {
+    if (/^\s+-\s+/.test(line)) {
+      if (current.length) entries.push(current);
+      current = [line.replace(/^\s+-\s+/, "  - ")];
+    } else if (current.length && line.trim()) {
+      current.push(line.startsWith("    ") ? line : "    " + line.trimStart());
+    }
+  }
+  if (current.length) entries.push(current);
+  for (const entry of entries) {
+    if (!entry.some(line => /^\s+-\s+url:\s*\S/.test(line)) ||
+        !entry.some(line => /^\s+sha512:\s*\S/.test(line))) fail(code + "_ENTRY_INCOMPLETE");
+  }
+  const firstUrl = entries[0].find(line => /^\s+-\s+url:/.test(line)).replace(/^\s+-\s+url:\s*/, "");
+  const firstSha512 = entries[0].find(line => /^\s+sha512:/.test(line)).trim().replace(/^sha512:\s*/, "");
+  const releaseDate = lines.find(line => /^releaseDate:\s*/.test(line));
+  return { version, entries: entries.flat(), firstUrl, firstSha512, releaseDate };
+}
+
+export async function prepareDesktopReleaseAssets({ inputDirectory, outputDirectory, version }) {
+  if (!inputDirectory || !outputDirectory || !/^\d+\.\d+\.\d+$/.test(version || "")) {
+    fail("DESKTOP_RELEASE_ASSET_ARGUMENTS_INVALID");
+  }
+  const sourceFiles = await walk(path.resolve(inputDirectory));
+  const byName = new Map();
+  for (const file of sourceFiles) {
+    const name = path.basename(file);
+    if (!byName.has(name)) byName.set(name, []);
+    byName.get(name).push(file);
+  }
+
+  const required = [
+    "Averidi-Dashboard-Windows-x64.exe",
+    "Averidi-Dashboard-macOS-arm64.dmg",
+    "Averidi-Dashboard-macOS-x64.dmg",
+    "Averidi-Dashboard-macOS-arm64.zip",
+    "Averidi-Dashboard-macOS-x64.zip",
+    "latest.yml"
+  ];
+  for (const name of required) {
+    if (byName.get(name)?.length !== 1) fail("DESKTOP_RELEASE_ASSET_REQUIRED_" + name.replace(/[^A-Za-z0-9]+/g, "_"));
+  }
+  if (byName.get("latest-mac.yml")?.length !== 2) fail("DESKTOP_RELEASE_MAC_UPDATE_METADATA_COUNT_INVALID");
+
+  const windowsMetadata = metadataParts(await readFile(byName.get("latest.yml")[0], "utf8"), version, "DESKTOP_RELEASE_WINDOWS_METADATA");
+  const macMetadataFiles = await Promise.all(byName.get("latest-mac.yml").map(file => readFile(file, "utf8")));
+  const macMetadata = macMetadataFiles.map(value => metadataParts(value, version, "DESKTOP_RELEASE_MAC_METADATA"));
+  const macEntries = macMetadata.flatMap(value => value.entries);
+  const uniqueMacUrls = new Set(macEntries.map(entry => entry.find(line => /^\s+-\s+url:/.test(line))));
+  if (uniqueMacUrls.size !== macEntries.length || macEntries.length < 2) fail("DESKTOP_RELEASE_MAC_METADATA_ARCHITECTURES_INCOMPLETE");
+
+  await mkdir(outputDirectory, { recursive: true });
+  const selected = new Set(required.filter(name => name !== "latest.yml"));
+  selected.add("latest.yml");
+  selected.add("latest-mac.yml");
+  for (const file of sourceFiles) {
+    const name = path.basename(file);
+    if (name.endsWith(".blockmap")) selected.add(name);
+  }
+  for (const name of selected) {
+    if (name === "latest-mac.yml") continue;
+    const candidates = byName.get(name) || [];
+    if (candidates.length !== 1) fail("DESKTOP_RELEASE_ASSET_DUPLICATE_OR_MISSING_" + name.replace(/[^A-Za-z0-9]+/g, "_"));
+    await copyFile(candidates[0], path.join(outputDirectory, name));
+  }
+
+  const mergedMac = [
+    macMetadata[0].version,
+    "files:",
+    ...macEntries,
+    "path: " + macMetadata[0].firstUrl,
+    "sha512: " + macMetadata[0].firstSha512,
+    macMetadata.find(value => value.releaseDate)?.releaseDate || ""
+  ].filter(Boolean).join("\n") + "\n";
+  await writeFile(path.join(outputDirectory, "latest-mac.yml"), mergedMac, { mode: 0o644 });
+
+  const outputFiles = await readdir(outputDirectory);
+  for (const name of outputFiles) {
+    const info = await stat(path.join(outputDirectory, name));
+    if (!info.isFile() || info.size === 0) fail("DESKTOP_RELEASE_EMPTY_ASSET_" + name);
+  }
+  const checksumNames = outputFiles.filter(name => name !== "SHA256SUMS.txt").sort();
+  const { createHash } = await import("node:crypto");
+  const checksums = [];
+  for (const name of checksumNames) {
+    const bytes = await readFile(path.join(outputDirectory, name));
+    checksums.push(createHash("sha256").update(bytes).digest("hex") + "  " + name);
+  }
+  await writeFile(path.join(outputDirectory, "SHA256SUMS.txt"), checksums.join("\n") + "\n", { mode: 0o644 });
+  return { version, assetCount: checksumNames.length + 1, outputDirectory };
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const [, , inputDirectory, outputDirectory, version] = process.argv;
+  prepareDesktopReleaseAssets({ inputDirectory, outputDirectory, version })
+    .then(result => process.stdout.write(JSON.stringify(result) + "\n"))
+    .catch(error => {
+      process.stderr.write((error?.message || "DESKTOP_RELEASE_ASSET_PREPARATION_FAILED") + "\n");
+      process.exitCode = 1;
+    });
+}
