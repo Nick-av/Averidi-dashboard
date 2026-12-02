@@ -14,6 +14,8 @@ const ownerEnv={...process.env,CHECKPOINT_DISABLE:'1',DASHBOARD_DATABASE_URL:url
 const db=new PrismaClient({datasources:{db:{url:url.toString()}}});
 const root=await mkdtemp(path.join(tmpdir(),'dashboard-upgrade-'));
 function run(args,env=ownerEnv){const r=spawnSync(process.execPath,args,{env,stdio:'inherit'});if(r.error)throw r.error;if(r.status!==0)throw Error('Database upgrade acceptance command failed.');}
+ const runtimeRole='dashboard_upgrade_runtime_'+randomUUID().replaceAll('-','');
+ const quoteIdentifier=value=>'\"'+value.replaceAll('\"','\"\"')+'\"';
 try{
  await db.$executeRawUnsafe(`CREATE SCHEMA "${schema}"`);
  await writeFile(path.join(root,'schema.prisma'),await readFile('prisma/schema.prisma'));
@@ -23,9 +25,7 @@ try{
   await cp(path.join('prisma/migrations',e.name),path.join(legacy,e.name),{recursive:true});
  }
  run(['node_modules/prisma/build/index.js','migrate','deploy','--schema',path.join(root,'schema.prisma')]);
- const runtimeRole='dashboard_upgrade_runtime_'+randomUUID().replaceAll('-','');
  const runtimePassword=randomBytes(32).toString('base64url');
- const quoteIdentifier=value=>'\"'+value.replaceAll('\"','\"\"')+'\"';
  await db.$executeRawUnsafe(`CREATE ROLE ${quoteIdentifier(runtimeRole)} LOGIN PASSWORD '${runtimePassword}' NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS`);
  await db.$executeRawUnsafe(`GRANT USAGE ON SCHEMA ${quoteIdentifier(schema)} TO ${quoteIdentifier(runtimeRole)}`);
  const schemaTables=await db.$queryRaw`SELECT table_name FROM information_schema.tables WHERE table_schema=${schema}`;
@@ -56,5 +56,4 @@ try{
  run(['node_modules/prisma/build/index.js','migrate','diff','--from-url',url.toString(),'--to-schema-datamodel','prisma/schema.prisma','--exit-code']);
  console.log('Dashboard prior migration chain upgraded without data loss or schema drift.');
 }finally{
- try{await db.$executeRawUnsafe(`DROP SCHEMA IF EXISTS "${schema}" CASCADE`);}finally{await db.$disconnect();await rm(root,{recursive:true,force:true});}
-}
+ try{await db.$executeRawUnsafe(`DROP SCHEMA IF EXISTS "${schema}" CASCADE`);await db.$executeRawUnsafe(`DROP ROLE IF EXISTS ${quoteIdentifier(runtimeRole)}`);}finally{await db.$disconnect();await rm(root,{recursive:true,force:true});}
