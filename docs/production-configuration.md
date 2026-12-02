@@ -147,15 +147,19 @@ DNS, certificate issuance/renewal, reverse-proxy routing and external TLS verifi
 
 ## 6. Application and feature settings
 
-The current release validator intentionally requires these settings to remain `false`:
+The release validator distinguishes cross-product integrations from Dashboard's own paid and data-connector capabilities.
+
+These two cross-product settings must remain `false` in the independent Dashboard release:
 
 - `DASHBOARD_EXTERNAL_INTEGRATIONS_ENABLED`
 - `DASHBOARD_ADMIN_BRIDGE_ENABLED`
-- `DASHBOARD_BILLING_ENABLED`
-- `DASHBOARD_BILLING_SELF_SERVICE_ENABLED`
-- `DASHBOARD_DATA_CONNECTORS_ENABLED`
 
-Do not override this policy to make the configuration pass. Billing, connectors and cross-product integrations have separate implementation and acceptance stages.
+The release supervisor forces both off, and the configuration validator rejects attempts to enable them. The versioned ecosystem contract remains informational and disabled until a separately approved integration and real consumer are ready.
+
+Dashboard billing and data connectors are configurable features; they are not hard-coded off by the release validator:
+
+- Keep `DASHBOARD_BILLING_ENABLED` and `DASHBOARD_BILLING_SELF_SERVICE_ENABLED` false until dedicated Dashboard Stripe and PayPal credentials, matching test/sandbox or live modes, provider products/plans, webhook endpoints and provider acceptance are ready. When billing is enabled, both Stripe and PayPal must be completely configured and their modes must match. Self-service cannot be enabled without billing.
+- Keep `DASHBOARD_DATA_CONNECTORS_ENABLED` false until a separate 64-character hexadecimal connector-encryption key and the credentials for each provider being launched are provisioned. Client ID/secret values must be supplied as pairs. Run `npm run check:connector-production` with `DASHBOARD_CONNECTOR_LAUNCH_PROVIDERS` set to the providers being activated, a non-OFF release mode and the actual environment credentials. This is a read-only configuration preflight; provider registration, OAuth consent, live account access, quota and refresh acceptance remain separate launch checks.
 
 Use `DASHBOARD_RELEASE_MODE=OFF` while preparing and validating the hosted environment. The supported modes are `OFF`, `BETA` and `GENERAL`; BETA additionally requires a non-empty explicit workspace allowlist. Changing release mode to expose the application to customers is a release decision, not a configuration-preparation shortcut.
 
