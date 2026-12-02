@@ -26,6 +26,7 @@ test("official installer asset names are stable and architecture-specific", asyn
 
 test("signed release workflow verifies all platform installers before publishing a GitHub Release", async () => {
   const workflow = await read(".github/workflows/desktop-release-build.yml");
+  const assetAssembler = await read("scripts/desktop-release-assets.mjs");
   assert.match(workflow, /AVERIDI_DESKTOP_RELEASE_BUILD: "true"/);
   assert.match(workflow, /Verify Windows Authenticode signatures/);
   assert.match(workflow, /Verify macOS signatures and notarization ticket/);
