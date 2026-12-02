@@ -1,4 +1,4 @@
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
@@ -22,6 +22,17 @@ function requireValue(name) {
 function verifyWindows(installer, publisher) {
   const script = String.raw`$ErrorActionPreference='Stop'; $s=Get-AuthenticodeSignature -LiteralPath $env:AVERIDI_VERIFY_INSTALLER; if($s.Status -ne 'Valid' -or -not $s.SignerCertificate){throw 'WINDOWS_SIGNATURE_INVALID'}; $c=$s.SignerCertificate; $n=$c.GetNameInfo([System.Security.Cryptography.X509Certificates.X509NameType]::SimpleName,$false); if($env:AVERIDI_EXPECTED_PUBLISHER -ne $c.Subject -and $env:AVERIDI_EXPECTED_PUBLISHER -ne $n -and $env:AVERIDI_EXPECTED_PUBLISHER -ne ('CN='+$n)){throw 'WINDOWS_SIGNER_MISMATCH'}`;
   run("powershell.exe", ["-NoLogo","-NoProfile","-NonInteractive","-Command",script], root, { ...process.env, AVERIDI_EXPECTED_PUBLISHER: publisher, AVERIDI_VERIFY_INSTALLER: installer });
+}
+async function findAppBundle(directory) {
+  for (const entry of await readdir(directory, { withFileTypes: true })) {
+    const absolute = path.join(directory, entry.name);
+    if (entry.isDirectory() && entry.name === "Averidi Dashboard.app") return absolute;
+    if (entry.isDirectory() && !entry.isSymbolicLink()) {
+      const found = await findAppBundle(absolute);
+      if (found) return found;
+    }
+  }
+  return null;
 }
 function verifyMac(appPath, dmgPath) {
   run("codesign", ["--verify","--deep","--strict","--verbose=2",appPath], root, process.env);
@@ -81,8 +92,9 @@ try {
     if (!installer) fail("DESKTOP_RELEASE_WINDOWS_INSTALLER_MISSING");
     verifyWindows(path.join(desktop,"artifacts",installer.name), requireValue("AVERIDI_WINDOWS_PUBLISHER_NAME"));
   } else {
-    const appPath = path.join(desktop,"artifacts","mac","Averidi Dashboard.app");
+    const appPath = await findAppBundle(path.join(desktop,"artifacts"));
     const dmg = entries.find(x => x.isFile() && x.name === "Averidi-Dashboard-macOS-" + process.arch + ".dmg");
+    if (!appPath) fail("DESKTOP_RELEASE_MAC_APP_BUNDLE_MISSING");
     if (!dmg) fail("DESKTOP_RELEASE_MAC_DMG_MISSING");
     verifyMac(appPath, path.join(desktop,"artifacts",dmg.name));
   }
