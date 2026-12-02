@@ -55,8 +55,8 @@ export async function databaseDomainFixture(tx:Prisma.TransactionClient){
  await put('dashboardAuditEvent',{workspaceId:w,actorIssuer:'fixture',actorSubject:tag,action:'CREATE',resourceType:'VIEW',resourceId:view.id,details:{}});
  const plan=await put('dashboardBillingPlan',{code:tag,name:'Fixture plan',entitlements:{}});
  const subscription=await tx.dashboardSubscription.create({data:{workspaceId:w,planCode:tag,billingPlanId:plan.id}});
- const customer=await put('dashboardBillingCustomer',{workspaceId:w,provider:'MOCK',externalCustomerId:tag});
- await put('dashboardInvoice',{workspaceId:w,subscriptionId:subscription.id,customerId:customer.id,provider:'MOCK',externalInvoiceId:tag,currency:'USD',amount:'12.345678',status:'OPEN',periodStart:start,periodEnd:end});
+ const customer=await put('dashboardBillingCustomer',{workspaceId:w,provider:'STRIPE',externalCustomerId:tag});
+ await put('dashboardInvoice',{workspaceId:w,subscriptionId:subscription.id,customerId:customer.id,provider:'STRIPE',externalInvoiceId:tag,currency:'USD',amount:'12.345678',status:'OPEN',periodStart:start,periodEnd:end});
  const connector=await put('dashboardConnectorConfiguration',{workspaceId:w,sourceId:source.id,provider:'FILE',configuration:{},scopes:[]});
  await put('dashboardCredentialReference',{workspaceId:w,connectorId:connector.id,purpose:'ACCESS',secretReference:'secret-store://dashboard/fixture',keyVersion:'1'});
  await put('dashboardWebhookRecord',{workspaceId:w,connectorId:connector.id,externalEventId:tag,payloadDigest:'fixture'});
