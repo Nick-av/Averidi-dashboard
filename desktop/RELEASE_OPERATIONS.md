@@ -30,7 +30,6 @@ Each macOS host:
 - `CSC_LINK`: path or supported encoded reference to Averidi's Developer ID Application certificate.
 - `CSC_KEY_PASSWORD`: certificate password.
 - `AVERIDI_APPLE_TEAM_ID`: Averidi's exact 10-character Apple Developer Team ID; the native builder verifies it against the signed app bundle.
-- `AVERIDI_APPLE_TEAM_ID`: Averidi's exact 10-character Apple Developer Team ID; the native builder verifies it against the signed app bundle.
 - `APPLE_API_KEY_ID`, `APPLE_API_ISSUER`, and either `APPLE_API_KEY` (protected path to the .p8 file) or `APPLE_API_KEY_CONTENT` (secret-manager injected content). The latter is written to a temporary mode-0600 file and removed after the build.
 - Apple Developer ID signing and Apple notarization access must be active for Averidi's developer account.
 
