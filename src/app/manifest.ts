@@ -3,9 +3,8 @@ import type { MetadataRoute } from "next";
 /**
  * Install metadata for the hosted Averidi Dashboard.
  *
- * Relative start_url, scope, and icon paths resolve from this manifest URL,
- * keeping the PWA inside Next.js basePath (/dashboard/app) without duplicating
- * that deployment prefix in multiple places.
+ * The manifest is served beneath Next.js basePath (/dashboard/app). Relative
+ * start_url, scope and icon paths therefore stay inside the Dashboard route.
  */
 export default function manifest(): MetadataRoute.Manifest {
   return {
@@ -21,16 +20,16 @@ export default function manifest(): MetadataRoute.Manifest {
     theme_color: "#174f76",
     icons: [
       {
-        src: "brand/averidi-pwa-icon.svg",
-        sizes: "any",
-        type: "image/svg+xml",
+        src: "brand/android-chrome-192x192.png",
+        sizes: "192x192",
+        type: "image/png",
         purpose: "any",
       },
       {
-        src: "brand/averidi-pwa-icon.svg",
-        sizes: "any",
-        type: "image/svg+xml",
-        purpose: "maskable",
+        src: "brand/android-chrome-512x512.png",
+        sizes: "512x512",
+        type: "image/png",
+        purpose: "any",
       },
     ],
     categories: ["business", "productivity"],

@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 import sharp from "sharp";
 
 const appDirectory = path.dirname(fileURLToPath(import.meta.url));
-const source = path.resolve(appDirectory, "../../public/brand/averidi-pwa-icon.svg");
+const source = path.resolve(appDirectory, "../../public/brand/android-chrome-512x512.png");
 const destination = path.join(appDirectory, "build", "icons");
 
 function pngChunk(type, png) {
@@ -55,13 +55,16 @@ export async function createMacIcon(pngBySize) {
   return Buffer.concat([header, payload]);
 }
 
-export async function generateDesktopIcons({ svgPath = source, outputDirectory = destination } = {}) {
-  const svg = await readFile(svgPath);
+export async function generateDesktopIcons({ imagePath = source, outputDirectory = destination } = {}) {
+  const image = await readFile(imagePath);
   await mkdir(outputDirectory, { recursive: true });
   const sizes = [16, 32, 48, 64, 128, 256, 512, 1024];
   const pngBySize = new Map();
   for (const size of sizes) {
-    pngBySize.set(size, await sharp(svg, { density: 384 }).resize(size, size, { fit: "contain" }).png().toBuffer());
+    pngBySize.set(size, await sharp(image)
+      .resize(size, size, { fit: "contain", background: { r: 0, g: 0, b: 0, alpha: 0 } })
+      .png()
+      .toBuffer());
   }
   await Promise.all([
     writeFile(path.join(outputDirectory, "averidi-dashboard.ico"), await createWindowsIcon(pngBySize)),
