@@ -13,6 +13,7 @@ permissions:
 
 jobs:
   signed-installer:
+    if: github.ref == 'refs/heads/app-creation'
     name: Signed installer (${{ matrix.label }})
     strategy:
       fail-fast: false
@@ -129,3 +130,58 @@ jobs:
           path: desktop/app/artifacts/*
           if-no-files-found: error
           retention-days: 30
+
+
+  publish-release:
+    name: Publish official customer installers
+    if: github.ref == 'refs/heads/app-creation'
+    needs: signed-installer
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    timeout-minutes: 15
+    steps:
+      - name: Download the signed platform build artifacts
+        uses: actions/download-artifact@v7
+        with:
+          pattern: averidi-dashboard-desktop-${{ inputs.version }}-*
+          path: downloaded-artifacts
+      - name: Verify the complete installer set and generate checksums
+        shell: bash
+        env:
+          RELEASE_VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          mkdir -p release-assets
+          find downloaded-artifacts -type f \\( \
+            -name 'Averidi-Dashboard-Windows-x64.exe' -o \
+            -name 'Averidi-Dashboard-macOS-arm64.dmg' -o \
+            -name 'Averidi-Dashboard-macOS-x64.dmg' -o \
+            -name 'Averidi-Dashboard-macOS-arm64.zip' -o \
+            -name 'Averidi-Dashboard-macOS-x64.zip' \\) \
+            -exec cp {} release-assets/ \;
+          for asset in \
+            Averidi-Dashboard-Windows-x64.exe \
+            Averidi-Dashboard-macOS-arm64.dmg \
+            Averidi-Dashboard-macOS-x64.dmg \
+            Averidi-Dashboard-macOS-arm64.zip \
+            Averidi-Dashboard-macOS-x64.zip; do
+            test -s "release-assets/$asset" || { echo "Missing required signed release asset: $asset" >&2; exit 1; }
+          done
+          (cd release-assets && sha256sum \
+            Averidi-Dashboard-Windows-x64.exe \
+            Averidi-Dashboard-macOS-arm64.dmg \
+            Averidi-Dashboard-macOS-x64.dmg \
+            Averidi-Dashboard-macOS-arm64.zip \
+            Averidi-Dashboard-macOS-x64.zip > SHA256SUMS.txt)
+          test -s release-assets/SHA256SUMS.txt
+      - name: Publish versioned GitHub Release and customer download assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          gh release create "v$RELEASE_VERSION" release-assets/* \
+            --target "$GITHUB_SHA" \
+            --title "Averidi Dashboard $RELEASE_VERSION" \
+            --generate-notes
