@@ -7,6 +7,15 @@ on:
         description: Reviewed release version (letters, numbers, dot, dash or underscore)
         required: true
         type: string
+      channel:
+        description: Isolated hosted application release channel
+        required: true
+        type: choice
+        options:
+          - development
+          - preview
+          - production
+        default: development
 
 permissions:
   contents: read
@@ -17,6 +26,7 @@ jobs:
     timeout-minutes: 30
     env:
       RELEASE_VERSION: ${{ inputs.version }}
+      RELEASE_CHANNEL: ${{ inputs.channel }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -27,7 +37,7 @@ jobs:
       - name: Install locked builder dependencies
         run: npm ci --no-audit --no-fund
       - name: Build committed source in a clean environment without runtime credentials
-        run: node scripts/releases/build.mjs "$RUNNER_TEMP/dashboard-release" "$RELEASE_VERSION"
+        run: node scripts/releases/build.mjs "$RUNNER_TEMP/dashboard-release" "$RELEASE_VERSION" "$RELEASE_CHANNEL"
       - name: Preserve permissions and relative links in an archive
         run: |
           tar -C "$RUNNER_TEMP" -czf "$RUNNER_TEMP/dashboard-release.tar.gz" dashboard-release
@@ -35,7 +45,7 @@ jobs:
           node --input-type=module -e 'import {readFileSync,writeFileSync} from "node:fs";import {createHash} from "node:crypto";const raw=readFileSync(process.env.RUNNER_TEMP+"/dashboard-release/release.json");writeFileSync(process.env.RUNNER_TEMP+"/dashboard-release-digest.txt",createHash("sha256").update(raw).digest("hex")+"\n");'
       - uses: actions/upload-artifact@v7
         with:
-          name: independent-dashboard-${{ github.sha }}-${{ github.run_attempt }}
+          name: independent-dashboard-${{ inputs.channel }}-${{ github.sha }}-${{ github.run_attempt }}
           path: |
             ${{ runner.temp }}/dashboard-release.tar.gz
             ${{ runner.temp }}/dashboard-release-archive.sha256

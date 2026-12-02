@@ -3,6 +3,7 @@
   "readyTimeoutSeconds": 60,
   "stopTimeoutSeconds": 45,
   "env": {
+    "DASHBOARD_RELEASE_CHANNEL": "production",
     "DASHBOARD_DATABASE_URL": "postgresql://dashboard_runtime:REPLACE_WITH_RUNTIME_PASSWORD@127.0.0.1:5432/averidi_dashboard_prod?schema=public",
     "DASHBOARD_STORAGE_BACKEND": "local",
     "DASHBOARD_STORAGE_ROOT": "/var/lib/averidi-dashboard-data",

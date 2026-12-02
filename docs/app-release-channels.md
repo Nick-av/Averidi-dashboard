@@ -37,6 +37,29 @@ Never point development or preview at production customer data or production sto
 
 The current repository contains the hosted/PWA build, manifest, service-worker registration and user-controlled update prompt. It does not yet contain a provider-specific deployment workflow because the Averidi hosting provider, domains and deployment credentials have not been selected. Once those are provisioned, the deployment workflow should build and deploy to the selected GitHub Environment (Development, Preview or Production), with production requiring approval. This is an infrastructure connection, not a reason to change the dashboard engine.
 
+### Hosted release artifact and runtime channel isolation
+
+The repository's release artifact workflow accepts a channel input and seals the selected channel into the release manifest. The host supervisor binds each host root to one immutable channel in `host.json`; a release artifact from another channel is rejected during verification and installation.
+
+Initialize three different private host roots:
+
+```sh
+node scripts/dashboard-release.mjs init /var/lib/averidi-dashboard-development development
+node scripts/dashboard-release.mjs init /var/lib/averidi-dashboard-preview preview
+node scripts/dashboard-release.mjs init /var/lib/averidi-dashboard-production production
+```
+
+Each root has its own `runtime.json`, migration credentials, state, release directory and supervisor. Development and preview runtime configuration is rejected unless both the database name and storage location identify the matching channel. The example templates are `infrastructure/releases/development.runtime.example.json`, `staging.runtime.example.json` (preview), and `runtime.example.json` (production).
+
+Build a sealed hosted artifact by selecting the same channel in the manual GitHub Actions release workflow. Verify an artifact against its expected channel before installation:
+
+```sh
+node scripts/dashboard-release.mjs verify /path/to/release <release-digest> development
+node scripts/dashboard-release.mjs install /var/lib/averidi-dashboard-development /path/to/release <release-digest>
+```
+
+The `install` command derives the expected channel from the host root, so a development artifact cannot be installed into a preview or production host. Run each host supervisor separately against its own root. The provider-specific DNS, reverse proxy, TLS and deployment credentials remain external provisioning tasks.
+
 ### Hosted/PWA update behaviour
 
 1. Developers merge tested code into the development release branch.

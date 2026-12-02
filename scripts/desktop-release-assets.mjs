@@ -1,6 +1,8 @@
 import { copyFile, mkdir, readFile, readdir, rm, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import updateFeed from "../desktop/app/update-feed.cjs";
+const { validateDesktopReleaseVersion, validateDesktopUpdateManifestVersions } = updateFeed;
 
 function fail(code) {
   throw new Error(code);
@@ -58,10 +60,11 @@ function metadataParts(content, expectedVersion, code) {
   return { version, entries, firstUrl, firstSha512, releaseDate };
 }
 
-export async function prepareDesktopReleaseAssets({ inputDirectory, outputDirectory, version }) {
+export async function prepareDesktopReleaseAssets({ inputDirectory, outputDirectory, version, channel = "production" }) {
   if (!inputDirectory || !outputDirectory || !/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/.test(version || "")) {
     fail("DESKTOP_RELEASE_ASSET_ARGUMENTS_INVALID");
   }
+  validateDesktopReleaseVersion(version, channel);
   const sourceFiles = await walk(path.resolve(inputDirectory));
   const byName = new Map();
   for (const file of sourceFiles) {
@@ -83,7 +86,8 @@ export async function prepareDesktopReleaseAssets({ inputDirectory, outputDirect
   }
   if (byName.get("latest-mac.yml")?.length !== 2) fail("DESKTOP_RELEASE_MAC_UPDATE_METADATA_COUNT_INVALID");
 
-  const windowsMetadata = metadataParts(await readFile(byName.get("latest.yml")[0], "utf8"), version, "DESKTOP_RELEASE_WINDOWS_METADATA");
+  const windowsManifest = await readFile(byName.get("latest.yml")[0], "utf8");
+  const windowsMetadata = metadataParts(windowsManifest, version, "DESKTOP_RELEASE_WINDOWS_METADATA");
   const windowsUrls = windowsMetadata.entries.map(entry => entry.find(line => /^\s+-\s+url:/.test(line))?.replace(/^\s+-\s+url:\s*/, "").trim());
   if (windowsUrls.length !== 1 || windowsUrls[0] !== "Averidi-Dashboard-Windows-x64.exe") {
     fail("DESKTOP_RELEASE_WINDOWS_INSTALLER_NOT_REFERENCED");
@@ -127,6 +131,7 @@ export async function prepareDesktopReleaseAssets({ inputDirectory, outputDirect
     "sha512: " + macMetadata[0].firstSha512,
     macMetadata.find(value => value.releaseDate)?.releaseDate || ""
   ].filter(Boolean).join("\n") + "\n";
+  validateDesktopUpdateManifestVersions([windowsManifest, mergedMac], channel);
   await writeFile(path.join(resolvedOutput, "latest-mac.yml"), mergedMac, { mode: 0o644 });
 
   const outputFiles = await readdir(outputDirectory);
@@ -142,12 +147,12 @@ export async function prepareDesktopReleaseAssets({ inputDirectory, outputDirect
     checksums.push(createHash("sha256").update(bytes).digest("hex") + "  " + name);
   }
   await writeFile(path.join(resolvedOutput, "SHA256SUMS.txt"), checksums.join("\n") + "\n", { mode: 0o644 });
-  return { version, assetCount: checksumNames.length + 1, outputDirectory: resolvedOutput };
+  return { version, channel, assetCount: checksumNames.length + 1, outputDirectory: resolvedOutput };
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const [, , inputDirectory, outputDirectory, version] = process.argv;
-  prepareDesktopReleaseAssets({ inputDirectory, outputDirectory, version })
+  const [, , inputDirectory, outputDirectory, version, channel = "production"] = process.argv;
+  prepareDesktopReleaseAssets({ inputDirectory, outputDirectory, version, channel })
     .then(result => process.stdout.write(JSON.stringify(result) + "\n"))
     .catch(error => {
       process.stderr.write((error?.message || "DESKTOP_RELEASE_ASSET_PREPARATION_FAILED") + "\n");

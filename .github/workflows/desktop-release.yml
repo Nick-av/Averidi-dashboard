@@ -1,0 +1,163 @@
+name: Signed Averidi desktop release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Exact semantic version shared by all native builds
+        required: true
+        type: string
+      channel:
+        description: Isolated desktop update channel
+        required: true
+        type: choice
+        options:
+          - development
+          - preview
+          - production
+        default: development
+      publish:
+        description: Publish the verified release to the selected Averidi update feed
+        required: true
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: averidi-desktop-release-${{ inputs.channel }-${{ inputs.version }
+  cancel-in-progress: false
+
+jobs:
+  windows:
+    name: Signed Windows x64 installer
+    runs-on: windows-latest
+    environment: ${{ inputs.channel }
+    timeout-minutes: 120
+    env:
+      AVERIDI_DESKTOP_VERSION: ${{ inputs.version }
+      AVERIDI_DESKTOP_CHANNEL: ${{ inputs.channel }
+      AVERIDI_DESKTOP_LICENSE_PUBLIC_KEY: ${{ secrets.AVERIDI_DESKTOP_LICENSE_PUBLIC_KEY }
+      WIN_CSC_LINK: ${{ secrets.AVERIDI_WINDOWS_CERTIFICATE }
+      WIN_CSC_KEY_PASSWORD: ${{ secrets.AVERIDI_WINDOWS_CERTIFICATE_PASSWORD }
+      AVERIDI_WINDOWS_PUBLISHER_NAME: ${{ vars.AVERIDI_WINDOWS_PUBLISHER_NAME }
+      CSC_IDENTITY_AUTO_DISCOVERY: "false"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+          cache: npm
+      - name: Build and verify the signed Windows installer
+        shell: bash
+        run: node scripts/desktop-build-averidi.mjs "$AVERIDI_DESKTOP_VERSION"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: averidi-desktop-${{ inputs.channel }-windows-x64
+          path: desktop/app/artifacts/*
+          if-no-files-found: error
+          retention-days: 14
+
+  macos:
+    name: Signed macOS ${{ matrix.arch } installer
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-15
+            arch: arm64
+          - runner: macos-15-intel
+            arch: x64
+    runs-on: ${{ matrix.runner }
+    environment: ${{ inputs.channel }
+    timeout-minutes: 120
+    env:
+      AVERIDI_DESKTOP_VERSION: ${{ inputs.version }
+      AVERIDI_DESKTOP_CHANNEL: ${{ inputs.channel }
+      AVERIDI_DESKTOP_LICENSE_PUBLIC_KEY: ${{ secrets.AVERIDI_DESKTOP_LICENSE_PUBLIC_KEY }
+      CSC_LINK: ${{ secrets.AVERIDI_APPLE_DEVELOPER_ID_CERTIFICATE }
+      CSC_KEY_PASSWORD: ${{ secrets.AVERIDI_APPLE_DEVELOPER_ID_CERTIFICATE_PASSWORD }
+      AVERIDI_APPLE_TEAM_ID: ${{ vars.AVERIDI_APPLE_TEAM_ID }
+      APPLE_API_KEY_ID: ${{ vars.AVERIDI_APPLE_API_KEY_ID }
+      APPLE_API_ISSUER: ${{ vars.AVERIDI_APPLE_API_ISSUER }
+      APPLE_API_KEY_CONTENT: ${{ secrets.AVERIDI_APPLE_NOTARIZATION_KEY_CONTENT }
+      CSC_IDENTITY_AUTO_DISCOVERY: "false"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+          cache: npm
+      - name: Build and verify the signed and notarized macOS installer
+        run: node scripts/desktop-build-averidi.mjs "$AVERIDI_DESKTOP_VERSION"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: averidi-desktop-${{ inputs.channel }-macos-${{ matrix.arch }
+          path: desktop/app/artifacts/*
+          if-no-files-found: error
+          retention-days: 14
+
+  assemble:
+    name: Assemble and verify the cross-platform release
+    runs-on: ubuntu-24.04
+    needs: [windows, macos]
+    timeout-minutes: 20
+    env:
+      AVERIDI_DESKTOP_VERSION: ${{ inputs.version }
+      AVERIDI_DESKTOP_CHANNEL: ${{ inputs.channel }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+      - uses: actions/download-artifact@v7
+        with:
+          name: averidi-desktop-${{ inputs.channel }-windows-x64
+          path: .averidi-release-input/windows
+      - uses: actions/download-artifact@v7
+        with:
+          name: averidi-desktop-${{ inputs.channel }-macos-arm64
+          path: .averidi-release-input/macos-arm64
+      - uses: actions/download-artifact@v7
+        with:
+          name: averidi-desktop-${{ inputs.channel }-macos-x64
+          path: .averidi-release-input/macos-x64
+      - name: Assemble platform installers, updater manifests and checksums
+        run: node scripts/desktop-release-assets.mjs .averidi-release-input release-assets "$AVERIDI_DESKTOP_VERSION" "$AVERIDI_DESKTOP_CHANNEL"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: averidi-desktop-release-${{ inputs.channel }-${{ inputs.version }
+          path: release-assets/*
+          if-no-files-found: error
+          retention-days: 30
+
+  publish:
+    name: Publish to the selected Averidi update feed
+    if: ${{ inputs.publish }
+    runs-on: ubuntu-24.04
+    needs: [assemble]
+    environment: ${{ inputs.channel }
+    timeout-minutes: 20
+    env:
+      AVERIDI_DESKTOP_CHANNEL: ${{ inputs.channel }
+      AVERIDI_DESKTOP_STORAGE_BUCKET: ${{ vars.AVERIDI_DESKTOP_STORAGE_BUCKET }
+      AVERIDI_DESKTOP_STORAGE_ENDPOINT: ${{ vars.AVERIDI_DESKTOP_STORAGE_ENDPOINT }
+      AVERIDI_DESKTOP_PUBLIC_DOWNLOAD_URL: ${{ vars.AVERIDI_DESKTOP_PUBLIC_DOWNLOAD_URL }
+      AVERIDI_DESKTOP_STORAGE_PREFIX: ${{ vars.AVERIDI_DESKTOP_STORAGE_PREFIX }
+      AWS_REGION: ${{ vars.AVERIDI_DESKTOP_STORAGE_REGION || 'auto' }
+      AWS_ACCESS_KEY_ID: ${{ secrets.AVERIDI_DESKTOP_STORAGE_ACCESS_KEY_ID }
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.AVERIDI_DESKTOP_STORAGE_SECRET_ACCESS_KEY }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+      - uses: actions/download-artifact@v7
+        with:
+          name: averidi-desktop-release-${{ inputs.channel }-${{ inputs.version }
+          path: release-assets
+      - name: Confirm AWS CLI availability
+        run: aws --version
+      - name: Publish verified packages first and update manifests last
+        run: node scripts/desktop-publish-averidi.mjs release-assets

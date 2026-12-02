@@ -89,6 +89,21 @@ The publisher accepts only the fixed installer names and known optional blockmap
 
 The download page links to these permanent Averidi URLs. The desktop auto-updater reads only the feed embedded for that build's channel. Preview/development builds opt into prerelease versions; production builds do not. Keep the file names and metadata format stable within each channel; publish installer files before publishing `latest.yml` and `latest-mac.yml`.
 
+## Automated signed release workflow
+
+The repository includes `.github/workflows/desktop-release.yml`. After this workflow is integrated into the destination repository's default branch, run it manually with the exact semantic version and one channel. It builds the Windows x64 installer and both macOS architectures on native runners, verifies signing/notarization, assembles the platform manifests and checksums, and stores the assembled release as a workflow artifact.
+
+The `publish` input defaults to **false**. A build-only run never uploads customer update files. Set it to true only after the selected channel's protected GitHub Environment is configured and the release is approved. Create separate `development`, `preview` and `production` environments. Configure required reviewers and branch restrictions on production.
+
+Environment variables and secrets used by the workflow:
+
+- All channels: `AVERIDI_DESKTOP_LICENSE_PUBLIC_KEY` (secret).
+- Windows: `AVERIDI_WINDOWS_CERTIFICATE`, `AVERIDI_WINDOWS_CERTIFICATE_PASSWORD` (secrets), `AVERIDI_WINDOWS_PUBLISHER_NAME` (variable).
+- macOS: `AVERIDI_APPLE_DEVELOPER_ID_CERTIFICATE`, `AVERIDI_APPLE_DEVELOPER_ID_CERTIFICATE_PASSWORD`, `AVERIDI_APPLE_NOTARIZATION_KEY_CONTENT` (secrets); `AVERIDI_APPLE_TEAM_ID`, `AVERIDI_APPLE_API_KEY_ID`, `AVERIDI_APPLE_API_ISSUER` (variables).
+- Publishing: `AVERIDI_DESKTOP_STORAGE_ACCESS_KEY_ID`, `AVERIDI_DESKTOP_STORAGE_SECRET_ACCESS_KEY` (secrets); `AVERIDI_DESKTOP_STORAGE_BUCKET`, `AVERIDI_DESKTOP_STORAGE_ENDPOINT`, `AVERIDI_DESKTOP_STORAGE_REGION`, and optional `AVERIDI_DESKTOP_PUBLIC_DOWNLOAD_URL` / `AVERIDI_DESKTOP_STORAGE_PREFIX` (variables).
+
+Use separate, least-privilege storage credentials and prefixes for each channel. The publishing job is skipped unless `publish=true`; it uploads installers first, checksums next and update manifests last. Do not configure production publishing until Averidi has provisioned and reviewed the signing identities, licence key, custom download domain and storage credentials.
+
 ## Local development and test builds
 
 For an unsigned local development build, use the existing `npm run pack:dir` from `desktop/app` after building the Dashboard and setting `AVERIDI_NODE_EXECUTABLE` to the local Node 22 executable. Do not use unsigned builds for customer distribution. Local builds do not upload anything.
