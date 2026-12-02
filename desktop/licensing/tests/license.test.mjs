@@ -29,8 +29,8 @@ test("validates signed installation-bound licenses while offline", () => {
   assert.equal(evaluateDesktopLicense(token, { installationId, publicKey, now }).status, "ACTIVE");
   assert.equal(evaluateDesktopLicense(token, { installationId: randomUUID(), publicKey, now }).status, "LICENSE_FOR_DIFFERENT_INSTALLATION");
   assert.equal(evaluateDesktopLicense(token, { installationId, publicKey, now: new Date("2026-12-31T00:00:00Z") }).status, "OFFLINE_GRACE");
-  assert.equal(evaluateDesktopLicense(token, { installationId, publicKey, now: new Date("2027-01-03T00:00:00Z") }).status, "OFFLINE_GRACE");
-  assert.equal(evaluateDesktopLicense(token, { installationId, publicKey, now: new Date("2027-01-03T00:00:00.001Z") }).status, "EXPIRED");
+  assert.equal(evaluateDesktopLicense(token, { installationId, publicKey, now: new Date("2027-01-02T23:59:59.999Z") }).status, "OFFLINE_GRACE");
+  assert.equal(evaluateDesktopLicense(token, { installationId, publicKey, now: new Date("2027-01-03T00:00:00.000Z") }).status, "EXPIRED");
 });
 
 test("rejects altered payloads, bad signatures and unsupported claims", () => {
