@@ -37,7 +37,7 @@ try{
  provisioned=true;
  run('docker',[...compose,'up','-d','--wait'],baseEnv,180000);
  const address=run('docker',[...compose,'port','postgres','5432'],baseEnv,30000,true);
- const match=/^127\\.0\\.0\\.1:(\\d+)$/.exec(address);
+ const match=/^127\.0\.0\.1:(\d+)$/.exec(address);
  if(!match)throw Error('Upload tests require a loopback-only disposable PostgreSQL port.');
  const port=match[1];
  const ownerUrl='postgresql://dashboard:dashboard-test-only@127.0.0.1:'+port+'/dashboard_test?schema=public';
