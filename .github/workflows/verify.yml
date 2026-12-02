@@ -128,7 +128,7 @@ jobs:
           node --import tsx scripts/check-database.mjs
           npm run storage:check
       - name: Run PWA service-worker, installation and connectivity regression tests
-        run: node --test tests/pwa-service-worker.test.mjs tests/pwa-installation.test.mjs tests/pwa-connectivity.test.mjs
+        run: npm run test:pwa-security
       - name: Verify shared hosted, PWA and desktop business scenario contract
         run: npm run test:cross-delivery
       - name: Type-check and build the hosted application
