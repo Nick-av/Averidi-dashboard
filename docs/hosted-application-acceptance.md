@@ -1,7 +1,7 @@
 # Hosted application acceptance — implementation-plan item 14
 
 **Repository:** `Nick-av/Averidi-dashboard`  
-**Branch:** `app-creation`  
+**Branch:** `dashboard_apps`  
 **Plan item:** 14 — Hosted application acceptance testing  
 **Acceptance target:** the hosted Dashboard in an isolated staging environment, reached through its HTTPS customer URL and running the approved hosted release artifact.
 
@@ -11,7 +11,7 @@
 
 The repository contains substantial automated acceptance coverage for authentication, workspaces, dashboard authoring, uploads, reporting, background processing, billing fixtures, release integrity and readiness. Those tests run against disposable local/test infrastructure. They are not evidence that the deployed hosted environment works.
 
-The preceding hosted preparation records explicitly leave the real hosting environment unprovisioned. No staging URL, hosted PostgreSQL instance, Cloudflare R2 bucket/credentials, hosted worker, production-like email configuration, monitoring destination or deployed staging release has been supplied or verified in this item. The current branch also has no reported CI status checks for its latest commit.
+The preceding hosted preparation records explicitly leave the real hosting environment unprovisioned. No staging URL, hosted PostgreSQL instance, object-storage provider endpoint/bucket/credentials, hosted worker, production-like email configuration, monitoring destination or deployed staging release has been supplied or verified in this item. CI checks validate source, build and isolated test environments; they do not establish that a real hosted staging environment has passed acceptance.
 
 Consequently, it would be false to mark the plan's completion criterion—existing functionality passing acceptance tests **in the hosted environment**—as satisfied. This record establishes the exact acceptance procedure and evidence requirements without pretending a live environment was tested.
 
