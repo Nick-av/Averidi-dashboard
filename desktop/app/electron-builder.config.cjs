@@ -11,7 +11,7 @@ const windowsPublisherName = process.env.AVERIDI_WINDOWS_PUBLISHER_NAME?.trim();
 const build = structuredClone(packageJson.build);
 const iconDirectory = path.join(__dirname, "build", "icons");
 
-if (!/^\\d+\\.\\d+\\.\\d+$/.test(version)) {
+if (!/^\d+\.\d+\.\d+$/.test(version)) {
   throw new Error("AVERIDI_DESKTOP_VERSION must be a valid semantic version.");
 }
 if (releaseBuild && !process.env.AVERIDI_DESKTOP_VERSION) {

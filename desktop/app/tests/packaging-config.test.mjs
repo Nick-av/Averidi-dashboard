@@ -38,8 +38,8 @@ test("desktop installer config defines versioned Windows and macOS installer tar
   assert.equal(config.nsis.allowToChangeInstallationDirectory, true);
   assert.equal(config.nsis.deleteAppDataOnUninstall, false);
   assert.deepEqual(config.protocols[0].schemes, ["averidi"]);
-  assert.match(config.win.icon, /averidi-dashboard\\.ico$/);
-  assert.match(config.mac.icon, /averidi-dashboard\\.icns$/);
+  assert.match(config.win.icon, /averidi-dashboard\.ico$/);
+  assert.match(config.mac.icon, /averidi-dashboard\.icns$/);
 });
 
 test("signed release config refuses missing update, licence and platform signing credentials", () => {
@@ -50,7 +50,7 @@ test("signed release config refuses missing update, licence and platform signing
   const base = {
     AVERIDI_DESKTOP_RELEASE_BUILD: "true",
     AVERIDI_DESKTOP_UPDATE_URL: "https://updates.example.invalid/desktop",
-    AVERIDI_DESKTOP_LICENSE_PUBLIC_KEY: "-----BEGIN PUBLIC KEY-----\\nplaceholder\\n-----END PUBLIC KEY-----"
+    AVERIDI_DESKTOP_LICENSE_PUBLIC_KEY: "-----BEGIN PUBLIC KEY-----\nplaceholder\n-----END PUBLIC KEY-----"
   };
   const missingSigner = runConfig(base);
   assert.notEqual(missingSigner.status, 0);
@@ -62,7 +62,7 @@ test("Windows signed releases require and embed the exact trusted update publish
   const base = {
     AVERIDI_DESKTOP_RELEASE_BUILD: "true",
     AVERIDI_DESKTOP_UPDATE_URL: "https://updates.example.invalid/desktop",
-    AVERIDI_DESKTOP_LICENSE_PUBLIC_KEY: "-----BEGIN PUBLIC KEY-----\\nplaceholder\\n-----END PUBLIC KEY-----",
+    AVERIDI_DESKTOP_LICENSE_PUBLIC_KEY: "-----BEGIN PUBLIC KEY-----\nplaceholder\n-----END PUBLIC KEY-----",
     WIN_CSC_LINK: "configured-windows-signing-certificate",
     WIN_CSC_KEY_PASSWORD: "configured-signing-password"
   };
