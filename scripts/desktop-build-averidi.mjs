@@ -15,6 +15,12 @@ function run(command, args, cwd, env) {
   if (result.error) throw result.error;
   if (result.status !== 0) fail("DESKTOP_RELEASE_COMMAND_FAILED_" + command.replace(/[^A-Za-z0-9]/g, "_"));
 }
+function capture(command, args, cwd, env) {
+  const result = spawnSync(command, args, { cwd, env, encoding: "utf8", stdio: "pipe", shell: false, windowsHide: true });
+  if (result.error) throw result.error;
+  if (result.status !== 0) fail("DESKTOP_RELEASE_COMMAND_FAILED_" + command.replace(/[^A-Za-z0-9]/g, "_"));
+  return (result.stdout || "") + "\\n" + (result.stderr || "");
+}
 function requireValue(name) {
   if (!process.env[name]?.trim()) fail("DESKTOP_RELEASE_ENV_REQUIRED_" + name);
   return process.env[name].trim();
@@ -34,7 +40,11 @@ async function findAppBundle(directory) {
   }
   return null;
 }
-function verifyMac(appPath, dmgPath) {
+function verifyMac(appPath, dmgPath, teamId) {
+  const identity = capture("codesign", ["-dv","--verbose=4",appPath], root, process.env);
+  if (!identity.includes("Identifier=com.averidi.dashboard.desktop") || !identity.includes("TeamIdentifier=" + teamId)) {
+    fail("MAC_SIGNER_IDENTITY_MISMATCH");
+  }
   run("codesign", ["--verify","--deep","--strict","--verbose=2",appPath], root, process.env);
   run("spctl", ["--assess","--type","execute","--verbose=2",appPath], root, process.env);
   run("xcrun", ["stapler","validate",appPath], root, process.env);
@@ -54,6 +64,7 @@ if (process.platform === "win32") {
   requireValue("WIN_CSC_LINK"); requireValue("WIN_CSC_KEY_PASSWORD"); requireValue("AVERIDI_WINDOWS_PUBLISHER_NAME");
 } else {
   requireValue("CSC_LINK"); requireValue("CSC_KEY_PASSWORD");
+  requireValue("AVERIDI_APPLE_TEAM_ID");
   requireValue("APPLE_API_KEY_ID"); requireValue("APPLE_API_ISSUER");
 }
 const temp = await mkdtemp(path.join(os.tmpdir(), "averidi-desktop-release-"));
@@ -96,7 +107,7 @@ try {
     const dmg = entries.find(x => x.isFile() && x.name === "Averidi-Dashboard-macOS-" + process.arch + ".dmg");
     if (!appPath) fail("DESKTOP_RELEASE_MAC_APP_BUNDLE_MISSING");
     if (!dmg) fail("DESKTOP_RELEASE_MAC_DMG_MISSING");
-    verifyMac(appPath, path.join(desktop,"artifacts",dmg.name));
+    verifyMac(appPath, path.join(desktop,"artifacts",dmg.name), requireValue("AVERIDI_APPLE_TEAM_ID"));
   }
   process.stdout.write(JSON.stringify({ status:"built-and-signature-verified", version, platform:process.platform, architecture:process.arch, artifacts:path.join(desktop,"artifacts"), updateFeed:publicUrl }) + "\n");
 } finally {
