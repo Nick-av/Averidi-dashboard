@@ -31,6 +31,7 @@ test("official installer asset names are stable and architecture-specific", asyn
 
 test("Averidi native release builder requires platform signing and verifies signed outputs", async () => {
   const builder = await read("scripts/desktop-build-averidi.mjs");
+  const updateFeed = await read("desktop/app/update-feed.cjs");
   const packageJson = JSON.parse(await read("package.json"));
   const desktopPackageJson = JSON.parse(await read("desktop/app/package.json"));
   assert.equal(packageJson.scripts["desktop:build:release"], "node scripts/desktop-build-averidi.mjs");
@@ -54,7 +55,8 @@ test("Averidi native release builder requires platform signing and verifies sign
   assert.match(builder, /codesign/);
   assert.match(builder, /spctl/);
   assert.match(builder, /stapler/);
-  assert.match(builder, /downloads\.averidi\.com/);
+  assert.match(builder, /validateDesktopChannelFeedUrl/);
+  assert.match(updateFeed, /downloads\.averidi\.com\/desktop/);
 });
 
 test("Averidi release assembly and publishing validate assets before exposing update manifests", async () => {
