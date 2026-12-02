@@ -13,6 +13,7 @@ export const planSchema=z.object({
  const hasProviderPrice=!!v.externalPriceId||!!v.externalPaypalPlanId;
  if((financial.some(x=>x!==null)&&financial.some(x=>x===null))||(hasProviderPrice&&financial.some(x=>x===null)))c.addIssue({code:'custom',message:'Provider mappings require complete financial price fields'});
 });
+export const billingDiscountChangeSchema=z.object({code:z.string().trim().toUpperCase().regex(/^[A-Z0-9][A-Z0-9_-]{2,63}$/),percentageOff:z.number().int().min(1).max(99),active:z.boolean()}).strict();
 export const bindingSchema=z.object({externalCustomerId:z.string().regex(/^cus_[a-zA-Z0-9]{1,100}$/),externalSubscriptionId:z.string().regex(/^sub_[a-zA-Z0-9]{1,100}$/),reason:z.string().trim().min(8).max(500)}).strict();
 export const holdSchema=z.object({accessSuspended:z.boolean(),reason:z.string().trim().min(8).max(500)}).strict();
 export function billingConfig(env:Partial<NodeJS.ProcessEnv>=process.env){
