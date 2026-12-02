@@ -92,7 +92,7 @@ test('database monitoring detects failed uploads, calculations, authentication a
  const calculation=await db.dashboardJob.create({data:{workspaceId:workspace.id,kind:'METRICS_CALCULATE',status:'FAILED',payload:{},finishedAt:now}});
  const authWhere={window,kind:'REQUEST',name:'/api/auth/callback',outcome:'4xx'};
  const uploadWhere={window,kind:'REQUEST',name:'/api/workspaces/[workspaceId]/datasets/[datasetId]/versions',outcome:'5xx'};
- const eventId='evt_'+randomUUID();
+ const eventId='evt_'+randomUUID().replaceAll('-','');
  try{
   await db.dashboardObservationBucket.create({data:{...authWhere,count:10,totalMs:100,maxMs:20}});
   await db.dashboardObservationBucket.create({data:{...uploadWhere,count:5,totalMs:100,maxMs:20}});
