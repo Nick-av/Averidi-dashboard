@@ -31,7 +31,7 @@ export function validateProductionRuntimeEnv(env,hostDirectory,channel=env.DASHB
  if(!['development','preview','production'].includes(channel)||(env.DASHBOARD_RELEASE_CHANNEL!==undefined&&env.DASHBOARD_RELEASE_CHANNEL!==channel)||(channel!=='production'&&env.DASHBOARD_RELEASE_CHANNEL!==channel))throw Error('RELEASE_RUNTIME_CHANNEL_MISMATCH');
  const publicUrl=new URL(env.DASHBOARD_PUBLIC_URL),origin=new URL(env.DASHBOARD_PUBLIC_ORIGIN);
  const validOrigin=url=>url.protocol==="https:"&&!!url.hostname&&!url.username&&!url.password&&url.pathname==="/"&&!url.search&&!url.hash;
- if(!validOrigin(publicUrl)||!validOrigin(origin)||publicUrl.origin!==origin.origin||(channel==="production"&&(origin.hostname.endsWith(".invalid")||origin.hostname.endsWith(".example"))))throw Error("RELEASE_PUBLIC_ORIGIN_REJECTED");
+ if(!validOrigin(publicUrl)||!validOrigin(origin)||publicUrl.origin!==origin.origin||origin.hostname.endsWith(".invalid")||(channel==="production"&&origin.hostname.endsWith(".example")))throw Error("RELEASE_PUBLIC_ORIGIN_REJECTED");
  if(!/^[a-f0-9]{64}$/.test(env.DASHBOARD_SESSION_SECRET)||!/^[a-f0-9]{64}$/.test(env.DASHBOARD_STORAGE_BACKUP_KEY))throw Error("RELEASE_SECRET_FORMAT_REJECTED");
  if(!/^[1-9][0-9]*$/.test(env.DASHBOARD_SESSION_VERSION))throw Error("RELEASE_SESSION_VERSION_REJECTED");
  if(!/^re_[A-Za-z0-9_]+$/.test(env.DASHBOARD_EMAIL_API_KEY)||env.DASHBOARD_EMAIL_API_KEY.includes("REPLACE"))throw Error("RELEASE_EMAIL_CREDENTIAL_REJECTED");
