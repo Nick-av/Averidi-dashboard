@@ -43,7 +43,7 @@ The private key remains outside the repository. Set the public PEM contents as `
 - Keep a controlled backup and rotation procedure for the private key. A future key rotation should introduce a key ID and a verifier key ring before retiring the current key.
 - CI uses ephemeral test key pairs and never needs a production signing key.
 
-The repository contains the issuer utility but no private signing key. This is intentional: a production private key must be generated and protected by the licence operator, not generated during source-control development.
+The issuer also requires `DASHBOARD_DATABASE_URL` to register the customer and schedule notifications against the hosted Dashboard database. The supplied customer email must belong to a verified Dashboard account. The repository contains the issuer utility but no private signing key. This is intentional: a production private key must be generated and protected by the licence operator, not generated during source-control development.
 
 ## Issuing a licence
 
@@ -86,7 +86,7 @@ The licence is separate from the local PostgreSQL subscription records. Existing
 
 ## Verification
 
-`desktop/licensing/tests/license.test.mjs` covers valid signatures, tampering, installation binding, future activation, expiration, issuer-specified offline grace, perpetual offline licences, atomic activation and expired/mismatched rejection. `desktop/licensing/tests/clock.test.mjs` covers authenticated clock persistence, rollback detection and ledger tampering. CI runs both suites on Windows and macOS architectures.
+`desktop/licensing/tests/license.test.mjs` covers valid signatures, tampering, installation binding, future activation, expiration, fixed 72-hour offline grace, perpetual offline licences, atomic activation and expired/mismatched rejection. `desktop/licensing/tests/clock.test.mjs` covers authenticated clock persistence, rollback detection and ledger tampering. CI runs both suites on Windows and macOS architectures.
 
 Production key provisioning, signing-key custody and actual customer licence issuance are release-operations tasks. They must be completed before signed desktop installers are distributed; no production key is stored in this repository.
 
