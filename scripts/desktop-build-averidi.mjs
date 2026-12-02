@@ -11,7 +11,7 @@ const publicUrl = process.env.AVERIDI_DESKTOP_UPDATE_URL || "https://www.averidi
 
 function fail(code) { throw new Error(code); }
 function run(command, args, cwd, env) {
-  const result = spawnSync(command, args, { cwd, env, stdio: "inherit", shell: process.platform === "win32", windowsHide: true });
+  const result = spawnSync(command, args, { cwd, env, stdio: "inherit", shell: process.platform === "win32" && command.toLowerCase().endsWith(".cmd"), windowsHide: true });
   if (result.error) throw result.error;
   if (result.status !== 0) fail("DESKTOP_RELEASE_COMMAND_FAILED_" + command.replace(/[^A-Za-z0-9]/g, "_"));
 }
