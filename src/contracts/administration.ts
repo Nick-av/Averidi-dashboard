@@ -27,6 +27,7 @@ export const adminOperationCatalog=[
  {path:'/api/admin/v1/connectors',methods:{get:null}},
  {path:'/api/admin/v1/operations',methods:{get:null}},
  {path:'/api/admin/v1/plans',methods:{get:null,put:'PlanChange'}},
+ {path:'/api/admin/v1/discounts',methods:{get:null,put:'BillingDiscountChange'}},
  {path:'/api/admin/v1/billing/events',methods:{get:null}},
  {path:'/api/admin/v1/support',methods:{get:null}},
  {path:'/api/admin/v1/support/{caseId}',methods:{get:null,patch:'SupportUpdate'}},
