@@ -59,7 +59,7 @@ function metadataParts(content, expectedVersion, code) {
 }
 
 export async function prepareDesktopReleaseAssets({ inputDirectory, outputDirectory, version }) {
-  if (!inputDirectory || !outputDirectory || !/^\d+\.\d+\.\d+$/.test(version || "")) {
+  if (!inputDirectory || !outputDirectory || !/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/.test(version || "")) {
     fail("DESKTOP_RELEASE_ASSET_ARGUMENTS_INVALID");
   }
   const sourceFiles = await walk(path.resolve(inputDirectory));
