@@ -2,7 +2,7 @@ name: Local PostgreSQL compatibility proof of concept
 
 on:
   push:
-    branches: [app-creation]
+    branches: [app-creation, dashboard_apps]
     paths:
       - "desktop/poc/local-database/**"
       - "desktop/database/**"
@@ -13,7 +13,7 @@ on:
       - "package-lock.json"
       - ".github/workflows/local-postgres-poc.yml"
   pull_request:
-    branches: [app-creation]
+    branches: [app-creation, dashboard_apps]
     paths:
       - "desktop/poc/local-database/**"
       - "prisma/schema.prisma"

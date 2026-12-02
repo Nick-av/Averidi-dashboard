@@ -2,7 +2,7 @@ name: Desktop application shell
 
 on:
   push:
-    branches: [app-creation]
+    branches: [app-creation, dashboard_apps]
     paths:
       - "desktop/app/**"
       - "desktop/backup/**"
@@ -20,7 +20,7 @@ on:
       - "src/components/auth/DesktopLicense.tsx"
       - ".github/workflows/desktop-app-shell.yml"
   pull_request:
-    branches: [app-creation]
+    branches: [app-creation, dashboard_apps]
     paths:
       - "desktop/app/**"
       - "desktop/backup/**"

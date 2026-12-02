@@ -9,7 +9,7 @@ on:
       - desktop/app/package-lock.json
       - .github/workflows/dependency-security.yml
   push:
-    branches: [main, feature/independent-dashboard, app-creation]
+    branches: [main, feature/independent-dashboard, app-creation, dashboard_apps]
     paths:
       - package.json
       - package-lock.json

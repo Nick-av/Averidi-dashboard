@@ -2,12 +2,12 @@ name: Desktop shell proof of concept
 
 on:
   push:
-    branches: [app-creation]
+    branches: [app-creation, dashboard_apps]
     paths:
       - "desktop/poc/electron/**"
       - ".github/workflows/desktop-shell-poc.yml"
   pull_request:
-    branches: [app-creation]
+    branches: [app-creation, dashboard_apps]
     paths:
       - "desktop/poc/electron/**"
       - ".github/workflows/desktop-shell-poc.yml"

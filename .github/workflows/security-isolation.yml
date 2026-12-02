@@ -2,7 +2,7 @@ name: Cross-delivery security and isolation acceptance
 
 on:
   push:
-    branches: [app-creation]
+    branches: [app-creation, dashboard_apps]
     paths:
       - "src/server/**"
       - "src/features/storage/**"
@@ -19,7 +19,7 @@ on:
       - ".github/workflows/security-isolation.yml"
       - ".github/workflows/desktop-security.yml"
   pull_request:
-    branches: [app-creation]
+    branches: [app-creation, dashboard_apps]
     paths:
       - "src/server/**"
       - "src/features/storage/**"

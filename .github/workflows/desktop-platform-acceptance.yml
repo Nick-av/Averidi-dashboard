@@ -2,7 +2,7 @@ name: Desktop Windows and macOS acceptance
 
 on:
   push:
-    branches: [app-creation]
+    branches: [app-creation, dashboard_apps]
     paths:
       - "desktop/app/**"
       - "desktop/backup/**"
@@ -19,7 +19,7 @@ on:
       - "next.config.ts"
       - ".github/workflows/desktop-platform-acceptance.yml"
   pull_request:
-    branches: [app-creation]
+    branches: [app-creation, dashboard_apps]
     paths:
       - "desktop/app/**"
       - "desktop/backup/**"

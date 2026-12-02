@@ -2,7 +2,7 @@ name: Dashboard performance and reliability acceptance
 
 on:
   push:
-    branches: [app-creation]
+    branches: [app-creation, dashboard_apps]
     paths:
       - "src/engines/**"
       - "src/worker/**"
@@ -18,7 +18,7 @@ on:
       - "package-lock.json"
       - ".github/workflows/performance-reliability.yml"
   pull_request:
-    branches: [app-creation]
+    branches: [app-creation, dashboard_apps]
     paths:
       - "src/engines/**"
       - "src/worker/**"

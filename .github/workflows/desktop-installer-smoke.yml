@@ -2,7 +2,7 @@ name: Desktop installer build and install smoke tests
 
 on:
   push:
-    branches: [app-creation]
+    branches: [app-creation, dashboard_apps]
     paths:
       - "desktop/app/**"
       - "desktop/backup/**"
@@ -24,7 +24,7 @@ on:
       - "tests/approved-sales-design.test.ts"
       - "tests/fixtures/approved-sales-data.ts"
   pull_request:
-    branches: [app-creation]
+    branches: [app-creation, dashboard_apps]
     paths:
       - "desktop/app/**"
       - "desktop/backup/**"

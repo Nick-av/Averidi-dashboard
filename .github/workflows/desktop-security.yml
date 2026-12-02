@@ -2,7 +2,7 @@ name: Desktop security acceptance
 
 on:
   push:
-    branches: [app-creation]
+    branches: [app-creation, dashboard_apps]
     paths:
       - "desktop/app/**"
       - "desktop/backup/**"
@@ -11,7 +11,7 @@ on:
       - "src/server/windows-storage-acl.*"
       - ".github/workflows/desktop-security.yml"
   pull_request:
-    branches: [app-creation]
+    branches: [app-creation, dashboard_apps]
     paths:
       - "desktop/app/**"
       - "desktop/backup/**"

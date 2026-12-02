@@ -2,7 +2,7 @@ name: Desktop local runtime proof of concept
 
 on:
   push:
-    branches: [app-creation]
+    branches: [app-creation, dashboard_apps]
     paths:
       - "desktop/runtime/**"
       - "src/worker/**"
