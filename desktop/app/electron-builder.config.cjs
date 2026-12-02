@@ -36,7 +36,7 @@ build.win = {
   target: ["nsis"],
   verifyUpdateCodeSignature: true,
   signExts: [".dll", ".node"],
-  ...(releaseBuild ? { publisherName: [windowsPublisherName] } : {})
+  ...(windowsPublisherName ? { publisherName: [windowsPublisherName] } : {})
 };
 build.nsis = {
   ...build.nsis,

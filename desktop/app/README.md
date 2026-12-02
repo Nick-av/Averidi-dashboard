@@ -81,6 +81,7 @@ The installed desktop application uses the pinned `electron-updater` runtime and
 
 - Packaged Windows NSIS and macOS DMG/ZIP builds read their update feed from the generated `resources/app-update.yml`. The feed is configured at build time; no update host is hard-coded in the application.
 - Set `AVERIDI_DESKTOP_UPDATE_URL` to the HTTPS base URL for the official update feed. The configuration rejects plain HTTP, loopback hosts, embedded credentials, query strings and fragments.
+- Windows signed releases must set `AVERIDI_WINDOWS_PUBLISHER_NAME` to the exact publisher name reported by the release certificate (the certificate subject or its simple common name). This value is embedded in the Windows updater configuration and is required so downloaded updates are checked against the same publisher that signed the installed application.
 - A packaged release build must set `AVERIDI_DESKTOP_RELEASE_BUILD=true`. The builder then requires the update feed and `forceCodeSigning`; Windows update signature verification is explicitly enabled. macOS automatic updates require a signed application.
 - The updater checks 30 seconds after startup and every six hours while the application is running. Users can also select **Check for Updates** from the native application menu.
 - Updates are not downloaded without user approval. Download progress is reflected in the application menu. Once the updater has verified the downloaded package, the user can restart immediately or install later.
@@ -94,6 +95,8 @@ For a release build, configure these environment variables before invoking elect
 ```sh
 AVERIDI_DESKTOP_RELEASE_BUILD=true
 AVERIDI_DESKTOP_UPDATE_URL=https://your-approved-update-host/desktop
+# Windows releases only: exact Authenticode publisher identity
+AVERIDI_WINDOWS_PUBLISHER_NAME=Your Verified Publisher Name
 ```
 
 The URL above is an example only. The actual host must be selected and provisioned during release preparation. Do not put access tokens or credentials in the URL. The local development `pack` command does not require an update feed and does not create a customer release.
