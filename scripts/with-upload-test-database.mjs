@@ -52,9 +52,11 @@ try{
  run(process.execPath,['--import','tsx','scripts/check-database.mjs'],runtimeEnv);
  const testEnv={...baseEnv,DASHBOARD_DATABASE_URL:runtimeUrl};
  child=spawn(command,args,{cwd:root,env:testEnv,stdio:'inherit',shell:false});
- exitCode=await new Promise((resolve,reject)=>{
-  child.once('error',reject);
-  child.once('exit',code=>resolve(code??1));
+ exitCode=await new Promise(resolve=>{
+  let settled=false;
+  const finish=code=>{if(settled)return;settled=true;child=null;resolve(code);};
+  child.once('error',()=>finish(1));
+  child.once('exit',code=>finish(code??1));
  });
 }catch(error){
  console.error(error instanceof Error?error.message:'UPLOAD_HTTP_TEST_DATABASE_FAILED');
