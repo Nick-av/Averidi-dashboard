@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
 import {readdir,readFile} from 'node:fs/promises';
 import path from 'node:path';
-import ts from 'typescript';
+import ts from '@typescript/typescript6';
 import {dashboardDb as db} from '../src/server/db';
 import {listWorkspaceRoles,mutateWorkspaceRole} from '../src/features/permissions/service';
 import {workspacePolicy,assertCustomPermission} from '../src/features/permissions/policy';
