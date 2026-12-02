@@ -77,6 +77,15 @@ test("desktop protocol forwards only the fixed application host to loopback", as
   assert.equal(captured.options.headers.get("x-forwarded-proto"), "https");
 });
 
+test("desktop protocol supports a separate preview scheme without accepting the production scheme", async () => {
+  const handler = createDesktopProtocolHandler({
+    port: 38123, scheme: "averidi-preview",
+    fetchImpl: async () => new Response("preview", { status: 200 })
+  });
+  assert.equal((await handler(new Request("averidi-preview://app/dashboard/app/"))).status, 200);
+  assert.equal((await handler(new Request("averidi://app/dashboard/app/"))).status, 404);
+});
+
 test("desktop protocol rejects foreign hosts credentials and unsupported methods", async () => {
   const handler = createDesktopProtocolHandler({ port: 38123, fetchImpl: async () => new Response("unexpected") });
   const request = url => ({ url, method: "GET", headers: new Headers(), body: null });
@@ -172,6 +181,7 @@ test("desktop startup initializes local data and database, migrates, then starts
     return { stop: async () => events.push("stop-server") };
   };
   const runtime = await startDesktopApplication(commonOptions({
+    protocolScheme: "averidi-preview",
     runtimeModules: modules,
     runMigrations: async ({ env }) => {
       assert.equal(env.DASHBOARD_MIGRATION_DATABASE_URL, databaseUrl);
@@ -179,7 +189,7 @@ test("desktop startup initializes local data and database, migrates, then starts
     }
   }));
   assert.deepEqual(events, ["directories", "database", "migrations", "worker", "server"]);
-  assert.equal(runtime.applicationOrigin, "averidi://app/dashboard/app/");
+  assert.equal(runtime.applicationOrigin, "averidi-preview://app/dashboard/app/");
   await runtime.stop();
   await runtime.stop();
   assert.deepEqual(events.slice(-3), ["stop-worker", "stop-server", "stop-database"]);

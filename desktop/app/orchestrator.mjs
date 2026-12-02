@@ -30,7 +30,7 @@ async function reservePort() {
   return port;
 }
 
-function validateConfiguration({ userDataPath, runtimeResourceRoot, applicationRoot, nodeExecutable, releaseMode }) {
+function validateConfiguration({ userDataPath, runtimeResourceRoot, applicationRoot, nodeExecutable, releaseMode, protocolScheme }) {
   for (const [value, code] of [
     [userDataPath, "DESKTOP_SHELL_USER_DATA_PATH_REQUIRED"],
     [runtimeResourceRoot, "DESKTOP_SHELL_RUNTIME_RESOURCE_ROOT_REQUIRED"],
@@ -40,6 +40,7 @@ function validateConfiguration({ userDataPath, runtimeResourceRoot, applicationR
     if (typeof value !== "string" || !path.isAbsolute(value)) throw new Error(code);
   }
   if (!["OFF", "BETA", "GENERAL"].includes(releaseMode)) throw new Error("DESKTOP_SHELL_RELEASE_MODE_REQUIRED");
+  if (typeof protocolScheme !== "string" || !/^[a-z][a-z0-9+.-]*$/.test(protocolScheme)) throw new Error("DESKTOP_SHELL_PROTOCOL_SCHEME_REQUIRED");
 }
 
 const connectorProviders = [
@@ -86,6 +87,7 @@ export async function startDesktopApplication({
   safeStorage,
   runtimeModules,
   releaseMode = "GENERAL",
+  protocolScheme = "averidi",
   connectorEnvironment = process.env,
   licensePublicKey = process.env.AVERIDI_DESKTOP_LICENSE_PUBLIC_KEY ?? "",
   startDatabase,
@@ -96,7 +98,7 @@ export async function startDesktopApplication({
   prepareDataDirectories,
   allocatePort = reservePort
 }) {
-  validateConfiguration({ userDataPath, runtimeResourceRoot, applicationRoot, nodeExecutable, releaseMode });
+  validateConfiguration({ userDataPath, runtimeResourceRoot, applicationRoot, nodeExecutable, releaseMode, protocolScheme });
   const modules = runtimeModules ?? await loadDesktopRuntimeModules(runtimeResourceRoot);
   const prepareDirectories = prepareDataDirectories ?? modules.prepareDesktopDataDirectories;
   const startLocalDatabase = startDatabase ?? modules.startLocalPostgres;
@@ -229,7 +231,7 @@ export async function startDesktopApplication({
     adminUrl.password = secrets.databaseAdminPassword;
     adminUrl.pathname = "/postgres";
     return Object.freeze({
-      applicationOrigin: "averidi://app/dashboard/app/",
+      applicationOrigin: protocolScheme + "://app/dashboard/app/",
       backendOrigin: publicOrigin,
       directories,
       ports: Object.freeze({ workerHealthPort, webPort }),

@@ -2,7 +2,7 @@
 
 const path = require("node:path");
 const packageJson = require("./package.json");
-const { validateDesktopChannelFeedUrl, validateDesktopReleaseVersion } = require("./update-feed.cjs");
+const { desktopChannelAppId, desktopChannelProductName, desktopChannelProtocolScheme, validateDesktopChannelFeedUrl, validateDesktopReleaseVersion } = require("./update-feed.cjs");
 
 const releaseBuild = process.env.AVERIDI_DESKTOP_RELEASE_BUILD === "true";
 const configuredUrl = process.env.AVERIDI_DESKTOP_UPDATE_URL;
@@ -10,6 +10,7 @@ const channel = process.env.AVERIDI_DESKTOP_CHANNEL || "production";
 const version = process.env.AVERIDI_DESKTOP_VERSION || packageJson.version;
 const windowsPublisherName = process.env.AVERIDI_WINDOWS_PUBLISHER_NAME?.trim();
 const build = structuredClone(packageJson.build);
+const productName = desktopChannelProductName(channel);
 const iconDirectory = path.join(__dirname, "build", "icons");
 
 if (!["development", "preview", "production"].includes(channel)) throw new Error("AVERIDI_DESKTOP_CHANNEL_INVALID");
@@ -28,8 +29,10 @@ if (releaseBuild && !process.env.AVERIDI_DESKTOP_LICENSE_PUBLIC_KEY?.trim()) {
 }
 
 build.extraMetadata = { ...(build.extraMetadata || {}), version };
+build.appId = desktopChannelAppId(channel);
+build.productName = productName;
 build.directories = { ...(build.directories || {}), buildResources: "build" };
-build.protocols = [{ name: "Averidi Dashboard", schemes: ["averidi"] }];
+build.protocols = [{ name: productName, schemes: [desktopChannelProtocolScheme(channel)] }];
 build.win = {
   ...build.win,
   icon: path.join(iconDirectory, "averidi-dashboard.ico"),
@@ -49,8 +52,8 @@ build.nsis = {
   createStartMenuShortcut: true,
   runAfterFinish: true,
   deleteAppDataOnUninstall: false,
-  shortcutName: "Averidi Dashboard",
-  uninstallDisplayName: "Averidi Dashboard"
+  shortcutName: productName,
+  uninstallDisplayName: productName
 };
 build.mac = {
   ...build.mac,
@@ -67,7 +70,7 @@ build.mac = {
 build.dmg = {
   ...(build.dmg || {}),
   sign: releaseBuild,
-  title: "Averidi Dashboard",
+  title: productName,
   contents: [
     { x: 130, y: 220, type: "file" },
     { x: 410, y: 220, type: "link", path: "/Applications" }

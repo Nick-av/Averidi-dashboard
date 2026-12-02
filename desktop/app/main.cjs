@@ -5,9 +5,18 @@ const path = require('node:path');
 const { randomBytes } = require('node:crypto');
 const { readFileSync } = require('node:fs');
 const { open, readFile, lstat, realpath } = require('node:fs/promises');
+const { desktopChannelFromVersion, normalizeDesktopChannel, desktopChannelProtocolScheme } = require('./update-feed.cjs');
+
+const desktopChannel = app.isPackaged
+  ? desktopChannelFromVersion(app.getVersion())
+  : normalizeDesktopChannel(process.env.AVERIDI_DESKTOP_CHANNEL || 'development');
+const desktopProtocolScheme = desktopChannelProtocolScheme(desktopChannel);
+if (desktopChannel !== 'production') {
+  app.setPath('userData', path.join(app.getPath('appData'), 'Averidi Dashboard ' + desktopChannel));
+}
 
 protocol.registerSchemesAsPrivileged([{
-  scheme: 'averidi',
+  scheme: desktopProtocolScheme,
   privileges: { standard: true, secure: true, supportFetchAPI: true }
 }]);
 
@@ -239,7 +248,7 @@ function createMainWindow() {
   mainWindow.webContents.on('will-navigate', (event, target) => {
     try {
       const url = new URL(target);
-      if (url.protocol !== 'averidi:' || url.hostname !== 'app') event.preventDefault();
+      if (url.protocol !== desktopProtocolScheme + ':' || url.hostname !== 'app') event.preventDefault();
     } catch { event.preventDefault(); }
   });
   mainWindow.once('ready-to-show', () => mainWindow?.show());
@@ -266,8 +275,9 @@ if (!app.requestSingleInstanceLock()) {
     try {
       runtime = await startRuntime();
       const { createDesktopProtocolHandler } = await import('./protocol-proxy.mjs');
-      await protocol.handle('averidi', createDesktopProtocolHandler({
+      await protocol.handle(desktopProtocolScheme, createDesktopProtocolHandler({
         port: runtime.ports.webPort,
+        scheme: desktopProtocolScheme,
         fetchImpl: (url, options) => net.fetch(url, options)
       }));
       session.defaultSession.setPermissionRequestHandler((_contents, _permission, callback) => callback(false));

@@ -23,17 +23,33 @@ function normalizeDesktopChannel(value = "production") {
   if (!Object.prototype.hasOwnProperty.call(CHANNELS, value)) throw new Error("DESKTOP_UPDATE_CHANNEL_INVALID");
   return value;
 }
+function desktopChannelFromVersion(value) {
+  if (typeof value !== "string" || !/^\d+\.\d+\.\d+(?:-(?:dev|rc)\.(?:0|[1-9]\d*))?(?:\+[0-9A-Za-z.-]+)?$/.test(value)) throw new Error("DESKTOP_RELEASE_VERSION_INVALID");
+  if (/-dev\./.test(value)) return "development";
+  if (/-rc\./.test(value)) return "preview";
+  return "production";
+}
+function desktopChannelAppId(value = "production") {
+  const channel = normalizeDesktopChannel(value);
+  return channel === "production" ? "com.averidi.dashboard.desktop" : "com.averidi.dashboard.desktop." + channel;
+}
+function desktopChannelProductName(value = "production") {
+  const channel = normalizeDesktopChannel(value);
+  return channel === "production" ? "Averidi Dashboard" : "Averidi Dashboard " + channel[0].toUpperCase() + channel.slice(1);
+}
+function desktopChannelProtocolScheme(value = "production") {
+  const channel = normalizeDesktopChannel(value);
+  return channel === "production" ? "averidi" : "averidi-" + channel;
+}
 function desktopChannelConfig(value = "production") {
   const channel = normalizeDesktopChannel(value);
-  return Object.freeze({ name: channel, ...CHANNELS[channel], updateUrl: "https://downloads.averidi.com" + CHANNELS[channel].path });
+  return Object.freeze({ name: channel, ...CHANNELS[channel], appId: desktopChannelAppId(channel),
+    productName: desktopChannelProductName(channel), protocolScheme: desktopChannelProtocolScheme(channel),
+    updateUrl: "https://downloads.averidi.com" + CHANNELS[channel].path });
 }
 function validateDesktopReleaseVersion(value, channel = "production") {
   const normalized = normalizeDesktopChannel(channel);
-  if (typeof value !== "string" || !/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/.test(value)) {
-    throw new Error("DESKTOP_RELEASE_VERSION_INVALID");
-  }
-  const prerelease = /^\d+\.\d+\.\d+-/.test(value);
-  if ((normalized === "production") === prerelease) throw new Error("DESKTOP_RELEASE_VERSION_CHANNEL_MISMATCH");
+  if (desktopChannelFromVersion(value) !== normalized) throw new Error("DESKTOP_RELEASE_VERSION_CHANNEL_MISMATCH");
   return value;
 }
 function validateDesktopUpdateManifestVersions(manifests, channel = "production") {
@@ -57,4 +73,9 @@ function validateDesktopChannelFeedUrl(value, channel = "production") {
   return url.toString().replace(/\/$/, "");
 }
 
-module.exports = { validateUpdateFeedUrl, normalizeDesktopChannel, desktopChannelConfig, validateDesktopChannelFeedUrl, validateDesktopReleaseVersion, validateDesktopUpdateManifestVersions };
+module.exports = {
+  validateUpdateFeedUrl, normalizeDesktopChannel, desktopChannelFromVersion,
+  desktopChannelAppId, desktopChannelProductName, desktopChannelProtocolScheme,
+  desktopChannelConfig, validateDesktopChannelFeedUrl, validateDesktopReleaseVersion,
+  validateDesktopUpdateManifestVersions
+};

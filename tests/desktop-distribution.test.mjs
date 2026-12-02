@@ -45,10 +45,10 @@ test("Averidi native release builder requires platform signing and verifies sign
   assert.match(builder, /CSC_LINK/);
   assert.match(builder, /CSC_KEY_PASSWORD/);
   assert.match(builder, /AVERIDI_APPLE_TEAM_ID/);
-  assert.match(builder, /Identifier=com\.averidi\.dashboard\.desktop/);
+  assert.match(builder, /desktopChannelAppId\(channel\)/);
   assert.match(builder, /pack:release/);
   assert.match(builder, /AVERIDI_APPLE_TEAM_ID/);
-  assert.match(builder, /Identifier=com\.averidi\.dashboard\.desktop/);
+  assert.match(builder, /desktopChannelAppId\(channel\)/);
   assert.match(builder, /pack:release/);
   assert.match(builder, /APPLE_API_KEY_ID/);
   assert.match(builder, /APPLE_API_ISSUER/);
@@ -60,6 +60,11 @@ test("Averidi native release builder requires platform signing and verifies sign
   assert.equal(desktopChannelConfig("production").updateUrl, "https://downloads.averidi.com/desktop");
   assert.equal(desktopChannelConfig("preview").updateUrl, "https://downloads.averidi.com/desktop/preview");
   assert.equal(desktopChannelConfig("development").updateUrl, "https://downloads.averidi.com/desktop/development");
+  const shell = await read("desktop/app/main.cjs");
+  const proxy = await read("desktop/app/protocol-proxy.mjs");
+  assert.match(shell, /desktopChannelFromVersion/);
+  assert.match(shell, /app\.setPath\('userData'/);
+  assert.match(proxy, /scheme = "averidi"/);
 });
 
 test("Averidi release assembly and publishing validate assets before exposing update manifests", async () => {

@@ -80,7 +80,7 @@ Desktop builds now support three isolated generic update feeds:
 | Preview | `1.2.3-rc.1` | `https://downloads.averidi.com/desktop/preview` | `desktop/preview` |
 | Production | `1.2.3` | `https://downloads.averidi.com/desktop` | `desktop` |
 
-The production feed path remains unchanged so already-installed production clients retain their update source. Each channel has its own manifests and artifacts; a preview or development publish cannot overwrite production's `latest.yml` or `latest-mac.yml`.
+The production feed path remains unchanged so already-installed production clients retain their update source. Each channel has its own manifests and artifacts; a preview or development publish cannot overwrite production's `latest.yml` or `latest-mac.yml`. Production retains its existing application identifier, display name, protocol scheme and local data directory. Preview and development use distinct app identifiers, names, protocol schemes and local data directories, so installing them side by side cannot replace the production installation or share its customer database, files, settings or licence state. Version suffixes are enforced: stable versions for production, `-rc.N` for preview and `-dev.N` for development.
 
 Build all native platforms for the same version and channel:
 
@@ -97,6 +97,8 @@ AVERIDI_DESKTOP_CHANNEL=preview npm run desktop:publish:averidi
 ```
 
 The publisher validates the channel URL and storage prefix, verifies checksums, uploads installer packages first, then publishes the channel manifests last. Preview and development versions are prereleases and the desktop updater permits prerelease updates only when the installed app version itself has a prerelease suffix. Stable production versions do not opt into prerelease updates.
+
+Development and preview installers use distinct application identifiers, display names, protocol schemes and local user-data directories. Production retains its existing application identifier, protocol scheme and user-data location, preserving installed customers' existing data. A development or preview install therefore cannot replace the production app or open its local database, uploads, settings or licence state.
 
 Desktop customer data, local database, settings and licence state remain on the customer's device during an update. The updater must not migrate or remove customer data as part of replacing application binaries.
 

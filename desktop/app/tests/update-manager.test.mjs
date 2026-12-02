@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { EventEmitter } from "node:events";
 import { spawnSync } from "node:child_process";
 import { createDesktopUpdateManager, hasSecureUpdateFeed } from "../update-manager.mjs";
-import { validateUpdateFeedUrl, desktopChannelConfig, validateDesktopChannelFeedUrl, validateDesktopReleaseVersion, validateDesktopUpdateManifestVersions } from "../update-feed.cjs";
+import { validateUpdateFeedUrl, desktopChannelConfig, desktopChannelFromVersion, validateDesktopChannelFeedUrl, validateDesktopReleaseVersion, validateDesktopUpdateManifestVersions } from "../update-feed.cjs";
 
 function fixture({ packaged = true, feedConfigured = true, dialogResponses = [1], version = "0.9.0" } = {}) {
   const updater = new EventEmitter();
@@ -37,12 +37,23 @@ test("isolates development, preview and production update feeds", () => {
   assert.equal(desktopChannelConfig("preview").updateUrl, "https://downloads.averidi.com/desktop/preview");
   assert.equal(desktopChannelConfig("development").updateUrl, "https://downloads.averidi.com/desktop/development");
   assert.equal(desktopChannelConfig("preview").storagePrefix, "desktop/preview");
+  assert.equal(desktopChannelConfig("production").appId, "com.averidi.dashboard.desktop");
+  assert.equal(desktopChannelConfig("preview").appId, "com.averidi.dashboard.desktop.preview");
+  assert.equal(desktopChannelConfig("development").appId, "com.averidi.dashboard.desktop.development");
+  assert.equal(desktopChannelConfig("preview").productName, "Averidi Dashboard Preview");
+  assert.equal(desktopChannelConfig("development").protocolScheme, "averidi-development");
+  assert.equal(desktopChannelFromVersion("1.2.3"), "production");
+  assert.equal(desktopChannelFromVersion("1.2.3-rc.1"), "preview");
+  assert.equal(desktopChannelFromVersion("1.2.3-dev.4"), "development");
+  assert.throws(() => desktopChannelFromVersion("1.2.3-beta.1"), /DESKTOP_RELEASE_VERSION_INVALID/);
   assert.throws(() => desktopChannelConfig("staging"), /DESKTOP_UPDATE_CHANNEL_INVALID/);
   assert.equal(validateDesktopReleaseVersion("1.2.3", "production"), "1.2.3");
   assert.equal(validateDesktopReleaseVersion("1.2.3-rc.1", "preview"), "1.2.3-rc.1");
   assert.equal(validateDesktopReleaseVersion("1.2.3-dev.4", "development"), "1.2.3-dev.4");
   assert.throws(() => validateDesktopReleaseVersion("1.2.3-rc.1", "production"), /DESKTOP_RELEASE_VERSION_CHANNEL_MISMATCH/);
   assert.throws(() => validateDesktopReleaseVersion("1.2.3", "preview"), /DESKTOP_RELEASE_VERSION_CHANNEL_MISMATCH/);
+  assert.throws(() => validateDesktopReleaseVersion("1.2.3-dev.4", "preview"), /DESKTOP_RELEASE_VERSION_CHANNEL_MISMATCH/);
+  assert.throws(() => validateDesktopReleaseVersion("1.2.3-rc.1", "development"), /DESKTOP_RELEASE_VERSION_CHANNEL_MISMATCH/);
   assert.equal(validateDesktopUpdateManifestVersions(["version: 1.2.3", "version: 1.2.3"], "production"), "1.2.3");
   assert.equal(validateDesktopUpdateManifestVersions(["version: 1.2.3-rc.1", "version: 1.2.3-rc.1"], "preview"), "1.2.3-rc.1");
   assert.throws(() => validateDesktopUpdateManifestVersions(["version: 1.2.3", "version: 1.2.4"], "production"), /DESKTOP_UPDATE_MANIFEST_VERSION_MISMATCH/);

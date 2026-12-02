@@ -1,4 +1,3 @@
-const APP_SCHEME = "averidi:";
 const APP_HOST = "app";
 
 function copyResponseHeaders(source, backendOrigin, appOrigin) {
@@ -29,18 +28,18 @@ function copyResponseHeaders(source, backendOrigin, appOrigin) {
  * The main process rewrites the request origin because the existing production
  * CSRF boundary intentionally accepts HTTPS origins only.
  */
-export function createDesktopProtocolHandler({ port, fetchImpl }) {
-  if (!Number.isInteger(port) || port < 1024 || port > 65535 || typeof fetchImpl !== "function") {
-    throw new Error("DESKTOP_SHELL_INVALID_PROTOCOL_CONFIGURATION");
-  }
+export function createDesktopProtocolHandler({ port, fetchImpl, scheme = "averidi" }) {
+  if (!Number.isInteger(port) || port < 1024 || port > 65535 || typeof fetchImpl !== "function" ||
+      typeof scheme !== "string" || !/^[a-z][a-z0-9+.-]*$/.test(scheme)) throw new Error("DESKTOP_SHELL_INVALID_PROTOCOL_CONFIGURATION");
   const backendOrigin = `http://127.0.0.1:${port}`;
   const publicOrigin = `https://127.0.0.1:${port}`;
-  const appOrigin = "averidi://app";
+  const appScheme = scheme + ":";
+  const appOrigin = scheme + "://app";
 
   return async function handle(request) {
     let source;
     try { source = new URL(request.url); } catch { return new Response("Not found", { status: 404 }); }
-    if (source.protocol !== APP_SCHEME || source.hostname !== APP_HOST || source.username || source.password || source.port || source.hash) {
+    if (source.protocol !== appScheme || source.hostname !== APP_HOST || source.username || source.password || source.port || source.hash) {
       return new Response("Not found", { status: 404, headers: { "cache-control": "no-store" } });
     }
     if (!["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"].includes(request.method)) {
