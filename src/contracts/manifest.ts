@@ -87,7 +87,7 @@ export const dashboardContractManifest={
  enabled:false,
  securitySchemes:{
   ecosystemBearer:{type:'HTTP bearer JWT',purpose:'averidi-dashboard-ecosystem-v1',maximumTokenLifetimeSeconds:300,workspaceAllowlistRequired:true},
-  adminBearer:{type:'HTTP bearer JWT',purpose:'averidi-dashboard-admin-v1 or independently verified administrative OIDC access token',permissions:['dashboard:read','dashboard:manage']}
+  adminBearer:{type:'HTTP bearer JWT',purpose:'short-lived JWT signed by the Averidi website admin bridge for the averidi-dashboard audience',permissions:['dashboard:read','dashboard:manage']}
  },
  operations:{integration:integrationOperations,administration:administrationOperations},
  eventContract:{
