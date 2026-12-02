@@ -27,6 +27,15 @@ function desktopChannelConfig(value = "production") {
   const channel = normalizeDesktopChannel(value);
   return Object.freeze({ name: channel, ...CHANNELS[channel], updateUrl: "https://downloads.averidi.com" + CHANNELS[channel].path });
 }
+function validateDesktopReleaseVersion(value, channel = "production") {
+  const normalized = normalizeDesktopChannel(channel);
+  if (typeof value !== "string" || !/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/.test(value)) {
+    throw new Error("DESKTOP_RELEASE_VERSION_INVALID");
+  }
+  const prerelease = /^\d+\.\d+\.\d+-/.test(value);
+  if ((normalized === "production") === prerelease) throw new Error("DESKTOP_RELEASE_VERSION_CHANNEL_MISMATCH");
+  return value;
+}
 function validateDesktopChannelFeedUrl(value, channel = "production") {
   const url = new URL(validateUpdateFeedUrl(value));
   const expected = desktopChannelConfig(channel);
@@ -36,4 +45,4 @@ function validateDesktopChannelFeedUrl(value, channel = "production") {
   return url.toString().replace(/\/$/, "");
 }
 
-module.exports = { validateUpdateFeedUrl, normalizeDesktopChannel, desktopChannelConfig, validateDesktopChannelFeedUrl };
+module.exports = { validateUpdateFeedUrl, normalizeDesktopChannel, desktopChannelConfig, validateDesktopChannelFeedUrl, validateDesktopReleaseVersion };
