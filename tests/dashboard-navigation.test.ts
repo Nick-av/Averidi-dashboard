@@ -11,7 +11,6 @@ test('workspace navigation remains visible on finished dashboards and keeps prim
  assert.match(navigation,/pathname\?\.includes\(root\+'\/views\/'\)/);
  assert.match(navigation,/item\('\/monitoring','Monitoring'/);
  assert.doesNotMatch(navigation,/item\('\/connectors','Connections'/);
- assert.doesNotMatch(navigation,/item\('\/connectors','Connections'/);
  const settings=read('../src/app/workspaces/[workspaceId]/settings/page.tsx');assert.match(settings,/Connections/);
 });
 
