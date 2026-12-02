@@ -22,7 +22,9 @@ const databaseOptions = {
 let localDatabase;
 let prisma;
 try {
+  console.log("[local-postgres-poc] preparing disposable PostgreSQL cluster");
   localDatabase = await startLocalPostgres(databaseOptions);
+  console.log("[local-postgres-poc] PostgreSQL is accepting local connections; starting migration deployment");
   const databaseUrl = new URL(localDatabase.databaseUrl);
 
   const migration = spawnSync(process.execPath, ["--import", "tsx", "scripts/migrate-database.mjs"], {
@@ -33,10 +35,12 @@ try {
       DASHBOARD_MIGRATION_DATABASE_URL: databaseUrl.toString()
     },
     stdio: "inherit",
-    windowsHide: true
+    windowsHide: true,
+    timeout: 900_000
   });
-  if (migration.error) throw migration.error;
+  if (migration.error) throw new Error("Local PostgreSQL migration deployment did not complete: " + migration.error.message, { cause: migration.error });
   assert.equal(migration.status, 0, "The complete existing Prisma migration history must deploy to the local PostgreSQL cluster.");
+  console.log("[local-postgres-poc] all Prisma migrations deployed; checking schema and PostgreSQL features");
 
   prisma = createDashboardPrismaClient(repositoryRoot, databaseUrl.toString());
 
@@ -99,6 +103,7 @@ try {
     `;
   });
 
+  console.log("[local-postgres-poc] PostgreSQL schema and native feature checks passed; exercising Prisma CRUD and relations");
   // Exercise Prisma Client CRUD, relational constraints and cascades on disposable records.
   await prisma.$transaction(async transaction => {
     const workspace = await transaction.dashboardWorkspace.create({
@@ -132,8 +137,10 @@ try {
   }, null, 2));
   await prisma.$disconnect();
   prisma = undefined;
+  console.log("[local-postgres-poc] CRUD passed; stopping and restarting the local PostgreSQL cluster");
   await localDatabase.stop();
   localDatabase = await startLocalPostgres(databaseOptions);
+  console.log("[local-postgres-poc] PostgreSQL restarted; verifying persistent migration history");
   const restartClient = createDashboardPrismaClient(repositoryRoot, localDatabase.databaseUrl);
   try {
     const [restartCheck] = await restartClient.$queryRaw`SELECT count(*)::int AS count FROM "_prisma_migrations" WHERE finished_at IS NOT NULL AND rolled_back_at IS NULL`;
