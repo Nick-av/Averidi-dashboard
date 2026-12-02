@@ -44,7 +44,7 @@ test('installation is private, content addressed, idempotent and cannot select a
 });
 test('runtime credentials remain outside builds; unsafe environment keys, other-product targets and owner leakage are rejected',async()=>{
  const f=await fixture();try{
-  const host=path.join(f.root,'host');await initializeHost(host);const file=path.join(host,'runtime.json'),settings={port:39001,env:validEnv(path.join(f.root,'storage'))};
+  const host=path.join(f.root,'host');await initializeHost(host);const file=path.join(host,'runtime.json'),settings={port:39001,env:validEnv(path.join(path.dirname(f.root),'dashboard-storage-'+path.basename(f.root)))};
   await writeFile(file,JSON.stringify(settings),{mode:0o600});const config=await runtimeSettings(host);assert.equal(config.env.DASHBOARD_RELEASE_MODE,'OFF');assert.equal(config.env.DASHBOARD_MIGRATION_DATABASE_URL,'');assert.equal(config.env.DASHBOARD_WORKER_ENABLED,'true');assert.equal(Reflect.get(config.env,'DATABASE_URL'),undefined);assert.equal(Reflect.get(config.env,'NODE_OPTIONS'),undefined);
   for(const extra of [{NODE_OPTIONS:'--require evil'},{DASHBOARD_MIGRATION_DATABASE_URL:'postgresql://owner:secret@db/dashboard'},{DASHBOARD_EXTERNAL_INTEGRATIONS_ENABLED:'true'},{DASHBOARD_DATABASE_URL:'postgresql://website:secret@db/sales_solutions'},{DASHBOARD_STORAGE_ROOT:path.join(host,'releases','uploads')},{DASHBOARD_SESSION_SECRET:'short'},{DASHBOARD_PUBLIC_ORIGIN:'http://dashboard.example.test'},{DASHBOARD_BILLING_ENABLED:'true'},{DASHBOARD_DATA_CONNECTORS_ENABLED:'true'},{DASHBOARD_EMAIL_API_KEY:'missing'}]){await writeFile(file,JSON.stringify({...settings,env:{...settings.env,...extra}}));await assert.rejects(runtimeSettings(host),/RELEASE_/);}
   await writeFile(file,JSON.stringify(settings));await chmod(file,0o644);await assert.rejects(runtimeSettings(host),/PRIVATE_CONFIG/);
@@ -54,7 +54,7 @@ test('runtime credentials remain outside builds; unsafe environment keys, other-
 
 test('production configuration enables billing and connectors only with valid provider credentials and independent secrets',async()=>{
  const f=await fixture();try{
-  const base=validEnv(path.join(f.root,'storage'));
+  const base=validEnv(path.join(path.dirname(f.root),'dashboard-storage-'+path.basename(f.root)));
   const stripe={DASHBOARD_BILLING_ENABLED:'true',DASHBOARD_BILLING_SELF_SERVICE_ENABLED:'true',DASHBOARD_BILLING_STRIPE_MODE:'test',DASHBOARD_BILLING_STRIPE_SECRET_KEY:'sk_test_12345678',DASHBOARD_BILLING_STRIPE_WEBHOOK_SECRET:'whsec_1234567890123456'};
   assert.throws(()=>validateProductionRuntimeEnv({...base,...stripe},f.root),/RELEASE_PAYPAL_CONFIGURATION_REQUIRED/);
   assert.throws(()=>validateProductionRuntimeEnv({...base,DASHBOARD_BILLING_SELF_SERVICE_ENABLED:'true'},f.root),/RELEASE_BILLING_DEPENDENCY_REQUIRED/);
@@ -80,7 +80,7 @@ test('production configuration enables billing and connectors only with valid pr
 
 test('production configuration requires HTTPS origin, independent strong keys, sender, dedicated database roles and isolated integration settings',async()=>{
  const f=await fixture();try{
-  const env=validEnv(path.join(f.root,'storage'));
+  const env=validEnv(path.join(path.dirname(f.root),'dashboard-storage-'+path.basename(f.root)));
   assert.equal(validateProductionRuntimeEnv(env,f.root).releaseMode,'OFF');
   for(const patch of [{DASHBOARD_PUBLIC_URL:'http://dashboard.example.test'},{DASHBOARD_PUBLIC_ORIGIN:'https://other.example.test'},{DASHBOARD_SESSION_SECRET:'weak'},{DASHBOARD_STORAGE_BACKUP_KEY:'weak'},{DASHBOARD_EMAIL_API_KEY:'not-resend'},{DASHBOARD_EMAIL_FROM:'not-an-email'},{DASHBOARD_RELEASE_MODE:'GENERAL'},{DASHBOARD_DATA_CONNECTORS_ENABLED:'true'}])assert.throws(()=>validateProductionRuntimeEnv({...env,...patch},f.root),/RELEASE_/);
   const host=path.join(f.root,'host');await initializeHost(host);
@@ -95,7 +95,7 @@ test('production configuration requires HTTPS origin, independent strong keys, s
 });
 test('native supervisor owns an exclusive kernel lock and authenticates its loopback control endpoint',async()=>{
  const f=await fixture();let child:ReturnType<typeof spawn>|undefined;try{
-  const host=path.join(f.root,'host');await initializeHost(host);await writeFile(path.join(host,'runtime.json'),JSON.stringify({port:39002,env:validEnv(path.join(f.root,'storage'))}),{mode:0o600});
+  const host=path.join(f.root,'host');await initializeHost(host);await writeFile(path.join(host,'runtime.json'),JSON.stringify({port:39002,env:validEnv(path.join(path.dirname(f.root),'dashboard-storage-'+path.basename(f.root)))}),{mode:0o600});
   child=spawn(process.execPath,['scripts/dashboard-release.mjs','serve',host],{stdio:['ignore','pipe','pipe']});let output='';child.stdout?.on('data',d=>{output+=d});child.stderr?.on('data',d=>{output+=d});
   let ready=false;for(let i=0;i<50;i++){try{const result=await hostRequest(host,{action:'status'});assert.equal(result.current,null);assert.equal(result.running,false);ready=true;break;}catch{}if(child.exitCode!==null)throw Error(output);await delay(100);}assert.equal(ready,true,output);
   const control=JSON.parse(await readFile(path.join(host,'control.json'),'utf8'));
