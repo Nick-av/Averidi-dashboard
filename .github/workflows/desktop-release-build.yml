@@ -178,6 +178,7 @@ jobs:
       - name: Publish versioned GitHub Release and customer download assets
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
           RELEASE_VERSION: ${{ inputs.version }}
         run: |
           set -euo pipefail
