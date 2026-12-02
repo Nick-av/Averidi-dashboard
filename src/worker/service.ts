@@ -11,6 +11,7 @@ import {queryCacheSettings} from '../features/analysis/cache-contracts';
 import {dashboardWorkerSettings} from './settings';
 export {dashboardWorkerSettings} from './settings';
 import {dispatchDueReportSchedules,dispatchDueDashboardSchedules} from './queue';
+import {dispatchDueDesktopLicenseNotifications} from './desktop-license-notifications';
 
 function imported<T>(value:T):T{return (value as T&{default?:T}).default??value;}
 
@@ -42,6 +43,7 @@ export async function serveDashboardWorker(signal:AbortSignal,onReady?:()=>void)
     }
     await dispatchDueDashboardSchedules();
     await dispatchDueReportSchedules();
+    await dispatchDueDesktopLicenseNotifications();
     if(Date.now()-lastCleanup>3600_000){await cleanupDashboardAuthentication();await dashboardDb.dashboardObservationBucket.deleteMany({where:{window:{lt:new Date(Date.now()-86400000)}}});lastCleanup=Date.now();}
     const result=await runDashboardWorkerOnce(signal,async jobId=>{activeJobId=jobId;await heartbeat();});
     activeJobId=null;await heartbeat();
