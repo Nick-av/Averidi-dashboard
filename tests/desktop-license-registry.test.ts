@@ -33,7 +33,7 @@ test("desktop licence notification outbox delivers once, retries failures and cl
     licenseRecordId = license.id;
     await dashboardDb.dashboardDesktopLicenseNotification.createMany({
       data: ["EXPIRY_7_DAYS", "EXPIRY_3_DAYS", "EXPIRY_24_HOURS"].map((event, index) => {
-        const scheduledAt = new Date(now.getTime() - (3 - index) * 1000);
+        const scheduledAt = new Date(index === 2 ? now.getTime() + 60000 : now.getTime() - (3 - index) * 1000);
         return {licenseRecordId: license.id, event, scheduledAt, nextAttemptAt: scheduledAt};
       })
     });
@@ -78,8 +78,8 @@ test("desktop licence notification outbox delivers once, retries failures and cl
       return new Response("{}", {status: 200});
     };
     const results = await Promise.all([
-      dispatchDueDesktopLicenseNotifications(now, 1),
-      dispatchDueDesktopLicenseNotifications(now, 1)
+      dispatchDueDesktopLicenseNotifications(new Date(now.getTime() + 60000), 1),
+      dispatchDueDesktopLicenseNotifications(new Date(now.getTime() + 60000), 1)
     ]);
     assert.equal(results.reduce((sum, value) => sum + value, 0), 1);
     assert.equal(concurrentRequests, 1);
