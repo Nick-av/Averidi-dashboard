@@ -1,0 +1,60 @@
+name: Temporary application-only package export
+
+on:
+  push:
+    branches:
+      - export/application-only-20261203
+
+permissions:
+  contents: read
+  actions: write
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the exact dashboard_apps source commit
+        uses: actions/checkout@v4
+        with:
+          ref: ee56add0eb0df092a806f6e1b86c549f7cdabc13
+          lfs: true
+          fetch-depth: 1
+
+      - name: Assemble application source package
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p dist/Averidi-Dashboard-Applications
+          rsync -a --delete --exclude='.git' --exclude='docs/history/averidi-dashboard.bundle' ./ dist/Averidi-Dashboard-Applications/
+          cat > dist/Averidi-Dashboard-Applications/TRANSFER-PACKAGE.md <<'EOF'
+          # Averidi Dashboard Applications — Transfer Package
+
+          Source repository: Nick-av/Averidi-dashboard
+          Source branch: dashboard_apps
+          Source commit: ee56add0eb0df092a806f6e1b86c549f7cdabc13
+
+          This package contains the application codebase and its supporting project files:
+          - Hosted Dashboard web application and shared application services
+          - Installable PWA and service-worker assets
+          - Windows/macOS desktop application, local runtime, licensing, storage, backup and update components
+          - Shared source code, including the dashboard engine, copied unchanged from the source commit
+          - Database schema and complete Prisma migration history
+          - Root and desktop dependency manifests and lockfiles
+          - Application assets, configuration examples, scripts, tests, infrastructure examples, CI workflows and application documentation
+
+          The source branch is not modified by this export. No engine files are edited by this packaging process.
+          Real local environment files and credentials are not included; only tracked source files are packaged.
+          The historical binary bundle at docs/history/averidi-dashboard.bundle is excluded because it is a historical archive, not a runtime or build dependency.
+          The Git metadata directory is not included; the package is intended as a transferable source snapshot.
+          EOF
+          cd dist
+          zip -qr Averidi-Dashboard-Applications.zip Averidi-Dashboard-Applications
+          unzip -t Averidi-Dashboard-Applications.zip
+
+      - name: Upload application source ZIP
+        uses: actions/upload-artifact@v4
+        with:
+          name: Averidi-Dashboard-Applications-ee56add0
+          path: dist/Averidi-Dashboard-Applications.zip
+          if-no-files-found: error
+          retention-days: 7
